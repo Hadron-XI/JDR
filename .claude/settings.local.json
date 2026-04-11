@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node -c server.js)",
+      "Bash(node -c gm.js)",
+      "Bash(node -c game-state.js)",
+      "Bash(node -c scenario.js)"
+    ]
+  }
+}
