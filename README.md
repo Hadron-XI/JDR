@@ -1,2 +1,2 @@
 # JDR
-Test de développement assisté par IA d'une plateforme de JDR collaborative
+Plateforme de Jeu de rôle en coop collaboratif. Serveur en local utilisant un NodeJS classique. 
