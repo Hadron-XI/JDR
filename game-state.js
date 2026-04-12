@@ -1,24 +1,48 @@
 // État du jeu en mémoire RAM.
 // Stubs de persistance prêts pour MongoDB / fichier JSON ultérieurement.
 
-const { SCENARIO, CHARACTERS } = require("./scenario");
+const { SCENARIO } = require("./scenario");
+
+// Palette de couleurs assignées aux joueurs dans l'ordre de création.
+const PLAYER_COLORS = ["#b94a3a", "#4a6db9", "#4ab94a", "#c8a020", "#9b4ab9", "#4ab9b9"];
 
 function freshState() {
   return {
     started: false,
     finished: false,
+    configured: false,
     objective: SCENARIO.objective,
-    players: structuredClone(CHARACTERS),
-    history: [], // [{role, content}] — contexte complet pour Claude
-    pendingRollFor: null, // { player, action } si le MJ a demandé un jet
+    players: {},      // peuplé par setupPlayers()
+    history: [],      // [{role, content}] — contexte complet pour Claude
+    pendingRollFor: null, // { player } si le MJ a demandé un jet
     lastEvent: null,
   };
 }
 
 const gameState = freshState();
 
+// Réinitialise la partie en conservant la configuration des joueurs.
 function resetState() {
   const next = freshState();
+  next.configured = gameState.configured;
+  // Cloner les joueurs et remettre PV + alive à leur valeur initiale.
+  next.players = structuredClone(gameState.players);
+  for (const p of Object.values(next.players)) {
+    p.hp = p.maxHp;
+    p.alive = true;
+  }
+  Object.keys(gameState).forEach((key) => delete gameState[key]);
+  Object.assign(gameState, next);
+}
+
+// Configure les joueurs pour une nouvelle partie.
+// configs: [{ id, name, character, emoji, hp, maxHp, stats, color, flaw }]
+function setupPlayers(configs) {
+  const next = freshState();
+  next.configured = true;
+  for (const c of configs) {
+    next.players[c.id] = { ...c, alive: true };
+  }
   Object.keys(gameState).forEach((key) => delete gameState[key]);
   Object.assign(gameState, next);
 }
@@ -37,4 +61,4 @@ function loadState() {
   return null;
 }
 
-module.exports = { gameState, resetState, saveState, loadState };
+module.exports = { gameState, resetState, setupPlayers, saveState, loadState, PLAYER_COLORS };

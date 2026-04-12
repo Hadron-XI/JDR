@@ -1,0 +1,246 @@
+# Description fonctionnelle — La Crypte du Comte Rigobert
+
+Jeu de rôle textuel coopératif multijoueur, jouable sur navigateur web, piloté par un Maître du Jeu IA (Claude).
+
+---
+
+## Table des matières
+
+1. [Infrastructure](#1-infrastructure)
+2. [Architecture du code](#2-architecture-du-code)
+3. [Flux de communication](#3-flux-de-communication)
+4. [Système de jeu](#4-système-de-jeu)
+5. [Configuration et lancement d'une partie](#5-configuration-et-lancement-dune-partie)
+
+---
+
+## 1. Infrastructure
+
+### Prérequis
+
+| Composant | Version minimale |
+|-----------|-----------------|
+| Node.js   | 18+             |
+| npm       | 9+              |
+
+### Dépendances npm
+
+| Paquet             | Rôle                                              |
+|--------------------|---------------------------------------------------|
+| `express`          | Serveur HTTP et routage                           |
+| `@anthropic-ai/sdk`| Client officiel pour l'API Claude (Anthropic)     |
+| `dotenv`           | Chargement des variables d'environnement          |
+
+### Variable d'environnement requise
+
+Créer un fichier `.env` à la racine du projet (voir `.env.example`) :
+
+```
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+Sans cette clé, le serveur démarre mais le Maître du Jeu ne peut pas répondre.
+
+### Commandes
+
+```bash
+npm install        # Installation des dépendances
+npm start          # Démarrage en production  (node server.js)
+npm run dev        # Démarrage en développement avec rechargement automatique
+```
+
+Le serveur écoute par défaut sur le **port 3000**. La variable `PORT` dans `.env` permet de le changer.
+
+### Stockage
+
+L'état de la partie est actuellement conservé **en mémoire RAM** uniquement : il est perdu à chaque redémarrage du serveur. Les fonctions `saveState()` et `loadState()` dans `game-state.js` sont des stubs prêts à accueillir une persistance (MongoDB, fichier JSON, etc.).
+
+---
+
+## 2. Architecture du code
+
+```
+jeuderole/
+├── server.js        # Serveur Express : routes HTTP, SSE, broadcast
+├── gm.js            # Maître du Jeu IA : appels API Claude, parsing des balises
+├── game-state.js    # État du jeu en RAM + fonctions de manipulation
+├── scenario.js      # Scénario et définition des classes de personnages
+├── public/
+│   ├── index.html   # Interface joueur
+│   ├── game.js      # Logique client : SSE, dés, envoi d'actions
+│   ├── style.css    # Styles partagés (thème médiéval sombre)
+│   ├── admin.html   # Interface d'administration
+│   └── admin.js     # Logique de la page admin
+└── .env             # Clé API (non versionné)
+```
+
+### `server.js` — Cœur du serveur
+
+Expose les routes suivantes :
+
+| Méthode | Route             | Description                                                   |
+|---------|-------------------|---------------------------------------------------------------|
+| GET     | `/`               | Redirige vers `/admin`                                        |
+| GET     | `/admin`          | Page d'administration                                         |
+| GET     | `/admin/status`   | Statut JSON de la partie (configurée, en cours, terminée)     |
+| POST    | `/admin/setup`    | Configure les joueurs et démarre la session                   |
+| POST    | `/admin/reset`    | Réinitialise la partie (conserve la configuration des joueurs)|
+| GET     | `/api/classes`    | Liste des classes disponibles (JSON)                          |
+| GET     | `/events`         | Flux SSE — chaque client s'y abonne pour recevoir les événements en temps réel |
+| POST    | `/action`         | Envoi d'une action textuelle par un joueur                    |
+| POST    | `/roll`           | Envoi d'un résultat de lancer de dé                           |
+| GET     | `/:player`        | Page de jeu d'un joueur (route dynamique, enregistrée en dernier) |
+
+### `game-state.js` — État centralisé
+
+Objet `gameState` partagé entre `server.js` et `gm.js` :
+
+| Champ           | Type      | Description                                              |
+|-----------------|-----------|----------------------------------------------------------|
+| `configured`    | boolean   | True si l'admin a configuré les joueurs                  |
+| `started`       | boolean   | True quand tous les joueurs sont connectés               |
+| `finished`      | boolean   | True quand la cloche est récupérée (`[FIN]` reçu)        |
+| `players`       | object    | Dictionnaire `{ id → données joueur }` (PV, stats, etc.) |
+| `history`       | array     | Historique complet `[{role, content}]` envoyé à Claude   |
+| `pendingRollFor`| object\|null | Joueur en attente d'un jet de d20                    |
+
+Fonctions exposées :
+- `setupPlayers(configs)` — initialise une nouvelle partie avec les joueurs choisis
+- `resetState()` — remet la partie à zéro en conservant la configuration des joueurs
+
+### `gm.js` — Maître du Jeu IA
+
+- **`buildSystemPrompt()`** — génère dynamiquement le prompt système à partir des joueurs configurés (noms, classes, stats, failles comiques)
+- **`askGM(action, player, diceResult?)`** — envoie l'action d'un joueur à Claude avec l'historique complet et les PV actuels ; parse les balises de la réponse
+- **`openingNarration()`** — déclenche la narration d'ouverture au démarrage de la partie
+- **`parseTags(text)`** — extrait les balises techniques de la réponse Claude :
+  - `[PV:id_joueur:X]` → met à jour les PV dans `gameState`
+  - `[JET D20 REQUIS — NomJoueur]` → positionne `pendingRollFor`
+  - `[FIN]` → marque la partie comme terminée
+- **`stripTags(text)`** — supprime les balises avant affichage côté client
+
+### `scenario.js` — Données de jeu
+
+Contient :
+- `SCENARIO` — titre, objectif, texte d'introduction de la campagne
+- `CLASSES` — les 5 classes jouables avec leurs statistiques de base :
+
+| Classe   | Emoji | PV | Stat principale | Faille comique                       |
+|----------|-------|----|-----------------|--------------------------------------|
+| Barbare  | ⚔️   | 30 | FOR 18          | Croit tout résoudre en cassant       |
+| Mage     | 🧙   | 16 | INT 18          | Cite des références obscures         |
+| Rôdeur   | 🏹   | 22 | DEX 16          | Parle aux animaux plutôt qu'aux humains |
+| Paladin  | 🛡️  | 26 | FOR 16          | Fait des serments impossibles à tenir |
+| Voleur   | 🗡️  | 18 | DEX 18          | Vole même ses alliés par réflexe     |
+
+---
+
+## 3. Flux de communication
+
+Le serveur utilise **Server-Sent Events (SSE)** pour pousser les événements vers tous les clients connectés en temps réel.
+
+### Connexion d'un client
+
+```
+Navigateur  →  GET /events?player=simil  →  Serveur
+Serveur     →  event: snapshot           →  Navigateur
+                (état complet de la partie)
+```
+
+### Événements SSE broadcastés
+
+| Type            | Contenu principal                                      | Déclencheur                            |
+|-----------------|--------------------------------------------------------|----------------------------------------|
+| `snapshot`      | État complet (joueurs, started, configured…)           | À la connexion de chaque client        |
+| `game_start`    | Titre, intro, objectif                                 | Tous les joueurs connectés             |
+| `gm_message`    | Narration du MJ (texte)                                | Après chaque action ou jet de dé       |
+| `player_action` | Texte de l'action, identifiant du joueur               | Dès réception sur `/action`            |
+| `dice_roll`     | Joueur, type de dé, valeur                             | Dès réception sur `/roll`              |
+| `hp_update`     | État PV de tous les joueurs                            | Après chaque réponse du MJ             |
+| `roll_requested`| Identifiant du joueur attendu                          | Quand le MJ demande `[JET D20 REQUIS]` |
+| `game_over`     | Message de fin                                         | Quand `[FIN]` est détecté              |
+| `reset`         | —                                                      | Appel à `/admin/reset`                 |
+| `error`         | Message d'erreur                                       | Échec API ou paramètre invalide        |
+
+### Séquence d'une action joueur
+
+```
+Joueur  →  POST /action { player, text }
+Serveur →  broadcast player_action
+Serveur →  appel Claude (askGM)
+Claude  →  narration avec balises [PV:...] [JET D20 REQUIS — ...]
+Serveur →  parseTags() → met à jour gameState
+Serveur →  broadcast gm_message (texte sans balises)
+Serveur →  broadcast hp_update
+Serveur →  broadcast roll_requested  (si jet demandé)
+```
+
+---
+
+## 4. Système de jeu
+
+### Règles D&D simplifiées
+
+- Lorsqu'une action complexe est tentée, le MJ demande un jet de d20
+- Le joueur concerné clique sur le bouton **d20** dans l'interface
+- Le résultat est interprété ainsi :
+
+| Valeur | Résultat                         |
+|--------|----------------------------------|
+| 1–5    | Échec catastrophique + humiliation |
+| 6–10   | Échec simple                     |
+| 11–15  | Succès partiel                   |
+| 16–19  | Succès                           |
+| 20     | Succès critique spectaculaire    |
+
+### Dés disponibles
+
+d4, d6, d8, d10, d12, **d20** (mis en avant visuellement).
+Seul le d20 déclenche une réponse narrative automatique du MJ.
+
+### Points de vie
+
+Chaque joueur possède un compteur de PV affiché en temps réel (barre de vie).
+La barre devient rouge en dessous de 35 % des PV maximum.
+Les PV sont mis à jour par le MJ via la balise `[PV:id_joueur:valeur]`.
+
+---
+
+## 5. Configuration et lancement d'une partie
+
+### Étape 1 — Démarrer le serveur
+
+```bash
+npm start
+```
+
+### Étape 2 — Ouvrir la page d'administration
+
+Naviguer vers `http://localhost:3000/admin` (ou `http://<ip-locale>:3000/admin` pour un accès en réseau local).
+
+### Étape 3 — Configurer les joueurs
+
+1. Choisir le **nombre de joueurs** (1 à 6) avec le champ en haut du formulaire
+2. Pour chaque joueur, renseigner :
+   - **Nom** — sera utilisé pour l'URL et par le MJ dans ses narrations
+   - **Classe** — détermine les statistiques et la faille comique du personnage
+3. Cliquer sur **"Configurer la partie"**
+
+> Les noms sont convertis en slug URL (ex : `Jean-Paul` → `/jean-paul`).
+> Deux joueurs avec le même nom (ou des noms trop similaires) seront refusés.
+
+### Étape 4 — Partager les liens
+
+Après la configuration, la page affiche les **liens à partager** avec chaque joueur :
+
+```
+⚔️ Simil    →  http://192.168.1.42:3000/simil    [Copier]
+🧙 Nathan   →  http://192.168.1.42:3000/nathan   [Copier]
+```
+
+Chaque joueur ouvre son lien dans un navigateur. La partie **démarre automatiquement** dès que tous les joueurs sont connectés.
+
+### Réinitialiser une partie
+
+- **Bouton "Reset"** sur la page joueur ou admin : remet les PV à fond et efface l'historique, mais conserve les personnages configurés. Idéal pour rejouer avec le même groupe.
+- **"Configurer la partie"** à nouveau : repart de zéro avec de nouveaux joueurs.

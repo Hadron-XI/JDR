@@ -12,51 +12,8 @@
       <p id="objective" class="objective">En attente des héros…</p>
     </header>
 
-    <section class="players">
-      <article class="player" id="card-simil">
-        <header>
-          <span class="emoji">⚔️</span>
-          <div>
-            <h2>Simil</h2>
-            <p class="class">Barbare</p>
-          </div>
-        </header>
-        <div class="hp">
-          <div class="hp-bar"><div class="hp-fill" id="hp-fill-simil"></div></div>
-          <span id="hp-text-simil">30 / 30</span>
-        </div>
-        <ul class="stats">
-          <li>FOR <b>18</b></li>
-          <li>DEX <b>10</b></li>
-          <li>CON <b>16</b></li>
-          <li>INT <b>6</b></li>
-          <li>SAG <b>8</b></li>
-          <li>CHA <b>9</b></li>
-        </ul>
-      </article>
-
-      <article class="player" id="card-nathan">
-        <header>
-          <span class="emoji">🧙</span>
-          <div>
-            <h2>Nathan</h2>
-            <p class="class">Mage</p>
-          </div>
-        </header>
-        <div class="hp">
-          <div class="hp-bar"><div class="hp-fill" id="hp-fill-nathan"></div></div>
-          <span id="hp-text-nathan">16 / 16</span>
-        </div>
-        <ul class="stats">
-          <li>FOR <b>6</b></li>
-          <li>DEX <b>14</b></li>
-          <li>CON <b>10</b></li>
-          <li>INT <b>18</b></li>
-          <li>SAG <b>14</b></li>
-          <li>CHA <b>12</b></li>
-        </ul>
-      </article>
-    </section>
+    <!-- Les cartes joueurs sont générées dynamiquement par game.js -->
+    <section class="players" id="players-section"></section>
 
     <main class="log" id="log" aria-live="polite"></main>
 

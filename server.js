@@ -4,9 +4,9 @@ require("dotenv").config();
 const path = require("path");
 const express = require("express");
 
-const { gameState, resetState } = require("./game-state");
+const { gameState, resetState, setupPlayers, PLAYER_COLORS } = require("./game-state");
 const { askGM, openingNarration, stripTags } = require("./gm");
-const { SCENARIO } = require("./scenario");
+const { SCENARIO, CLASSES } = require("./scenario");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -14,21 +14,96 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
-// --- Pages joueurs ---------------------------------------------------------
+// --- Page d'accueil --------------------------------------------------------
 
-const indexPath = path.join(__dirname, "public", "index.html");
-app.get("/simil", (_req, res) => res.sendFile(indexPath));
-app.get("/nathan", (_req, res) => res.sendFile(indexPath));
-app.get("/", (_req, res) =>
-  res.send(
-    `<h1>La Crypte du Comte Rigobert</h1>
-     <p>Joueurs : <a href="/simil">/simil</a> · <a href="/nathan">/nathan</a></p>`,
-  ),
+app.get("/", (_req, res) => res.redirect("/admin"));
+
+// --- Page admin ------------------------------------------------------------
+
+app.get("/admin", (_req, res) =>
+  res.sendFile(path.join(__dirname, "public", "admin.html")),
 );
+
+// --- API admin -------------------------------------------------------------
+
+// Statut actuel de la partie (pour la page admin).
+app.get("/admin/status", (_req, res) => {
+  res.json({
+    configured: gameState.configured,
+    started: gameState.started,
+    finished: gameState.finished,
+    players: Object.fromEntries(
+      Object.entries(gameState.players).map(([id, p]) => [
+        id,
+        { name: p.name, character: p.character, emoji: p.emoji, color: p.color },
+      ]),
+    ),
+  });
+});
+
+// Classes disponibles (pour le formulaire admin).
+app.get("/api/classes", (_req, res) => res.json(CLASSES));
+
+// Configuration d'une nouvelle partie.
+// Body: { players: [{ name: string, classId: string }] }
+app.post("/admin/setup", (req, res) => {
+  const { players } = req.body || {};
+  if (!Array.isArray(players) || players.length < 1 || players.length > 6) {
+    return res.status(400).json({ error: "Il faut entre 1 et 6 joueurs." });
+  }
+  for (const p of players) {
+    if (!p.name || typeof p.name !== "string" || !p.name.trim()) {
+      return res.status(400).json({ error: "Chaque joueur doit avoir un nom." });
+    }
+    if (!CLASSES[p.classId]) {
+      return res.status(400).json({ error: `Classe inconnue : ${p.classId}` });
+    }
+  }
+
+  // Construire les configs joueurs à partir des classes choisies.
+  const configs = players.map((p, i) => {
+    const cls = CLASSES[p.classId];
+    const id = toSlug(p.name.trim());
+    return {
+      id,
+      name: p.name.trim(),
+      character: cls.name,
+      emoji: cls.emoji,
+      hp: cls.hp,
+      maxHp: cls.hp,
+      flaw: cls.flaw,
+      stats: { ...cls.stats },
+      color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+    };
+  });
+
+  // Vérifier les doublons d'ID (deux joueurs avec le même nom slugifié).
+  const ids = configs.map((c) => c.id);
+  if (new Set(ids).size !== ids.length) {
+    return res.status(400).json({ error: "Deux joueurs ont le même nom (ou des noms trop similaires)." });
+  }
+
+  setupPlayers(configs);
+  starting = false;
+  broadcast({ type: "reset" });
+
+  const origin = `${req.protocol}://${req.get("host")}`;
+  res.json({
+    ok: true,
+    players: configs.map((c) => ({
+      id: c.id,
+      name: c.name,
+      character: c.character,
+      emoji: c.emoji,
+      color: c.color,
+      url: `${origin}/${c.id}`,
+    })),
+  });
+});
 
 // --- SSE -------------------------------------------------------------------
 
-const clients = new Map(); // res -> { player: 'simil'|'nathan'|null }
+const clients = new Map(); // res -> { player: string|null }
 
 app.get("/events", (req, res) => {
   res.setHeader("Content-Type", "text/event-stream");
@@ -36,14 +111,16 @@ app.get("/events", (req, res) => {
   res.setHeader("Connection", "keep-alive");
   res.flushHeaders();
 
-  const player = ["simil", "nathan"].includes(req.query.player)
-    ? req.query.player
-    : null;
+  const player =
+    req.query.player && gameState.players[req.query.player]
+      ? req.query.player
+      : null;
   clients.set(res, { player });
 
   // Snapshot initial pour synchroniser un nouveau client.
   send(res, {
     type: "snapshot",
+    configured: gameState.configured,
     started: gameState.started,
     finished: gameState.finished,
     objective: gameState.objective,
@@ -56,7 +133,7 @@ app.get("/events", (req, res) => {
     clients.delete(res);
   });
 
-  // Démarrage automatique : dès que les deux joueurs sont connectés.
+  // Démarrage automatique : dès que tous les joueurs configurés sont connectés.
   maybeStartGame();
 });
 
@@ -83,9 +160,14 @@ function connectedPlayers() {
 let starting = false;
 
 async function maybeStartGame() {
-  if (gameState.started || starting) return;
+  if (!gameState.configured || gameState.started || starting) return;
+
+  const playerIds = Object.keys(gameState.players);
+  if (playerIds.length === 0) return;
+
+  // Attendre que tous les joueurs configurés soient connectés.
   const connected = connectedPlayers();
-  if (!connected.has("simil") || !connected.has("nathan")) return;
+  if (!playerIds.every((id) => connected.has(id))) return;
 
   starting = true;
   gameState.started = true;
@@ -242,11 +324,40 @@ app.post("/roll", async (req, res) => {
 
 app.post("/admin/reset", (_req, res) => {
   resetState();
+  starting = false;
   broadcast({ type: "reset" });
   res.json({ ok: true });
-  // Si les deux joueurs sont toujours connectés, on relance immédiatement.
+  // Si tous les joueurs sont toujours connectés, on relance immédiatement.
   maybeStartGame();
 });
+
+// --- Pages joueurs (route dynamique — doit rester en dernier) --------------
+
+const indexPath = path.join(__dirname, "public", "index.html");
+
+app.get("/:player", (req, res) => {
+  const playerId = req.params.player;
+  if (!gameState.configured || !gameState.players[playerId]) {
+    return res
+      .status(404)
+      .send(
+        `<h2>Joueur inconnu</h2><p>La partie n'est pas encore configurée ou ce joueur n'existe pas.</p><p><a href="/admin">→ Page d'administration</a></p>`,
+      );
+  }
+  res.sendFile(indexPath);
+});
+
+// --- Helpers ---------------------------------------------------------------
+
+// Convertit un nom en slug URL-safe (ex: "Jean-Paul" → "jean-paul").
+function toSlug(name) {
+  return name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "");
+}
 
 // --- Lancement -------------------------------------------------------------
 
@@ -258,6 +369,5 @@ if (!process.env.ANTHROPIC_API_KEY) {
 
 app.listen(PORT, () => {
   console.log(`🏰 La Crypte tourne sur http://localhost:${PORT}`);
-  console.log(`   Simil  → http://localhost:${PORT}/simil`);
-  console.log(`   Nathan → http://localhost:${PORT}/nathan`);
+  console.log(`   Administration → http://localhost:${PORT}/admin`);
 });

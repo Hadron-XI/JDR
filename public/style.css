@@ -62,7 +62,7 @@ body {
 
 .players {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 12px;
 }
 
@@ -94,21 +94,14 @@ body {
 .player h2 {
   margin: 0;
   font-size: 1.1rem;
-  color: var(--gold);
+  /* Couleur injectée dynamiquement via --player-color par game.js */
+  color: var(--player-color, var(--gold));
 }
 
 .player .class {
   margin: 0;
   color: var(--text-dim);
   font-size: 0.85rem;
-}
-
-#card-simil h2 {
-  color: var(--simil);
-}
-
-#card-nathan h2 {
-  color: var(--nathan);
 }
 
 .hp {
@@ -190,12 +183,9 @@ body {
   color: var(--gold);
 }
 
-.entry.simil .speaker {
-  color: var(--simil);
-}
-
-.entry.nathan .speaker {
-  color: var(--nathan);
+/* Couleur du speaker injectée inline via game.js (p.color) */
+.entry.player .speaker {
+  color: var(--gold-dim);
 }
 
 .entry.dice {

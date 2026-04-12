@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>🏰 Administration — La Crypte du Comte Rigobert</title>
+    <link rel="stylesheet" href="/style.css" />
+    <style>
+      body {
+        display: block;
+        max-width: 700px;
+        padding: 24px 16px;
+      }
+
+      .admin-section {
+        background: var(--bg-panel);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 20px;
+        margin-bottom: 16px;
+      }
+
+      .admin-section h2 {
+        margin: 0 0 16px;
+        font-size: 1.1rem;
+        color: var(--gold);
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 8px;
+      }
+
+      .status-badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 12px;
+        font-size: 0.82rem;
+        font-weight: bold;
+      }
+      .status-badge.unconfigured { background: var(--bg-elevated); color: var(--text-dim); }
+      .status-badge.waiting     { background: #4a3826; color: var(--gold); }
+      .status-badge.ongoing     { background: #1a3a1a; color: #4ab94a; }
+      .status-badge.finished    { background: #1a1a3a; color: #4a6db9; }
+
+      .field {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      .field label {
+        color: var(--text-dim);
+        font-size: 0.9rem;
+        min-width: 130px;
+      }
+
+      .field input[type="number"],
+      .field input[type="text"],
+      .field select {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 7px 10px;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.95rem;
+      }
+
+      .field input[type="number"] { width: 80px; }
+      .field input[type="text"]   { flex: 1; }
+      .field select               { flex: 1; }
+
+      .field input:focus,
+      .field select:focus {
+        outline: none;
+        border-color: var(--gold);
+      }
+
+      #player-inputs .player-row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+
+      #player-inputs .player-index {
+        color: var(--text-dim);
+        font-size: 0.85rem;
+        min-width: 24px;
+        text-align: right;
+      }
+
+      #player-inputs input[type="text"] {
+        flex: 1;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 7px 10px;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.95rem;
+      }
+
+      #player-inputs input[type="text"]:focus {
+        outline: none;
+        border-color: var(--gold);
+      }
+
+      #player-inputs select {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 7px 10px;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.95rem;
+        min-width: 140px;
+      }
+
+      #player-inputs select:focus {
+        outline: none;
+        border-color: var(--gold);
+      }
+
+      .btn-primary {
+        background: var(--gold);
+        color: var(--bg);
+        border: none;
+        border-radius: 4px;
+        padding: 10px 24px;
+        font-family: inherit;
+        font-weight: bold;
+        font-size: 1rem;
+        cursor: pointer;
+        margin-top: 4px;
+      }
+
+      .btn-primary:hover { background: #e8b54c; }
+      .btn-primary:disabled { background: var(--gold-dim); cursor: not-allowed; }
+
+      .btn-danger {
+        background: transparent;
+        color: var(--danger);
+        border: 1px solid var(--danger);
+        border-radius: 4px;
+        padding: 8px 18px;
+        font-family: inherit;
+        font-size: 0.9rem;
+        cursor: pointer;
+      }
+
+      .btn-danger:hover { background: rgba(204, 68, 68, 0.12); }
+
+      #error-msg {
+        color: var(--danger);
+        font-size: 0.9rem;
+        margin-top: 10px;
+        display: none;
+      }
+
+      /* Liens joueurs après configuration */
+      #urls-section { display: none; }
+
+      .player-url-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 0;
+        border-bottom: 1px dashed var(--border);
+      }
+      .player-url-item:last-child { border-bottom: none; }
+
+      .player-url-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+
+      .player-url-name {
+        font-weight: bold;
+        min-width: 120px;
+        font-size: 0.95rem;
+      }
+
+      .player-url-link {
+        flex: 1;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 6px 10px;
+        color: var(--gold);
+        font-family: monospace;
+        font-size: 0.9rem;
+        user-select: all;
+      }
+
+      .copy-btn {
+        background: var(--bg-elevated);
+        color: var(--text-dim);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 6px 12px;
+        font-family: inherit;
+        font-size: 0.82rem;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .copy-btn:hover { border-color: var(--gold); color: var(--gold); }
+      .copy-btn.copied { color: #4ab94a; border-color: #4ab94a; }
+
+      .admin-actions {
+        margin-top: 16px;
+        display: flex;
+        gap: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>🏰 Administration</h1>
+      <p class="objective">Configuration de la partie</p>
+    </header>
+
+    <!-- Statut actuel -->
+    <section class="admin-section" id="status-section">
+      <h2>Statut de la partie</h2>
+      <span id="status-badge" class="status-badge unconfigured">Non configurée</span>
+      <div id="status-players" style="margin-top: 12px; color: var(--text-dim); font-size: 0.9rem;"></div>
+    </section>
+
+    <!-- Formulaire de configuration -->
+    <section class="admin-section" id="setup-section">
+      <h2>Nouvelle partie</h2>
+      <div class="field">
+        <label for="player-count">Nombre de joueurs</label>
+        <input type="number" id="player-count" min="1" max="6" value="2" />
+      </div>
+      <div id="player-inputs"></div>
+      <button class="btn-primary" id="setup-btn">Configurer la partie</button>
+      <div id="error-msg"></div>
+    </section>
+
+    <!-- Liens joueurs (affiché après configuration) -->
+    <section class="admin-section" id="urls-section">
+      <h2>Liens à partager avec les joueurs</h2>
+      <div id="url-list"></div>
+      <div class="admin-actions">
+        <button class="btn-danger" id="reset-btn">Réinitialiser la partie</button>
+      </div>
+    </section>
+
+    <script src="/admin.js"></script>
+  </body>
+</html>

@@ -1,24 +1,25 @@
 // Logique client : SSE, dés, envoi d'actions.
 
-const PLAYER_ID = window.location.pathname.includes("nathan") ? "nathan" : "simil";
-const PLAYER_LABEL = PLAYER_ID === "simil" ? "⚔️ Simil" : "🧙 Nathan";
+// Récupère l'identifiant du joueur depuis l'URL (ex: /simil → "simil").
+const PLAYER_ID = window.location.pathname.split("/").filter(Boolean)[0] || "";
 
-document.title = `${PLAYER_LABEL} — La Crypte du Comte Rigobert`;
-document.getElementById("who").textContent = `Tu es ${PLAYER_LABEL}.`;
-document.getElementById(`card-${PLAYER_ID}`).classList.add("me");
+// Stocke les données des joueurs reçues depuis le serveur (snapshot).
+let allPlayers = {};
 
 // --- DOM helpers -----------------------------------------------------------
 
 const log = document.getElementById("log");
 const lastRoll = document.getElementById("last-roll");
 const objectiveEl = document.getElementById("objective");
+const playersSection = document.getElementById("players-section");
 
-function appendEntry({ kind, speaker, text }) {
+function appendEntry({ kind, speaker, text, color }) {
   const entry = document.createElement("div");
   entry.className = `entry ${kind}`;
   if (speaker) {
     const s = document.createElement("span");
     s.className = "speaker";
+    if (color) s.style.color = color;
     s.textContent = `${speaker} :`;
     entry.appendChild(s);
   }
@@ -41,7 +42,8 @@ function appendSystem(text) {
 function appendRollPrompt(player) {
   const div = document.createElement("div");
   div.className = "roll-prompt";
-  const who = player === "simil" ? "⚔️ Simil" : "🧙 Nathan";
+  const p = allPlayers[player];
+  const who = p ? `${p.emoji} ${p.name}` : player;
   div.textContent =
     player === PLAYER_ID
       ? `🎲 Le MJ te demande un jet de d20 — clique sur d20 !`
@@ -50,10 +52,56 @@ function appendRollPrompt(player) {
   log.scrollTop = log.scrollHeight;
 }
 
+// Construit ou reconstruit les cartes joueurs à partir des données serveur.
+function renderPlayers(players) {
+  allPlayers = players;
+  playersSection.innerHTML = "";
+  for (const [id, p] of Object.entries(players)) {
+    playersSection.appendChild(buildPlayerCard(id, p));
+  }
+}
+
+function buildPlayerCard(id, p) {
+  const card = document.createElement("article");
+  card.className = "player" + (id === PLAYER_ID ? " me" : "");
+  card.id = `card-${id}`;
+  card.style.setProperty("--player-color", p.color || "var(--gold)");
+
+  const stats = p.stats
+    ? `<ul class="stats">
+        <li>FOR <b>${p.stats.force}</b></li>
+        <li>DEX <b>${p.stats.dexterite}</b></li>
+        <li>CON <b>${p.stats.constitution}</b></li>
+        <li>INT <b>${p.stats.intelligence}</b></li>
+        <li>SAG <b>${p.stats.sagesse}</b></li>
+        <li>CHA <b>${p.stats.charisme}</b></li>
+      </ul>`
+    : "";
+
+  card.innerHTML = `
+    <header>
+      <span class="emoji">${p.emoji}</span>
+      <div>
+        <h2>${p.name}</h2>
+        <p class="class">${p.character}</p>
+      </div>
+    </header>
+    <div class="hp">
+      <div class="hp-bar"><div class="hp-fill" id="hp-fill-${id}"></div></div>
+      <span id="hp-text-${id}">${p.hp} / ${p.maxHp}</span>
+    </div>
+    ${stats}
+  `;
+  return card;
+}
+
 function updateHP(players) {
-  for (const id of ["simil", "nathan"]) {
-    const p = players[id];
-    if (!p) continue;
+  for (const [id, p] of Object.entries(players)) {
+    // Mettre à jour les données en mémoire.
+    if (allPlayers[id]) {
+      allPlayers[id].hp = p.hp;
+      allPlayers[id].alive = p.alive;
+    }
     const text = document.getElementById(`hp-text-${id}`);
     const fill = document.getElementById(`hp-fill-${id}`);
     if (text) text.textContent = `${p.hp} / ${p.maxHp}`;
@@ -86,12 +134,23 @@ evtSource.onmessage = (e) => {
   }
 
   switch (event.type) {
-    case "snapshot":
+    case "snapshot": {
       objectiveEl.textContent = event.objective || "";
-      if (event.players) updateHP(event.players);
+      if (event.players && Object.keys(event.players).length > 0) {
+        renderPlayers(event.players);
+        updateHP(event.players);
+      }
+      // Mettre à jour le titre et le label "tu es" avec les données du joueur.
+      const me = event.players && event.players[PLAYER_ID];
+      if (me) {
+        document.title = `${me.emoji} ${me.name} — La Crypte du Comte Rigobert`;
+        document.getElementById("who").textContent = `Tu es ${me.emoji} ${me.name}.`;
+      }
       if (event.started) appendSystem("Partie déjà en cours.");
-      else appendSystem("En attente de l'autre joueur…");
+      else if (event.configured) appendSystem("En attente des autres joueurs…");
+      else appendSystem("En attente de la configuration par l'administrateur…");
       break;
+    }
 
     case "game_start":
       objectiveEl.textContent = event.objective;
@@ -106,21 +165,26 @@ evtSource.onmessage = (e) => {
       appendEntry({ kind: "gm", speaker: "🎲 MJ", text: event.text });
       break;
 
-    case "player_action":
+    case "player_action": {
+      const p = allPlayers[event.player];
       appendEntry({
-        kind: event.player,
-        speaker: event.player === "simil" ? "⚔️ Simil" : "🧙 Nathan",
+        kind: "player",
+        speaker: p ? `${p.emoji} ${p.name}` : event.player,
         text: event.text,
+        color: p?.color,
       });
       break;
+    }
 
     case "dice_roll": {
-      const who = event.player === "simil" ? "⚔️ Simil" : "🧙 Nathan";
-      const flair = event.die === "d20" && event.value === 20
-        ? " 🌟 critique !"
-        : event.die === "d20" && event.value === 1
-          ? " 💀 désastre…"
-          : "";
+      const p = allPlayers[event.player];
+      const who = p ? `${p.emoji} ${p.name}` : event.player;
+      const flair =
+        event.die === "d20" && event.value === 20
+          ? " 🌟 critique !"
+          : event.die === "d20" && event.value === 1
+            ? " 💀 désastre…"
+            : "";
       appendEntry({
         kind: "dice",
         text: `🎲 ${who} lance ${event.die} → ${event.value}${flair}`,
@@ -148,6 +212,8 @@ evtSource.onmessage = (e) => {
     case "reset":
       log.innerHTML = "";
       lastRoll.textContent = "";
+      playersSection.innerHTML = "";
+      allPlayers = {};
       document.getElementById("action-input").disabled = false;
       document.querySelector(".action button").disabled = false;
       appendSystem("Partie réinitialisée.");
