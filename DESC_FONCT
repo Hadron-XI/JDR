@@ -18,10 +18,10 @@ Jeu de rôle textuel coopératif multijoueur, jouable sur navigateur web, pilot�
 
 ### Prérequis
 
-| Composant | Version minimale |
-|-----------|-----------------|
-| Node.js   | 18+             |
-| npm       | 9+              |
+| Composant | Version minimale | Remarque                                      |
+|-----------|-----------------|-----------------------------------------------|
+| Node.js   | **22.5**        | Requis pour le module natif `node:sqlite`     |
+| npm       | 9+              |                                               |
 
 ### Dépendances npm
 
@@ -30,6 +30,8 @@ Jeu de rôle textuel coopératif multijoueur, jouable sur navigateur web, pilot�
 | `express`          | Serveur HTTP et routage                           |
 | `@anthropic-ai/sdk`| Client officiel pour l'API Claude (Anthropic)     |
 | `dotenv`           | Chargement des variables d'environnement          |
+
+La persistance SQLite utilise **`node:sqlite`**, module intégré à Node.js depuis la version 22.5 — aucune dépendance npm supplémentaire n'est nécessaire.
 
 ### Variable d'environnement requise
 
@@ -53,7 +55,14 @@ Le serveur écoute par défaut sur le **port 3000**. La variable `PORT` dans `.e
 
 ### Stockage
 
-L'état de la partie est actuellement conservé **en mémoire RAM** uniquement : il est perdu à chaque redémarrage du serveur. Les fonctions `saveState()` et `loadState()` dans `game-state.js` sont des stubs prêts à accueillir une persistance (MongoDB, fichier JSON, etc.).
+L'état de la partie est conservé en mémoire RAM pendant la session **et** persisté dans une base SQLite (`data/saves.db`) lors des sauvegardes.
+
+| Stockage      | Contenu                                              | Durée de vie              |
+|---------------|------------------------------------------------------|---------------------------|
+| RAM           | État courant complet (`gameState`)                   | Jusqu'au redémarrage      |
+| `data/saves.db` | Sauvegardes nommées + autosave + config autosave  | Persistant sur disque     |
+
+Le dossier `data/` est créé automatiquement au premier démarrage. Il est exclu du versioning Git (`.gitignore`).
 
 ---
 
@@ -61,10 +70,13 @@ L'état de la partie est actuellement conservé **en mémoire RAM** uniquement :
 
 ```
 jeuderole/
-├── server.js        # Serveur Express : routes HTTP, SSE, broadcast
+├── server.js        # Serveur Express : routes HTTP, SSE, broadcast, autosave
 ├── gm.js            # Maître du Jeu IA : appels API Claude, parsing des balises
 ├── game-state.js    # État du jeu en RAM + fonctions de manipulation
+├── db.js            # Couche de persistance SQLite (sauvegardes, paramètres)
 ├── scenario.js      # Scénario et définition des classes de personnages
+├── data/
+│   └── saves.db     # Base SQLite (créée automatiquement au premier démarrage)
 ├── public/
 │   ├── index.html   # Interface joueur
 │   ├── game.js      # Logique client : SSE, dés, envoi d'actions
@@ -78,44 +90,106 @@ jeuderole/
 
 Expose les routes suivantes :
 
-| Méthode | Route             | Description                                                   |
-|---------|-------------------|---------------------------------------------------------------|
-| GET     | `/`               | Redirige vers `/admin`                                        |
-| GET     | `/admin`          | Page d'administration                                         |
-| GET     | `/admin/status`   | Statut JSON de la partie (configurée, en cours, terminée)     |
-| POST    | `/admin/setup`    | Configure les joueurs et démarre la session                   |
-| POST    | `/admin/reset`    | Réinitialise la partie (conserve la configuration des joueurs)|
-| GET     | `/api/classes`    | Liste des classes disponibles (JSON)                          |
-| GET     | `/events`         | Flux SSE — chaque client s'y abonne pour recevoir les événements en temps réel |
-| POST    | `/action`         | Envoi d'une action textuelle par un joueur                    |
-| POST    | `/roll`           | Envoi d'un résultat de lancer de dé                           |
-| GET     | `/:player`        | Page de jeu d'un joueur (route dynamique, enregistrée en dernier) |
+| Méthode  | Route                    | Description                                                    |
+|----------|--------------------------|----------------------------------------------------------------|
+| GET      | `/`                      | Redirige vers `/admin`                                         |
+| GET      | `/admin`                 | Page d'administration                                          |
+| GET      | `/admin/status`          | Statut JSON de la partie (configurée, en cours, terminée)      |
+| GET      | `/admin/saves`           | Liste toutes les sauvegardes                                   |
+| POST     | `/admin/saves`           | Crée une sauvegarde manuelle `{ name }`                        |
+| POST     | `/admin/saves/:id/load`  | Charge une sauvegarde et notifie tous les clients              |
+| DELETE   | `/admin/saves/:id`       | Supprime une sauvegarde                                        |
+| GET      | `/admin/autosave`        | Lit la configuration de l'autosave                            |
+| POST     | `/admin/autosave`        | Met à jour la configuration `{ enabled, intervalMinutes }`    |
+| POST     | `/admin/setup`           | Configure les joueurs et démarre la session                    |
+| POST     | `/admin/reset`           | Réinitialise la partie (conserve la configuration des joueurs) |
+| GET      | `/api/classes`           | Liste des classes disponibles (JSON)                           |
+| GET      | `/events`                | Flux SSE — chaque client s'y abonne pour recevoir les événements en temps réel |
+| POST     | `/action`                | Envoi d'une action textuelle par un joueur                     |
+| POST     | `/roll`                  | Envoi d'un résultat de lancer de dé                            |
+| GET      | `/:player`               | Page de jeu d'un joueur (route dynamique, enregistrée en dernier) |
+
+**Variables de contrôle du flux** (module-level) :
+- `starting` — mutex empêchant deux démarrages simultanés
+- `processing` — mutex empêchant deux appels Claude simultanés
+- `autosaveTimer` — référence au `setInterval` de l'autosave (null si désactivé)
+
+**Fonctions internes notables** :
+- `maybeStartGame()` — déclenche le démarrage quand tous les joueurs sont connectés ; si un historique Claude existe déjà (reprise de sauvegarde), émet un message de reprise au lieu de `openingNarration()`
+- `applyAutosaveConfig()` — lit la config en base et (re)démarre le timer d'autosave
+- `performAutosave()` — crée ou met à jour le slot d'autosave en base si une partie est en cours
+- `toSlug(name)` — convertit un nom en identifiant URL-safe
 
 ### `game-state.js` — État centralisé
 
 Objet `gameState` partagé entre `server.js` et `gm.js` :
 
-| Champ           | Type      | Description                                              |
-|-----------------|-----------|----------------------------------------------------------|
-| `configured`    | boolean   | True si l'admin a configuré les joueurs                  |
-| `started`       | boolean   | True quand tous les joueurs sont connectés               |
-| `finished`      | boolean   | True quand la cloche est récupérée (`[FIN]` reçu)        |
-| `players`       | object    | Dictionnaire `{ id → données joueur }` (PV, stats, etc.) |
-| `history`       | array     | Historique complet `[{role, content}]` envoyé à Claude   |
-| `pendingRollFor`| object\|null | Joueur en attente d'un jet de d20                    |
+| Champ           | Type         | Description                                              |
+|-----------------|--------------|----------------------------------------------------------|
+| `configured`    | boolean      | True si l'admin a configuré les joueurs                  |
+| `started`       | boolean      | True quand tous les joueurs sont connectés               |
+| `finished`      | boolean      | True quand la cloche est récupérée (`[FIN]` reçu)        |
+| `players`       | object       | Dictionnaire `{ id → données joueur }` (PV, stats, etc.) |
+| `history`       | array        | Historique complet `[{role, content}]` envoyé à Claude   |
+| `pendingRollFor`| object\|null | Joueur en attente d'un jet de d20                        |
 
 Fonctions exposées :
 - `setupPlayers(configs)` — initialise une nouvelle partie avec les joueurs choisis
 - `resetState()` — remet la partie à zéro en conservant la configuration des joueurs
+- `restoreState(savedState)` — remplace intégralement l'état depuis une sauvegarde (`started` forcé à `false`)
+
+Constante exportée :
+- `PLAYER_COLORS` — palette de 6 couleurs HEX assignées aux joueurs dans l'ordre de configuration
+
+### `db.js` — Persistance SQLite
+
+Initialise la base `data/saves.db` au démarrage et expose les fonctions suivantes :
+
+**Sauvegardes**
+
+| Fonction                        | Description                                                   |
+|---------------------------------|---------------------------------------------------------------|
+| `listSaves()`                   | Retourne toutes les sauvegardes (sans le champ `state`)       |
+| `createSave(name, state, isAutosave)` | Insère une sauvegarde, retourne son `id`               |
+| `updateSave(id, state)`         | Met à jour le contenu et la date d'une sauvegarde existante   |
+| `loadSave(id)`                  | Retourne la sauvegarde complète avec `state` désérialisé      |
+| `deleteSave(id)`                | Supprime une sauvegarde par son `id`                          |
+| `getAutosaveId()`               | Retourne l'`id` de l'autosave existant, ou `null`            |
+
+**Paramètres**
+
+| Fonction                                | Description                                          |
+|-----------------------------------------|------------------------------------------------------|
+| `getAutosaveConfig()`                   | Retourne `{ enabled, intervalMinutes }`              |
+| `setAutosaveConfig(enabled, intervalMinutes)` | Persiste la configuration de l'autosave         |
+
+**Schéma de la base** :
+
+```sql
+CREATE TABLE saves (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  name        TEXT    NOT NULL,
+  is_autosave INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT    NOT NULL,
+  updated_at  TEXT    NOT NULL,
+  state       TEXT    NOT NULL   -- gameState sérialisé en JSON
+);
+
+CREATE TABLE settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+  -- clés : 'autosave_enabled' ('0'/'1'), 'autosave_interval' (minutes)
+);
+```
 
 ### `gm.js` — Maître du Jeu IA
 
 - **`buildSystemPrompt()`** — génère dynamiquement le prompt système à partir des joueurs configurés (noms, classes, stats, failles comiques)
-- **`askGM(action, player, diceResult?)`** — envoie l'action d'un joueur à Claude avec l'historique complet et les PV actuels ; parse les balises de la réponse
-- **`openingNarration()`** — déclenche la narration d'ouverture au démarrage de la partie
+- **`askGM(action, player, diceResult?)`** — envoie l'action d'un joueur à Claude avec l'historique complet et les PV actuels de tous les joueurs ; parse les balises de la réponse
+- **`openingNarration()`** — déclenche la narration d'ouverture au démarrage d'une nouvelle partie (non appelée lors d'une reprise depuis sauvegarde)
 - **`parseTags(text)`** — extrait les balises techniques de la réponse Claude :
   - `[PV:id_joueur:X]` → met à jour les PV dans `gameState`
-  - `[JET D20 REQUIS — NomJoueur]` → positionne `pendingRollFor`
+  - `[JET D20 REQUIS — NomJoueur]` → positionne `pendingRollFor` (correspondance par nom)
   - `[FIN]` → marque la partie comme terminée
 - **`stripTags(text)`** — supprime les balises avant affichage côté client
 
@@ -125,13 +199,13 @@ Contient :
 - `SCENARIO` — titre, objectif, texte d'introduction de la campagne
 - `CLASSES` — les 5 classes jouables avec leurs statistiques de base :
 
-| Classe   | Emoji | PV | Stat principale | Faille comique                       |
-|----------|-------|----|-----------------|--------------------------------------|
-| Barbare  | ⚔️   | 30 | FOR 18          | Croit tout résoudre en cassant       |
-| Mage     | 🧙   | 16 | INT 18          | Cite des références obscures         |
+| Classe   | Emoji | PV | Stat principale | Faille comique                          |
+|----------|-------|----|-----------------|------------------------------------------|
+| Barbare  | ⚔️   | 30 | FOR 18          | Croit tout résoudre en cassant          |
+| Mage     | 🧙   | 16 | INT 18          | Cite des références obscures            |
 | Rôdeur   | 🏹   | 22 | DEX 16          | Parle aux animaux plutôt qu'aux humains |
-| Paladin  | 🛡️  | 26 | FOR 16          | Fait des serments impossibles à tenir |
-| Voleur   | 🗡️  | 18 | DEX 18          | Vole même ses alliés par réflexe     |
+| Paladin  | 🛡️  | 26 | FOR 16          | Fait des serments impossibles à tenir   |
+| Voleur   | 🗡️  | 18 | DEX 18          | Vole même ses alliés par réflexe        |
 
 ---
 
@@ -149,18 +223,18 @@ Serveur     →  event: snapshot           →  Navigateur
 
 ### Événements SSE broadcastés
 
-| Type            | Contenu principal                                      | Déclencheur                            |
-|-----------------|--------------------------------------------------------|----------------------------------------|
-| `snapshot`      | État complet (joueurs, started, configured…)           | À la connexion de chaque client        |
-| `game_start`    | Titre, intro, objectif                                 | Tous les joueurs connectés             |
-| `gm_message`    | Narration du MJ (texte)                                | Après chaque action ou jet de dé       |
-| `player_action` | Texte de l'action, identifiant du joueur               | Dès réception sur `/action`            |
-| `dice_roll`     | Joueur, type de dé, valeur                             | Dès réception sur `/roll`              |
-| `hp_update`     | État PV de tous les joueurs                            | Après chaque réponse du MJ             |
-| `roll_requested`| Identifiant du joueur attendu                          | Quand le MJ demande `[JET D20 REQUIS]` |
-| `game_over`     | Message de fin                                         | Quand `[FIN]` est détecté              |
-| `reset`         | —                                                      | Appel à `/admin/reset`                 |
-| `error`         | Message d'erreur                                       | Échec API ou paramètre invalide        |
+| Type            | Contenu principal                                      | Déclencheur                                    |
+|-----------------|--------------------------------------------------------|------------------------------------------------|
+| `snapshot`      | État complet (joueurs, started, configured…)           | Connexion d'un client ou chargement d'une sauvegarde |
+| `game_start`    | Titre, intro, objectif                                 | Tous les joueurs connectés                     |
+| `gm_message`    | Narration du MJ (texte)                                | Après chaque action, jet de dé, ou reprise     |
+| `player_action` | Texte de l'action, identifiant du joueur               | Dès réception sur `/action`                    |
+| `dice_roll`     | Joueur, type de dé, valeur                             | Dès réception sur `/roll`                      |
+| `hp_update`     | État PV de tous les joueurs                            | Après chaque réponse du MJ                     |
+| `roll_requested`| Identifiant du joueur attendu                          | Quand le MJ demande `[JET D20 REQUIS]`         |
+| `game_over`     | Message de fin                                         | Quand `[FIN]` est détecté                      |
+| `reset`         | —                                                      | Appel à `/admin/reset` ou chargement d'une sauvegarde |
+| `error`         | Message d'erreur                                       | Échec API ou paramètre invalide                |
 
 ### Séquence d'une action joueur
 
@@ -175,6 +249,28 @@ Serveur →  broadcast hp_update
 Serveur →  broadcast roll_requested  (si jet demandé)
 ```
 
+### Séquence de chargement d'une sauvegarde
+
+```
+Admin   →  POST /admin/saves/:id/load
+Serveur →  restoreState(save.state)   → gameState remplacé (started = false)
+Serveur →  broadcast reset            → clients vident leur log
+Serveur →  broadcast snapshot         → clients affichent l'état restauré
+Serveur →  maybeStartGame()           → si tous les joueurs sont déjà connectés :
+             gameState.started = true
+             broadcast game_start
+             broadcast gm_message "La partie reprend…"
+```
+
+### Séquence d'autosave
+
+```
+[Timer setInterval]  →  performAutosave()
+                     →  si gameState.started && !gameState.finished :
+                           autosave existant ?  →  updateSave(id, gameState)
+                           non               ?  →  createSave("Sauvegarde automatique", gameState, true)
+```
+
 ---
 
 ## 4. Système de jeu
@@ -185,13 +281,13 @@ Serveur →  broadcast roll_requested  (si jet demandé)
 - Le joueur concerné clique sur le bouton **d20** dans l'interface
 - Le résultat est interprété ainsi :
 
-| Valeur | Résultat                         |
-|--------|----------------------------------|
+| Valeur | Résultat                           |
+|--------|------------------------------------|
 | 1–5    | Échec catastrophique + humiliation |
-| 6–10   | Échec simple                     |
-| 11–15  | Succès partiel                   |
-| 16–19  | Succès                           |
-| 20     | Succès critique spectaculaire    |
+| 6–10   | Échec simple                       |
+| 11–15  | Succès partiel                     |
+| 16–19  | Succès                             |
+| 20     | Succès critique spectaculaire      |
 
 ### Dés disponibles
 
@@ -239,6 +335,24 @@ Après la configuration, la page affiche les **liens à partager** avec chaque j
 ```
 
 Chaque joueur ouvre son lien dans un navigateur. La partie **démarre automatiquement** dès que tous les joueurs sont connectés.
+
+### Gérer les sauvegardes
+
+Depuis la section **"Sauvegardes"** de la page admin :
+
+- **Sauvegarder manuellement** : saisir un nom et cliquer "Sauvegarder". La partie peut être en cours ou non.
+- **Charger une sauvegarde** : cliquer "Charger" sur la ligne souhaitée. L'état est restauré immédiatement, tous les clients connectés reçoivent le nouveau snapshot. La partie reprend dès que les joueurs se reconnectent.
+- **Supprimer une sauvegarde** : cliquer "Supprimer" sur la ligne souhaitée.
+
+### Configurer la sauvegarde automatique
+
+Depuis la section **"Sauvegarde automatique"** :
+
+1. Activer le switch **"Activer la sauvegarde automatique"**
+2. Définir la **fréquence** (1 à 60 minutes)
+3. Cliquer **"Appliquer"**
+
+L'autosave utilise un seul slot qui est écrasé à chaque déclenchement. Il n'est actif que lorsqu'une partie est démarrée et non terminée. La configuration est persistée en base et survit aux redémarrages du serveur.
 
 ### Réinitialiser une partie
 

@@ -4,9 +4,10 @@ require("dotenv").config();
 const path = require("path");
 const express = require("express");
 
-const { gameState, resetState, setupPlayers, PLAYER_COLORS } = require("./game-state");
+const { gameState, resetState, setupPlayers, restoreState, PLAYER_COLORS } = require("./game-state");
 const { askGM, openingNarration, stripTags } = require("./gm");
 const { SCENARIO, CLASSES } = require("./scenario");
+const db = require("./db");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -179,6 +180,18 @@ async function maybeStartGame() {
   });
   broadcast({ type: "hp_update", players: gameState.players });
 
+  // Si l'historique existe déjà, c'est une reprise depuis une sauvegarde —
+  // pas besoin de narration d'ouverture, on informe juste les joueurs.
+  if (gameState.history.length > 0) {
+    broadcast({
+      type: "gm_message",
+      text: "… La brume se dissipe. L'aventure reprend là où elle s'était arrêtée.",
+      timestamp: Date.now(),
+    });
+    starting = false;
+    return;
+  }
+
   try {
     const text = await openingNarration();
     broadcast({
@@ -330,6 +343,110 @@ app.post("/admin/reset", (_req, res) => {
   // Si tous les joueurs sont toujours connectés, on relance immédiatement.
   maybeStartGame();
 });
+
+// --- Sauvegardes -----------------------------------------------------------
+
+// Lister toutes les sauvegardes.
+app.get("/admin/saves", (_req, res) => {
+  res.json(db.listSaves());
+});
+
+// Sauvegarde manuelle.
+// Body: { name: string }
+app.post("/admin/saves", (req, res) => {
+  const { name } = req.body || {};
+  if (!name || !name.trim()) {
+    return res.status(400).json({ error: "Nom de sauvegarde requis." });
+  }
+  if (!gameState.configured) {
+    return res.status(400).json({ error: "Aucune partie configurée à sauvegarder." });
+  }
+  const id = db.createSave(name.trim(), structuredClone(gameState), false);
+  res.json({ ok: true, id });
+});
+
+// Charger une sauvegarde : restaure l'état et notifie tous les clients.
+app.post("/admin/saves/:id/load", (req, res) => {
+  const save = db.loadSave(parseInt(req.params.id, 10));
+  if (!save) return res.status(404).json({ error: "Sauvegarde introuvable." });
+
+  restoreState(save.state);
+  starting = false;
+  processing = false;
+
+  // Notifier les clients : reset puis nouveau snapshot.
+  broadcast({ type: "reset" });
+  broadcast({
+    type: "snapshot",
+    configured: gameState.configured,
+    started: gameState.started,
+    finished: gameState.finished,
+    objective: gameState.objective,
+    intro: SCENARIO.intro,
+    title: SCENARIO.title,
+    players: gameState.players,
+  });
+
+  res.json({ ok: true });
+  // Déclencher le démarrage si tous les joueurs sont déjà connectés.
+  maybeStartGame();
+});
+
+// Supprimer une sauvegarde.
+app.delete("/admin/saves/:id", (req, res) => {
+  db.deleteSave(parseInt(req.params.id, 10));
+  res.json({ ok: true });
+});
+
+// --- Autosave --------------------------------------------------------------
+
+// Lire la configuration de la sauvegarde automatique.
+app.get("/admin/autosave", (_req, res) => {
+  res.json(db.getAutosaveConfig());
+});
+
+// Mettre à jour la configuration de la sauvegarde automatique.
+// Body: { enabled: boolean, intervalMinutes: number }
+app.post("/admin/autosave", (req, res) => {
+  const { enabled, intervalMinutes } = req.body || {};
+  const mins = Math.max(1, Math.min(60, parseInt(intervalMinutes, 10) || 5));
+  db.setAutosaveConfig(!!enabled, mins);
+  applyAutosaveConfig();
+  res.json({ ok: true, enabled: !!enabled, intervalMinutes: mins });
+});
+
+// --- Timer d'autosave ------------------------------------------------------
+
+let autosaveTimer = null;
+
+// Démarre ou redémarre le timer selon la configuration stockée en base.
+function applyAutosaveConfig() {
+  if (autosaveTimer) {
+    clearInterval(autosaveTimer);
+    autosaveTimer = null;
+  }
+  const config = db.getAutosaveConfig();
+  if (!config.enabled) return;
+  autosaveTimer = setInterval(performAutosave, config.intervalMinutes * 60 * 1000);
+  console.log(`[AUTOSAVE] Timer activé — toutes les ${config.intervalMinutes} min`);
+}
+
+// Effectue une sauvegarde automatique si une partie est en cours.
+function performAutosave() {
+  if (!gameState.started || gameState.finished) return;
+  const stateCopy = structuredClone(gameState);
+  const existingId = db.getAutosaveId();
+  if (existingId) {
+    db.updateSave(existingId, stateCopy);
+    console.log("[AUTOSAVE] Sauvegarde automatique mise à jour");
+  } else {
+    db.createSave("Sauvegarde automatique", stateCopy, true);
+    console.log("[AUTOSAVE] Première sauvegarde automatique créée");
+  }
+}
+
+// Appliquer la configuration au démarrage du serveur.
+applyAutosaveConfig();
 
 // --- Pages joueurs (route dynamique — doit rester en dernier) --------------
 

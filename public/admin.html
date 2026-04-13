@@ -213,6 +213,135 @@
         display: flex;
         gap: 10px;
       }
+
+      /* --- Sauvegardes --- */
+
+      .save-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 0;
+        border-bottom: 1px dashed var(--border);
+        font-size: 0.9rem;
+      }
+      .save-row:last-child { border-bottom: none; }
+
+      .save-badge {
+        font-size: 0.72rem;
+        padding: 2px 7px;
+        border-radius: 10px;
+        background: var(--bg-elevated);
+        color: var(--text-dim);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .save-badge.auto { color: var(--gold); border: 1px solid var(--gold-dim); }
+
+      .save-name { flex: 1; font-weight: bold; }
+      .save-date { color: var(--text-dim); font-size: 0.8rem; white-space: nowrap; }
+
+      .save-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+      .btn-small {
+        background: var(--bg-elevated);
+        color: var(--text-dim);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 4px 10px;
+        font-family: inherit;
+        font-size: 0.8rem;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .btn-small:hover          { border-color: var(--gold); color: var(--gold); }
+      .btn-small.danger:hover   { border-color: var(--danger); color: var(--danger); }
+
+      .save-form {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .save-form input {
+        flex: 1;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 7px 10px;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.9rem;
+      }
+      .save-form input:focus { outline: none; border-color: var(--gold); }
+
+      #saves-empty {
+        color: var(--text-dim);
+        font-style: italic;
+        font-size: 0.88rem;
+        text-align: center;
+        padding: 10px 0;
+      }
+
+      /* --- Autosave toggle --- */
+
+      .autosave-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+
+      .toggle-label {
+        color: var(--text-dim);
+        font-size: 0.9rem;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+      }
+
+      /* Switch CSS */
+      .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; }
+      .switch input { opacity: 0; width: 0; height: 0; }
+      .slider {
+        position: absolute; inset: 0;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        transition: background 0.2s;
+        cursor: pointer;
+      }
+      .slider::before {
+        content: "";
+        position: absolute;
+        width: 14px; height: 14px;
+        left: 3px; top: 3px;
+        background: var(--text-dim);
+        border-radius: 50%;
+        transition: transform 0.2s, background 0.2s;
+      }
+      .switch input:checked + .slider { background: var(--gold-dim); border-color: var(--gold); }
+      .switch input:checked + .slider::before { transform: translateX(18px); background: var(--gold); }
+
+      .interval-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 0.88rem;
+        color: var(--text-dim);
+        margin-top: 4px;
+      }
+      .interval-row input[type="number"] {
+        width: 64px;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 5px 8px;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.88rem;
+        text-align: center;
+      }
+      .interval-row input:focus { outline: none; border-color: var(--gold); }
     </style>
   </head>
   <body>
@@ -247,6 +376,43 @@
       <div class="admin-actions">
         <button class="btn-danger" id="reset-btn">Réinitialiser la partie</button>
       </div>
+    </section>
+
+    <!-- Sauvegardes -->
+    <section class="admin-section" id="saves-section">
+      <h2>Sauvegardes</h2>
+
+      <div class="save-form">
+        <input type="text" id="save-name" placeholder="Nom de la sauvegarde…" maxlength="60" />
+        <button class="btn-primary" id="save-btn">Sauvegarder</button>
+      </div>
+
+      <div id="saves-list">
+        <div id="saves-empty">Aucune sauvegarde.</div>
+      </div>
+    </section>
+
+    <!-- Sauvegarde automatique -->
+    <section class="admin-section" id="autosave-section">
+      <h2>Sauvegarde automatique</h2>
+
+      <div class="autosave-row">
+        <label class="toggle-label">
+          <span class="switch">
+            <input type="checkbox" id="autosave-toggle" />
+            <span class="slider"></span>
+          </span>
+          Activer la sauvegarde automatique
+        </label>
+      </div>
+
+      <div class="interval-row">
+        <span>Fréquence :</span>
+        <input type="number" id="autosave-interval" min="1" max="60" value="5" />
+        <span>minute(s)</span>
+        <button class="btn-small" id="autosave-apply">Appliquer</button>
+      </div>
+      <div id="autosave-status" style="margin-top:10px; font-size:0.82rem; color:var(--text-dim);"></div>
     </section>
 
     <script src="/admin.js"></script>

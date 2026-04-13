@@ -61,4 +61,12 @@ function loadState() {
   return null;
 }
 
-module.exports = { gameState, resetState, setupPlayers, saveState, loadState, PLAYER_COLORS };
+// Restaure intégralement l'état depuis une sauvegarde (après un chargement admin).
+// Remet started à false pour que maybeStartGame() gère la reconnexion des joueurs.
+function restoreState(savedState) {
+  const next = { ...savedState, started: false };
+  Object.keys(gameState).forEach((key) => delete gameState[key]);
+  Object.assign(gameState, next);
+}
+
+module.exports = { gameState, resetState, setupPlayers, restoreState, saveState, loadState, PLAYER_COLORS };

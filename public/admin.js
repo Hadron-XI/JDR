@@ -5,15 +5,19 @@ let classes = {}; // données des classes reçues depuis /api/classes
 // --- Initialisation --------------------------------------------------------
 
 async function init() {
-  // Charger les classes disponibles et le statut actuel en parallèle.
-  const [classesData, status] = await Promise.all([
+  // Charger les classes, le statut, les sauvegardes et la config autosave en parallèle.
+  const [classesData, status, saves, autosaveConfig] = await Promise.all([
     fetch("/api/classes").then((r) => r.json()),
     fetch("/admin/status").then((r) => r.json()),
+    fetch("/admin/saves").then((r) => r.json()),
+    fetch("/admin/autosave").then((r) => r.json()),
   ]);
 
   classes = classesData;
   buildPlayerRows(parseInt(document.getElementById("player-count").value, 10));
   renderStatus(status);
+  renderSaves(saves);
+  renderAutosaveConfig(autosaveConfig);
 }
 
 // --- Statut ----------------------------------------------------------------
@@ -51,7 +55,6 @@ function renderStatus(status) {
 
 function buildPlayerRows(count) {
   const container = document.getElementById("player-inputs");
-  const existing = Array.from(container.querySelectorAll(".player-row"));
 
   // Ajouter les lignes manquantes.
   while (container.querySelectorAll(".player-row").length < count) {
@@ -209,6 +212,160 @@ document.getElementById("reset-btn").addEventListener("click", async () => {
   await fetch("/admin/reset", { method: "POST" });
   const status = await fetch("/admin/status").then((r) => r.json());
   renderStatus(status);
+});
+
+// --- Sauvegardes -----------------------------------------------------------
+
+function renderSaves(saves) {
+  const list = document.getElementById("saves-list");
+  const empty = document.getElementById("saves-empty");
+
+  // Vider la liste (en conservant l'élément "vide").
+  Array.from(list.children).forEach((el) => {
+    if (el.id !== "saves-empty") el.remove();
+  });
+
+  if (!saves || saves.length === 0) {
+    empty.style.display = "block";
+    return;
+  }
+  empty.style.display = "none";
+
+  for (const save of saves) {
+    const row = document.createElement("div");
+    row.className = "save-row";
+
+    const badge = document.createElement("span");
+    badge.className = "save-badge" + (save.is_autosave ? " auto" : "");
+    badge.textContent = save.is_autosave ? "auto" : "manuel";
+
+    const name = document.createElement("span");
+    name.className = "save-name";
+    name.textContent = save.name;
+
+    const date = document.createElement("span");
+    date.className = "save-date";
+    date.textContent = formatDate(save.updated_at);
+
+    const actions = document.createElement("div");
+    actions.className = "save-actions";
+
+    const loadBtn = document.createElement("button");
+    loadBtn.className = "btn-small";
+    loadBtn.textContent = "Charger";
+    loadBtn.addEventListener("click", () => loadSave(save.id, save.name));
+
+    const delBtn = document.createElement("button");
+    delBtn.className = "btn-small danger";
+    delBtn.textContent = "Supprimer";
+    delBtn.addEventListener("click", () => deleteSave(save.id));
+
+    actions.appendChild(loadBtn);
+    actions.appendChild(delBtn);
+    row.appendChild(badge);
+    row.appendChild(name);
+    row.appendChild(date);
+    row.appendChild(actions);
+    list.appendChild(row);
+  }
+}
+
+async function refreshSaves() {
+  const saves = await fetch("/admin/saves").then((r) => r.json());
+  renderSaves(saves);
+}
+
+document.getElementById("save-btn").addEventListener("click", async () => {
+  const input = document.getElementById("save-name");
+  const name = input.value.trim();
+  if (!name) {
+    input.focus();
+    return;
+  }
+
+  const btn = document.getElementById("save-btn");
+  btn.disabled = true;
+  btn.textContent = "Sauvegarde…";
+
+  try {
+    const res = await fetch("/admin/saves", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || "Erreur lors de la sauvegarde.");
+      return;
+    }
+    input.value = "";
+    await refreshSaves();
+  } catch {
+    alert("Impossible de contacter le serveur.");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Sauvegarder";
+  }
+});
+
+async function loadSave(id, name) {
+  if (!confirm(`Charger la sauvegarde "${name}" ? La partie en cours sera remplacée.`)) return;
+  const res = await fetch(`/admin/saves/${id}/load`, { method: "POST" });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    alert(data.error || "Erreur lors du chargement.");
+    return;
+  }
+  const status = await fetch("/admin/status").then((r) => r.json());
+  renderStatus(status);
+}
+
+async function deleteSave(id) {
+  if (!confirm("Supprimer cette sauvegarde ?")) return;
+  await fetch(`/admin/saves/${id}`, { method: "DELETE" });
+  await refreshSaves();
+}
+
+function formatDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return d.toLocaleDateString("fr-FR", {
+    day: "2-digit", month: "2-digit", year: "numeric",
+    hour: "2-digit", minute: "2-digit",
+  });
+}
+
+// --- Sauvegarde automatique ------------------------------------------------
+
+function renderAutosaveConfig(config) {
+  document.getElementById("autosave-toggle").checked = !!config.enabled;
+  document.getElementById("autosave-interval").value = config.intervalMinutes || 5;
+  updateAutosaveStatus(config);
+}
+
+function updateAutosaveStatus(config) {
+  const el = document.getElementById("autosave-status");
+  el.textContent = config.enabled
+    ? `Sauvegarde automatique active — toutes les ${config.intervalMinutes} minute(s).`
+    : "Sauvegarde automatique désactivée.";
+}
+
+document.getElementById("autosave-apply").addEventListener("click", async () => {
+  const enabled = document.getElementById("autosave-toggle").checked;
+  const intervalMinutes = parseInt(document.getElementById("autosave-interval").value, 10) || 5;
+
+  const res = await fetch("/admin/autosave", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled, intervalMinutes }),
+  });
+  const data = await res.json();
+  if (res.ok) updateAutosaveStatus(data);
+});
+
+// Appliquer immédiatement quand on bascule le switch.
+document.getElementById("autosave-toggle").addEventListener("change", () => {
+  document.getElementById("autosave-apply").click();
 });
 
 // --- Lancement -------------------------------------------------------------
