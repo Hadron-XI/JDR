@@ -41,8 +41,19 @@
 
     <footer class="footer">
       <span id="who"></span>
+      <button id="log-toggle" class="log-toggle" type="button">📜 Log</button>
       <button id="reset" class="reset" type="button">Reset</button>
     </footer>
+
+    <!-- Panneau latéral : historique de la partie -->
+    <aside id="history-panel" class="history-panel" aria-label="Historique de la partie">
+      <div class="history-header">
+        <span>📜 Historique</span>
+        <button id="history-close" class="history-close" type="button" aria-label="Fermer">✕</button>
+      </div>
+      <div id="history-content" class="history-content"></div>
+    </aside>
+    <div id="history-overlay" class="history-overlay"></div>
 
     <script src="/game.js"></script>
   </body>

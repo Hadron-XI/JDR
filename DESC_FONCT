@@ -104,6 +104,7 @@ Expose les routes suivantes :
 | POST     | `/admin/setup`           | Configure les joueurs et démarre la session                    |
 | POST     | `/admin/reset`           | Réinitialise la partie (conserve la configuration des joueurs) |
 | GET      | `/api/classes`           | Liste des classes disponibles (JSON)                           |
+| GET      | `/history`               | Historique brut de la partie `[{role, content}]` pour le panneau log          |
 | GET      | `/events`                | Flux SSE — chaque client s'y abonne pour recevoir les événements en temps réel |
 | POST     | `/action`                | Envoi d'une action textuelle par un joueur                     |
 | POST     | `/roll`                  | Envoi d'un résultat de lancer de dé                            |
@@ -192,6 +193,19 @@ CREATE TABLE settings (
   - `[JET D20 REQUIS — NomJoueur]` → positionne `pendingRollFor` (correspondance par nom)
   - `[FIN]` → marque la partie comme terminée
 - **`stripTags(text)`** — supprime les balises avant affichage côté client
+
+### `public/game.js` — Interface joueur
+
+Logique client principal. Fonctions notables :
+
+- `renderPlayers(players)` / `buildPlayerCard(id, p)` — construit les cartes joueurs depuis le snapshot SSE
+- `appendEntry()` / `appendSystem()` / `appendRollPrompt()` — ajout d'entrées dans le log de jeu
+- `updateHP(players)` — met à jour les barres de PV
+- `openHistoryPanel()` / `closeHistoryPanel()` — contrôle du drawer latéral
+- `loadHistory()` — interroge `GET /history` et passe le résultat à `renderHistory()`
+- `maybeRefreshHistory()` — rafraîchit le panneau si ouvert (appelé après chaque `gm_message`)
+- `renderHistory(entries)` — formate l'historique brut pour affichage : balises supprimées côté client, messages système distingués des messages joueurs
+- `stripHistoryTags(text)` — supprime les balises techniques (`[PV:...]`, `[JET D20...]`, `[FIN]`) des réponses Claude
 
 ### `scenario.js` — Données de jeu
 

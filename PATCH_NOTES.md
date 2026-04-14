@@ -2,6 +2,33 @@
 
 ---
 
+## v0.3 — 2026-04-14 : Panneau historique (log) sur la page joueur
+
+### Backend — `server.js`
+- Ajout de `GET /history` : retourne `gameState.history` en JSON (liste brute des échanges `{role, content}` avec Claude).
+
+### Frontend — `public/index.html`
+- Ajout du bouton **📜 Log** dans le footer.
+- Ajout du panneau latéral `<aside id="history-panel">` (drawer) et de son overlay.
+
+### Frontend — `public/game.js`
+- `openHistoryPanel()` / `closeHistoryPanel()` — ouverture via le bouton Log, fermeture via ✕ ou clic sur l'overlay.
+- `loadHistory()` — interroge `GET /history` à chaque ouverture du panneau.
+- `maybeRefreshHistory()` — rafraîchit le contenu si le panneau est ouvert après chaque événement `gm_message`.
+- `renderHistory()` — formate chaque entrée de l'historique :
+  - Messages `assistant` (MJ) : balises techniques supprimées (`[PV:...]`, `[JET D20...]`, `[FIN]`).
+  - Messages `user` joueur : pied de page `[PV actuels…]` retiré, nom et classe extraits pour le label.
+  - Messages `user` système (entre crochets) : affichés en italique centré.
+- `stripHistoryTags()` — équivalent client-side de la fonction serveur `stripTags()`.
+- Événement `reset` : contenu du panneau vidé.
+
+### Frontend — `public/style.css`
+- Drawer fixe à droite (360 px), masqué par défaut (`right: -380px`), ouverture par transition CSS.
+- Overlay semi-transparent derrière le panneau.
+- Responsive mobile : panneau en pleine largeur (`100vw`).
+
+---
+
 ## v0.2 — 2026-04-13 : Persistance SQLite & gestion des sauvegardes
 
 ### Infrastructure

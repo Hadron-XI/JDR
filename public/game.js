@@ -163,6 +163,7 @@ evtSource.onmessage = (e) => {
 
     case "gm_message":
       appendEntry({ kind: "gm", speaker: "🎲 MJ", text: event.text });
+      maybeRefreshHistory();
       break;
 
     case "player_action": {
@@ -214,6 +215,7 @@ evtSource.onmessage = (e) => {
       lastRoll.textContent = "";
       playersSection.innerHTML = "";
       allPlayers = {};
+      historyContent.innerHTML = "";
       document.getElementById("action-input").disabled = false;
       document.querySelector(".action button").disabled = false;
       appendSystem("Partie réinitialisée.");
@@ -278,3 +280,103 @@ document.getElementById("reset").addEventListener("click", async () => {
   if (!confirm("Réinitialiser la partie ?")) return;
   await fetch("/admin/reset", { method: "POST" });
 });
+
+// --- Panneau historique ----------------------------------------------------
+
+const historyPanel   = document.getElementById("history-panel");
+const historyOverlay = document.getElementById("history-overlay");
+const historyContent = document.getElementById("history-content");
+
+function openHistoryPanel() {
+  historyPanel.classList.add("open");
+  historyOverlay.classList.add("visible");
+  loadHistory();
+}
+
+function closeHistoryPanel() {
+  historyPanel.classList.remove("open");
+  historyOverlay.classList.remove("visible");
+}
+
+document.getElementById("log-toggle").addEventListener("click", openHistoryPanel);
+document.getElementById("history-close").addEventListener("click", closeHistoryPanel);
+historyOverlay.addEventListener("click", closeHistoryPanel);
+
+// Rafraîchit le contenu du panneau si celui-ci est ouvert.
+function maybeRefreshHistory() {
+  if (historyPanel.classList.contains("open")) loadHistory();
+}
+
+async function loadHistory() {
+  try {
+    const entries = await fetch("/history").then((r) => r.json());
+    renderHistory(entries);
+  } catch {
+    historyContent.textContent = "Impossible de charger l'historique.";
+  }
+}
+
+function renderHistory(entries) {
+  historyContent.innerHTML = "";
+
+  if (!entries || entries.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "history-empty";
+    empty.textContent = "Aucun historique pour le moment.";
+    historyContent.appendChild(empty);
+    return;
+  }
+
+  for (const entry of entries) {
+    const div = document.createElement("div");
+
+    if (entry.role === "assistant") {
+      // Message du MJ : retirer les balises techniques.
+      div.className = "history-entry history-gm";
+      const label = document.createElement("span");
+      label.className = "history-speaker";
+      label.textContent = "🎲 MJ";
+      const text = document.createElement("span");
+      text.className = "history-text";
+      text.textContent = stripHistoryTags(entry.content);
+      div.appendChild(label);
+      div.appendChild(text);
+    } else {
+      // Message joueur : retirer le pied de page [PV actuels…].
+      const content = entry.content.replace(/\n\[PV actuels[^\n]*\n?/g, "").trim();
+
+      // Détecter si c'est un message système (entre crochets).
+      if (content.startsWith("[")) {
+        div.className = "history-entry history-system";
+        div.textContent = content.replace(/^\[|\]$/g, "");
+      } else {
+        div.className = "history-entry history-player";
+        const label = document.createElement("span");
+        label.className = "history-speaker";
+        // Extraire "NomJoueur (Classe)" avant le " : ".
+        const colonIdx = content.indexOf(" : ");
+        label.textContent = colonIdx !== -1 ? content.slice(0, colonIdx) : "Joueur";
+        const text = document.createElement("span");
+        text.className = "history-text";
+        text.textContent = colonIdx !== -1 ? content.slice(colonIdx + 3) : content;
+        div.appendChild(label);
+        div.appendChild(text);
+      }
+    }
+
+    historyContent.appendChild(div);
+  }
+
+  // Faire défiler vers le bas pour voir les entrées les plus récentes.
+  historyContent.scrollTop = historyContent.scrollHeight;
+}
+
+// Retire les balises techniques des réponses Claude avant affichage.
+function stripHistoryTags(text) {
+  return text
+    .replace(/\[PV:[-\w]+:\d+\]/g, "")
+    .replace(/\[JET\s+D20\s+REQUIS[^\]]*\]/gi, "")
+    .replace(/\[FIN\]/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}

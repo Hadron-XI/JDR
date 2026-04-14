@@ -344,6 +344,13 @@ app.post("/admin/reset", (_req, res) => {
   maybeStartGame();
 });
 
+// --- Historique ------------------------------------------------------------
+
+// Retourne l'historique brut de la partie pour affichage dans le panneau log.
+app.get("/history", (_req, res) => {
+  res.json(gameState.history);
+});
+
 // --- Sauvegardes -----------------------------------------------------------
 
 // Lister toutes les sauvegardes.
