@@ -1,7 +1,7 @@
 // État du jeu en mémoire RAM.
 // Stubs de persistance prêts pour MongoDB / fichier JSON ultérieurement.
 
-const { SCENARIO } = require("./scenario");
+const { SCENARIOS } = require("./scenario");
 
 // Palette de couleurs assignées aux joueurs dans l'ordre de création.
 const PLAYER_COLORS = ["#b94a3a", "#4a6db9", "#4ab94a", "#c8a020", "#9b4ab9", "#4ab9b9"];
@@ -11,9 +11,11 @@ function freshState() {
     started: false,
     finished: false,
     configured: false,
-    objective: SCENARIO.objective,
+    scenario: null,   // objet scénario choisi par l'admin, peuplé par setupPlayers()
+    objective: "",
     players: {},      // peuplé par setupPlayers()
-    history: [],      // [{role, content}] — contexte complet pour Claude
+    history: [],      // [{role, content}] — derniers échanges bruts envoyés à Claude
+    historySummary: "", // résumé condensé des échanges plus anciens (voir maybeCondenseHistory dans gm.js)
     pendingRollFor: null, // { player } si le MJ a demandé un jet
     lastEvent: null,
   };
@@ -35,11 +37,14 @@ function resetState() {
   Object.assign(gameState, next);
 }
 
-// Configure les joueurs pour une nouvelle partie.
+// Configure les joueurs et le scénario pour une nouvelle partie.
 // configs: [{ id, name, character, emoji, hp, maxHp, stats, color, flaw }]
-function setupPlayers(configs) {
+// scenario: objet scénario issu de SCENARIOS
+function setupPlayers(configs, scenario) {
   const next = freshState();
   next.configured = true;
+  next.scenario = scenario;
+  next.objective = scenario.objective;
   for (const c of configs) {
     next.players[c.id] = { ...c, alive: true };
   }

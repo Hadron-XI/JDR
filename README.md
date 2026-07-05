@@ -39,7 +39,9 @@ Le scénario est pour le moment fixe et stockée en dur dans un fichier "gm.js" 
  - Afficher une petite animation quand le MJ est en train de réfléchir avec des termes et des référeneces à l'univers du jeu de rôle.
  
  ## Optimisations
- - Ajouter un résumé automatique de la scène actuelle lors du chargement d'une partie pour avoir le contexte plutôt que de demander. L'idée de copier les entrées saisies par les joueurs et le MJ afin d'éviter de devoir demander à l'IA et consommer une trop grosse quantité de tokens lors de sessions longues.
+ - **[ DONE ]** ~~Ajouter un résumé automatique de la scène actuelle lors du chargement d'une partie pour avoir le contexte plutôt que de demander. L'idée de copier les entrées saisies par les joueurs et le MJ afin d'éviter de devoir demander à l'IA et consommer une trop grosse quantité de tokens lors de sessions longues.~~ Implémenté dans `gm.js` via deux mécanismes complémentaires :
+   - **Prompt caching Anthropic** : le dernier message envoyé au MJ à chaque tour porte un marqueur `cache_control`, ce qui permet de facturer ~10% du tarif normal pour tout le contexte (system + historique) déjà envoyé aux tours précédents, au lieu du plein tarif à chaque fois. Visible dans les logs serveur via les lignes `[CACHE] lecture=... ecriture=... plein_tarif=...`.
+   - **Condensation automatique de l'historique** (`maybeCondenseHistory()`) : au-delà de 24 messages, les échanges les plus anciens sont résumés par un appel dédié à Claude et stockés dans `gameState.historySummary`, puis retirés de l'historique brut (qui redescend à 16 messages). Le résumé est réinjecté dans le system prompt du MJ pour conserver la cohérence narrative sur les parties longues.
 
 --- 
 

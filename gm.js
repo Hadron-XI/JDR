@@ -2,7 +2,6 @@
 
 const Anthropic = require("@anthropic-ai/sdk");
 const { gameState, saveState } = require("./game-state");
-const { SCENARIO } = require("./scenario");
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -10,6 +9,13 @@ const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const MODEL = "claude-sonnet-4-6";
 const MAX_TOKENS = 1024;
 const REQUEST_TIMEOUT_MS = 30_000;
+
+// Bornage de l'historique brut envoyé à Claude — au-delà de HISTORY_CONDENSE_AT
+// messages, les plus anciens sont condensés dans gameState.historySummary et
+// retirés de gameState.history (voir maybeCondenseHistory()).
+const HISTORY_KEEP_RECENT = 16;
+const HISTORY_CONDENSE_AT = 24;
+const SUMMARY_MAX_TOKENS = 500;
 
 // Construit le prompt système dynamiquement à partir des joueurs configurés.
 function buildSystemPrompt() {
@@ -25,16 +31,17 @@ function buildSystemPrompt() {
 
   const rollNames = players.map((p) => p.name).join("/");
 
+  const scenario = gameState.scenario || {};
+
   return `Tu es le Maître du Jeu d'un jeu de rôle médiéval-fantastique textuel coopératif à ${players.length} joueur(s).
-Le scénario s'appelle "${SCENARIO.title}".
+Le scénario s'appelle "${scenario.title || "Aventure inconnue"}".
 
 PERSONNAGES :
 ${playerDescs}
 
+${gameState.historySummary ? `RÉSUMÉ DES ÉVÉNEMENTS PRÉCÉDENTS :\n${gameState.historySummary}\n` : ""}
 SCÉNARIO :
-Le Comte Rigobert, nécromancien incompétent et théâtral, a volé la Cloche Dorée du village de Patelin-sur-Boue.
-Les héros doivent pénétrer dans sa crypte et récupérer la cloche.
-Durée cible : 20 minutes. 3 actes : couloirs/sbires → salle du trésor → confrontation Rigobert.
+${scenario.gmPrompt || ""}
 
 STYLE NARRATIF :
 - Ton décalé, absurde, humoristique mais sans être lourd
@@ -62,7 +69,46 @@ Quand la cloche est récupérée, termine ta réponse par la balise : [FIN]
 FORMAT DE RÉPONSE :
 - Narration vivante, 3-6 phrases maximum par réponse pour rester dynamique
 - Si un jet est requis, dis-le à la fin : "[JET D20 REQUIS — ${rollNames}]"
-- Reste cohérent avec l'historique complet de la partie`;
+- Reste cohérent avec le résumé et l'historique récent de la partie`;
+}
+
+// --- Bornage de l'historique --------------------------------------------
+
+/**
+ * Condense les échanges les plus anciens dans gameState.historySummary et
+ * tronque gameState.history aux HISTORY_KEEP_RECENT derniers messages, si le
+ * seuil HISTORY_CONDENSE_AT est dépassé. Réduit le volume de tokens bruts
+ * retraité à chaque tour pour les parties qui durent longtemps.
+ */
+async function maybeCondenseHistory() {
+  if (gameState.history.length <= HISTORY_CONDENSE_AT) return;
+
+  const toCondense = gameState.history.slice(0, gameState.history.length - HISTORY_KEEP_RECENT);
+  const transcript = toCondense
+    .map((m) => `${m.role === "user" ? "JOUEUR" : "MJ"} : ${m.content}`)
+    .join("\n");
+
+  const prompt = `Voici le résumé actuel de la partie (peut être vide) :
+${gameState.historySummary || "(aucun résumé pour l'instant)"}
+
+Voici les échanges suivants à intégrer :
+${transcript}
+
+Rédige un résumé condensé (10-15 lignes maximum) de l'ensemble de la partie jusqu'ici, en français, en conservant : les points d'intrigue importants, l'état des PV/objets/quêtes, et les faits marquants pour la cohérence narrative. Ne pas inclure de balises techniques ni de mise en forme, juste du texte.`;
+
+  const response = await callWithTimeout(
+    anthropic.messages.create({
+      model: MODEL,
+      max_tokens: SUMMARY_MAX_TOKENS,
+      messages: [{ role: "user", content: prompt }],
+    }),
+    REQUEST_TIMEOUT_MS,
+  );
+
+  gameState.historySummary = response.content[0].text.trim();
+  gameState.history = gameState.history.slice(-HISTORY_KEEP_RECENT);
+
+  console.log(`[CONDENSE] historique réduit à ${gameState.history.length} messages, résumé mis à jour`);
 }
 
 // --- Appel API -------------------------------------------------------------
@@ -75,6 +121,8 @@ FORMAT DE RÉPONSE :
  * @returns {Promise<string>} la narration brute (avec balises)
  */
 async function askGM(action, player, diceResult = null) {
+  await maybeCondenseHistory();
+
   let userMessage = `${player.name} (${player.character}) : ${action}`;
   if (diceResult) {
     userMessage += `\n[Résultat du dé : ${diceResult.die} → ${diceResult.value}]`;
@@ -90,10 +138,19 @@ async function askGM(action, player, diceResult = null) {
       model: MODEL,
       max_tokens: MAX_TOKENS,
       system: buildSystemPrompt(),
-      messages: [...gameState.history, { role: "user", content: userMessage }],
+      messages: [
+        ...gameState.history,
+        {
+          role: "user",
+          content: [
+            { type: "text", text: userMessage, cache_control: { type: "ephemeral" } },
+          ],
+        },
+      ],
     }),
     REQUEST_TIMEOUT_MS,
   );
+  logCacheUsage(response);
 
   const text = response.content[0].text;
 
@@ -113,17 +170,25 @@ async function openingNarration() {
   const playerList = Object.values(gameState.players)
     .map((p) => `${p.name} (${p.character} ${p.emoji})`)
     .join(", ");
-  const userMessage = `[DÉBUT DE PARTIE — les joueurs connectés sont : ${playerList}. Décris l'arrivée des héros aux portes de la crypte du Comte Rigobert et amorce l'aventure.]`;
+  const userMessage = `[DÉBUT DE PARTIE — les joueurs connectés sont : ${playerList}. Décris le contexte et l'arrivée des héros au point de départ du scénario "${gameState.scenario?.title || ""}" et amorce l'aventure.]`;
 
   const response = await callWithTimeout(
     anthropic.messages.create({
       model: MODEL,
       max_tokens: MAX_TOKENS,
       system: buildSystemPrompt(),
-      messages: [{ role: "user", content: userMessage }],
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: userMessage, cache_control: { type: "ephemeral" } },
+          ],
+        },
+      ],
     }),
     REQUEST_TIMEOUT_MS,
   );
+  logCacheUsage(response);
 
   const text = response.content[0].text;
 
@@ -182,6 +247,13 @@ function stripTags(text) {
 }
 
 // --- Helpers ---------------------------------------------------------------
+
+function logCacheUsage(response) {
+  const u = response.usage || {};
+  console.log(
+    `[CACHE] lecture=${u.cache_read_input_tokens || 0} ecriture=${u.cache_creation_input_tokens || 0} plein_tarif=${u.input_tokens || 0}`,
+  );
+}
 
 function callWithTimeout(promise, ms) {
   return Promise.race([
