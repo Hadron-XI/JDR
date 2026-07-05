@@ -1,19 +1,24 @@
 // Logique de la page d'administration.
 
-let classes = {}; // données des classes reçues depuis /api/classes
+let classes = {};    // données des classes reçues depuis /api/classes
+let scenarios = [];  // liste des scénarios reçue depuis /api/scenarios
+let selectedScenarioId = null;
 
 // --- Initialisation --------------------------------------------------------
 
 async function init() {
   // Charger les classes, le statut, les sauvegardes et la config autosave en parallèle.
-  const [classesData, status, saves, autosaveConfig] = await Promise.all([
+  const [classesData, scenariosData, status, saves, autosaveConfig] = await Promise.all([
     fetch("/api/classes").then((r) => r.json()),
+    fetch("/api/scenarios").then((r) => r.json()),
     fetch("/admin/status").then((r) => r.json()),
     fetch("/admin/saves").then((r) => r.json()),
     fetch("/admin/autosave").then((r) => r.json()),
   ]);
 
   classes = classesData;
+  scenarios = scenariosData;
+  renderScenarios(scenarios);
   buildPlayerRows(parseInt(document.getElementById("player-count").value, 10));
   renderStatus(status);
   renderSaves(saves);
@@ -49,6 +54,47 @@ function renderStatus(status) {
       )
       .join("");
   }
+}
+
+// --- Sélecteur de scénario -------------------------------------------------
+
+function renderScenarios(list) {
+  const ul = document.getElementById("scenario-list");
+  ul.innerHTML = "";
+  for (const s of list) {
+    const li = document.createElement("li");
+    li.className = "scenario-item";
+    li.textContent = s.title;
+    li.dataset.id = s.id;
+    li.addEventListener("click", () => selectScenario(s));
+    ul.appendChild(li);
+  }
+  // Pré-sélectionner le premier scénario.
+  if (list.length > 0) selectScenario(list[0]);
+}
+
+function selectScenario(s) {
+  selectedScenarioId = s.id;
+
+  // Mettre en évidence l'élément sélectionné.
+  document.querySelectorAll(".scenario-item").forEach((el) => {
+    el.classList.toggle("selected", el.dataset.id === s.id);
+  });
+
+  // Afficher le synopsis.
+  const box = document.getElementById("scenario-synopsis");
+  box.innerHTML = "";
+
+  const badge = document.createElement("span");
+  badge.className = "duration-badge";
+  badge.textContent = s.duration;
+
+  const text = document.createElement("span");
+  text.className = "synopsis-text";
+  text.textContent = s.synopsis;
+
+  box.appendChild(badge);
+  box.appendChild(text);
 }
 
 // --- Construction du formulaire --------------------------------------------
@@ -121,6 +167,11 @@ document.getElementById("setup-btn").addEventListener("click", async () => {
     players.push({ name, classId });
   }
 
+  if (!selectedScenarioId) {
+    showError("Veuillez choisir un scénario.");
+    return;
+  }
+
   const btn = document.getElementById("setup-btn");
   btn.disabled = true;
   btn.textContent = "Configuration…";
@@ -129,7 +180,7 @@ document.getElementById("setup-btn").addEventListener("click", async () => {
     const res = await fetch("/admin/setup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ players }),
+      body: JSON.stringify({ scenarioId: selectedScenarioId, players }),
     });
     const data = await res.json();
 

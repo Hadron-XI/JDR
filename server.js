@@ -6,7 +6,7 @@ const express = require("express");
 
 const { gameState, resetState, setupPlayers, restoreState, PLAYER_COLORS } = require("./game-state");
 const { askGM, openingNarration, stripTags } = require("./gm");
-const { SCENARIO, CLASSES } = require("./scenario");
+const { SCENARIOS, CLASSES } = require("./scenario");
 const db = require("./db");
 
 const app = express();
@@ -42,15 +42,26 @@ app.get("/admin/status", (_req, res) => {
   });
 });
 
+// Scénarios disponibles (résumés sans le gmPrompt).
+app.get("/api/scenarios", (_req, res) => {
+  const list = Object.values(SCENARIOS).map(({ id, title, duration, synopsis }) => ({
+    id, title, duration, synopsis,
+  }));
+  res.json(list);
+});
+
 // Classes disponibles (pour le formulaire admin).
 app.get("/api/classes", (_req, res) => res.json(CLASSES));
 
 // Configuration d'une nouvelle partie.
 // Body: { players: [{ name: string, classId: string }] }
 app.post("/admin/setup", (req, res) => {
-  const { players } = req.body || {};
+  const { players, scenarioId } = req.body || {};
   if (!Array.isArray(players) || players.length < 1 || players.length > 6) {
     return res.status(400).json({ error: "Il faut entre 1 et 6 joueurs." });
+  }
+  if (!scenarioId || !SCENARIOS[scenarioId]) {
+    return res.status(400).json({ error: "Scénario invalide ou manquant." });
   }
   for (const p of players) {
     if (!p.name || typeof p.name !== "string" || !p.name.trim()) {
@@ -84,7 +95,7 @@ app.post("/admin/setup", (req, res) => {
     return res.status(400).json({ error: "Deux joueurs ont le même nom (ou des noms trop similaires)." });
   }
 
-  setupPlayers(configs);
+  setupPlayers(configs, SCENARIOS[scenarioId]);
   starting = false;
   broadcast({ type: "reset" });
 
@@ -125,8 +136,8 @@ app.get("/events", (req, res) => {
     started: gameState.started,
     finished: gameState.finished,
     objective: gameState.objective,
-    intro: SCENARIO.intro,
-    title: SCENARIO.title,
+    intro: gameState.scenario?.intro || "",
+    title: gameState.scenario?.title || "",
     players: gameState.players,
   });
 
@@ -174,9 +185,9 @@ async function maybeStartGame() {
   gameState.started = true;
   broadcast({
     type: "game_start",
-    title: SCENARIO.title,
-    intro: SCENARIO.intro,
-    objective: SCENARIO.objective,
+    title: gameState.scenario?.title || "",
+    intro: gameState.scenario?.intro || "",
+    objective: gameState.scenario?.objective || "",
   });
   broadcast({ type: "hp_update", players: gameState.players });
 
@@ -261,7 +272,7 @@ app.post("/action", async (req, res) => {
     if (gameState.finished) {
       broadcast({
         type: "game_over",
-        message: "🏆 La Cloche Dorée est récupérée. Patelin-sur-Boue est sauvé !",
+        message: gameState.scenario?.victoryMessage || "🏆 La partie est terminée !",
       });
     }
   } catch (err) {
@@ -318,7 +329,7 @@ app.post("/roll", async (req, res) => {
       if (gameState.finished) {
         broadcast({
           type: "game_over",
-          message: "🏆 La Cloche Dorée est récupérée. Patelin-sur-Boue est sauvé !",
+          message: gameState.scenario?.victoryMessage || "🏆 La partie est terminée !",
         });
       }
     } catch (err) {
@@ -389,8 +400,8 @@ app.post("/admin/saves/:id/load", (req, res) => {
     started: gameState.started,
     finished: gameState.finished,
     objective: gameState.objective,
-    intro: SCENARIO.intro,
-    title: SCENARIO.title,
+    intro: gameState.scenario?.intro || "",
+    title: gameState.scenario?.title || "",
     players: gameState.players,
   });
 

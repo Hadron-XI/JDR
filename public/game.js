@@ -142,8 +142,10 @@ evtSource.onmessage = (e) => {
       }
       // Mettre à jour le titre et le label "tu es" avec les données du joueur.
       const me = event.players && event.players[PLAYER_ID];
+      const title = event.title || "🏰";
+      document.getElementById("game-title").textContent = `🏰 ${title}`;
       if (me) {
-        document.title = `${me.emoji} ${me.name} — La Crypte du Comte Rigobert`;
+        document.title = `${me.emoji} ${me.name} — ${title}`;
         document.getElementById("who").textContent = `Tu es ${me.emoji} ${me.name}.`;
       }
       if (event.started) appendSystem("Partie déjà en cours.");
