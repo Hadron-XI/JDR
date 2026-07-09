@@ -1,7 +1,7 @@
 // État du jeu en mémoire RAM.
 // Stubs de persistance prêts pour MongoDB / fichier JSON ultérieurement.
 
-const { SCENARIOS } = require("./scenario");
+const { SCENARIOS, CLASSES } = require("./scenario");
 
 // Palette de couleurs assignées aux joueurs dans l'ordre de création.
 const PLAYER_COLORS = ["#b94a3a", "#4a6db9", "#4ab94a", "#c8a020", "#9b4ab9", "#4ab9b9"];
@@ -17,11 +17,35 @@ function freshState() {
     history: [],      // [{role, content}] — derniers échanges bruts envoyés à Claude
     historySummary: "", // résumé condensé des échanges plus anciens (voir maybeCondenseHistory dans gm.js)
     pendingRollFor: null, // { player } si le MJ a demandé un jet
+    pendingItemOffer: null, // { fromPlayer, toPlayer, instanceId, itemId } si une potion attend confirmation de la cible
     lastEvent: null,
   };
 }
 
 const gameState = freshState();
+
+// Construit l'inventaire de départ d'un joueur à partir du kit de sa classe,
+// avec des instanceId frais (utilisé à la création et lors d'un reset).
+function buildStartingInventory(startingKit = []) {
+  let seq = 1;
+  const inventory = [];
+  for (const { itemId, quantity } of startingKit) {
+    inventory.push({
+      instanceId: `${itemId}-${seq++}`,
+      itemId,
+      quantity: quantity || 1,
+      equipped: false,
+      state: {},
+    });
+  }
+  return { inventory, inventorySeq: seq };
+}
+
+// Génère un instanceId frais pour un joueur donné (butin du MJ, réception d'un don).
+function nextInstanceId(player, itemId) {
+  player.inventorySeq = (player.inventorySeq || 1) + 1;
+  return `${itemId}-${player.inventorySeq}`;
+}
 
 // Réinitialise la partie en conservant la configuration des joueurs.
 function resetState() {
@@ -32,13 +56,19 @@ function resetState() {
   for (const p of Object.values(next.players)) {
     p.hp = p.maxHp;
     p.alive = true;
+    // Remettre l'inventaire au kit de départ de la classe (le butin ramassé
+    // en jeu ne doit pas survivre à un reset).
+    const kit = CLASSES[p.classId]?.startingKit || [];
+    const { inventory, inventorySeq } = buildStartingInventory(kit);
+    p.inventory = inventory;
+    p.inventorySeq = inventorySeq;
   }
   Object.keys(gameState).forEach((key) => delete gameState[key]);
   Object.assign(gameState, next);
 }
 
 // Configure les joueurs et le scénario pour une nouvelle partie.
-// configs: [{ id, name, character, emoji, hp, maxHp, stats, color, flaw }]
+// configs: [{ id, name, character, emoji, hp, maxHp, stats, color, flaw, classId }]
 // scenario: objet scénario issu de SCENARIOS
 function setupPlayers(configs, scenario) {
   const next = freshState();
@@ -46,7 +76,9 @@ function setupPlayers(configs, scenario) {
   next.scenario = scenario;
   next.objective = scenario.objective;
   for (const c of configs) {
-    next.players[c.id] = { ...c, alive: true };
+    const kit = CLASSES[c.classId]?.startingKit || [];
+    const { inventory, inventorySeq } = buildStartingInventory(kit);
+    next.players[c.id] = { ...c, alive: true, inventory, inventorySeq };
   }
   Object.keys(gameState).forEach((key) => delete gameState[key]);
   Object.assign(gameState, next);
@@ -74,4 +106,14 @@ function restoreState(savedState) {
   Object.assign(gameState, next);
 }
 
-module.exports = { gameState, resetState, setupPlayers, restoreState, saveState, loadState, PLAYER_COLORS };
+module.exports = {
+  gameState,
+  resetState,
+  setupPlayers,
+  restoreState,
+  saveState,
+  loadState,
+  PLAYER_COLORS,
+  buildStartingInventory,
+  nextInstanceId,
+};

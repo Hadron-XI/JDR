@@ -17,6 +17,11 @@
 
     <main class="log" id="log" aria-live="polite"></main>
 
+    <p id="gm-thinking" class="gm-thinking" hidden aria-live="polite">
+      <span class="gm-thinking-dots"><span></span><span></span><span></span></span>
+      Le MJ réfléchit…
+    </p>
+
     <section class="dice">
       <span class="dice-label">Dés :</span>
       <button data-faces="4">d4</button>
@@ -41,6 +46,7 @@
 
     <footer class="footer">
       <span id="who"></span>
+      <button id="inventory-toggle" class="log-toggle" type="button">🎒 Inventaire</button>
       <button id="log-toggle" class="log-toggle" type="button">📜 Log</button>
       <button id="reset" class="reset" type="button">Reset</button>
     </footer>
@@ -54,6 +60,34 @@
       <div id="history-content" class="history-content"></div>
     </aside>
     <div id="history-overlay" class="history-overlay"></div>
+
+    <!-- Panneau latéral : inventaire du joueur -->
+    <aside id="inventory-panel" class="inventory-panel" aria-label="Inventaire">
+      <div class="inventory-header">
+        <span>🎒 Inventaire</span>
+        <button id="inventory-close" class="history-close" type="button" aria-label="Fermer">✕</button>
+      </div>
+      <nav class="inventory-tabs" id="inventory-tabs">
+        <button class="inventory-tab active" data-cat="arme" type="button">Armes</button>
+        <button class="inventory-tab" data-cat="armure" type="button">Armures</button>
+        <button class="inventory-tab" data-cat="anneau" type="button">Anneaux/Amulettes</button>
+        <button class="inventory-tab" data-cat="potion-nourriture" type="button">Potions/Nourriture</button>
+        <button class="inventory-tab" data-cat="parchemin" type="button">Parchemins</button>
+      </nav>
+      <div id="inventory-content" class="inventory-content"></div>
+    </aside>
+    <div id="inventory-overlay" class="inventory-overlay"></div>
+
+    <!-- Modale de confirmation : offre d'objet ("Utiliser sur") -->
+    <div id="item-offer-modal" class="item-offer-modal" hidden>
+      <div class="item-offer-box">
+        <p id="item-offer-text"></p>
+        <div class="item-offer-actions">
+          <button id="item-offer-accept" class="item-offer-accept" type="button">Accepter</button>
+          <button id="item-offer-decline" class="item-offer-decline" type="button">Refuser</button>
+        </div>
+      </div>
+    </div>
 
     <script src="/game.js"></script>
   </body>
