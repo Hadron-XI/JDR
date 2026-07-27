@@ -2,12 +2,66 @@
 
 require("dotenv").config();
 const path = require("path");
+const fs = require("fs");
 const express = require("express");
 
-const { gameState, resetState, setupPlayers, restoreState, PLAYER_COLORS, nextInstanceId } = require("./game-state");
-const { askGM, openingNarration, stripTags } = require("./gm");
-const { SCENARIOS, CLASSES, ITEMS } = require("./scenario");
+const {
+  gameState,
+  resetState,
+  clearState,
+  setupPlayers,
+  restoreState,
+  PLAYER_COLORS,
+  nextInstanceId,
+  loadCampaign,
+  checkLevelUp,
+  advanceTurn,
+  getActiveCombatParticipant,
+  resolveDeathSave,
+  campaignDeathFields,
+  clearDeathSaveState,
+  applyHeal,
+} = require("./game-state");
+const { askGM, openingNarration, stripTags, resolveMonsterTurn, resolveTurnUndead, resolveHideBonusAction } = require("./gm");
+const { SCENARIOS } = require("./scenario");
+const legerSystem = require("./systems/leger");
+const dnd5eSystem = require("./systems/dnd5e");
+const dnd5eData = require("./systems/dnd5e/data");
+const dnd5eRules = require("./systems/dnd5e/rules-engine");
+const dnd5eResources = require("./systems/dnd5e/resources");
+const { validateCharacterImport } = require("./systems/dnd5e/validate-character-import");
+
+const CLASSES = legerSystem.getClasses();
 const db = require("./db");
+
+// Catalogue d'objets actif : léger (arme/armure/anneau/potion/nourriture/
+// parchemin) ou dnd5e (weapon/armor/gear/magic, voir systems/dnd5e/index.js)
+// selon gameState.systemId — jamais figé au démarrage du serveur, une
+// campagne dnd5e peut être chargée après coup (loadCampaign()).
+function getItemCatalog() {
+  return gameState.systemId === "dnd5e" ? dnd5eSystem.getItems() : legerSystem.getItems();
+}
+
+// Catégories équipables (arme/armure) par système — les anneaux (léger) et
+// objets magiques (dnd5e, catégorie "magic") ne s'équipent pas : ils n'ont
+// aucun effet mécanique codé (voir computePlayerArmorClass/getEquippedWeapon
+// dans game-state.js, qui ne lisent que weapon/armor mondains dnd5e).
+function equippableCategories() {
+  return gameState.systemId === "dnd5e" ? ["weapon", "armor"] : ["arme", "armure", "anneau"];
+}
+
+// Emplacement d'équipement d'un objet — un bouclier dnd5e partage la
+// catégorie "armor" avec les armures de corps dans le catalogue normalisé,
+// mais occupe un emplacement distinct (on peut porter une armure ET un
+// bouclier simultanément, voir computePlayerArmorClass).
+function equipSlot(item) {
+  if (item.category === "armor" && item.armor?.armorCategory === "Shield") return "shield";
+  return item.category;
+}
+
+// Emplacements exclusifs (un seul objet équipé à la fois) — à l'inverse des
+// anneaux (léger) ou objets magiques portés (dnd5e), qui peuvent se cumuler.
+const EXCLUSIVE_EQUIP_SLOTS = new Set(["arme", "armure", "weapon", "armor", "shield"]);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -36,7 +90,9 @@ app.get("/admin/status", (_req, res) => {
     players: Object.fromEntries(
       Object.entries(gameState.players).map(([id, p]) => [
         id,
-        { name: p.name, character: p.character, emoji: p.emoji, color: p.color },
+        // character/emoji : système léger uniquement. classId/level : dnd5e
+        // uniquement. L'un des deux groupes est toujours vide selon le système actif.
+        { name: p.name, character: p.character, emoji: p.emoji, color: p.color, classId: p.classId, level: p.level },
       ]),
     ),
   });
@@ -54,7 +110,68 @@ app.get("/api/scenarios", (_req, res) => {
 app.get("/api/classes", (_req, res) => res.json(CLASSES));
 
 // Catalogue des objets (pour le panneau d'inventaire joueur).
-app.get("/api/items", (_req, res) => res.json(ITEMS));
+app.get("/api/items", (_req, res) => res.json(getItemCatalog()));
+
+// Catalogue des sorts SRD (sélecteur de sort du joueur, phase 7) — vide en
+// système léger, qui n'a pas de notion de sorts.
+app.get("/api/spells", (_req, res) => {
+  res.json(gameState.systemId === "dnd5e" ? dnd5eData.get("spells") : {});
+});
+
+// Catalogue des talents SRD (choix ASI/talent à la montée de niveau, phase 10).
+app.get("/api/feats", (_req, res) => {
+  res.json(gameState.systemId === "dnd5e" ? dnd5eData.get("feats") : {});
+});
+
+// Invocations occultes (Occultiste, phase 19) — catalogue écrit à la main,
+// pas un import SRD (voir systems/dnd5e/data/invocations.json).
+app.get("/api/invocations", (_req, res) => {
+  res.json(gameState.systemId === "dnd5e" ? dnd5eData.get("invocations") : {});
+});
+
+// Systèmes de jeu disponibles (contrat commun systems/*).
+app.get("/api/systems", (_req, res) => {
+  res.json([
+    { id: legerSystem.id, label: legerSystem.label },
+    { id: dnd5eSystem.id, label: dnd5eSystem.label },
+  ]);
+});
+
+// Campagnes dnd5e disponibles : fichiers campaigns/<id>.js pas encore
+// démarrés (pas de ligne `campaigns` correspondante), et campagnes en base
+// avec leur statut ('completed' exclue — terminée, hors du champ de la
+// phase 5, pas de flux de reprise prévu pour ce statut).
+app.get("/api/campaigns", (_req, res) => {
+  const files = listCampaignFiles();
+  const dbCampaigns = db.listCampaigns();
+  const dbIds = new Set(dbCampaigns.map((c) => c.id));
+
+  const available = files
+    .filter((c) => !dbIds.has(c.id))
+    .map((c) => ({
+      id: c.id,
+      title: c.title,
+      synopsis: c.synopsis,
+      pregens: (c.pregens || []).map((pg) => ({ id: pg.id, name: pg.name, class: pg.class, level: pg.level })),
+    }));
+
+  const inProgress = dbCampaigns
+    .filter((c) => c.status !== "completed")
+    .map((c) => ({
+      id: c.id,
+      name: c.name,
+      status: c.status,
+      lastPlayedAt: c.last_played_at,
+      characters: db.listCampaignCharacters(c.id).map((ch) => ({
+        playerSlug: ch.player_slug,
+        name: ch.name,
+        class: ch.class,
+        level: ch.level,
+      })),
+    }));
+
+  res.json({ available, inProgress });
+});
 
 // Configuration d'une nouvelle partie.
 // Body: { players: [{ name: string, classId: string }] }
@@ -117,6 +234,294 @@ app.post("/admin/setup", (req, res) => {
   });
 });
 
+// --- Campagnes dnd5e ---------------------------------------------------------
+// Voir docs/adr/systemes_jeu_multiples/05-phase-5-integration-admin-joueur.md.
+// Pas d'éditeur graphique : les fichiers campaigns/<id>.js restent écrits à
+// la main (voir README.md, rubrique "Outils d'auteur").
+
+const CAMPAIGNS_DIR = path.join(__dirname, "campaigns");
+
+// Fichiers campaigns/<id>.js disponibles, hors fichiers préfixés `_`
+// (réservés aux modèles non jouables — voir campaigns/_exemple.js).
+function listCampaignFiles() {
+  if (!fs.existsSync(CAMPAIGNS_DIR)) return [];
+  return fs
+    .readdirSync(CAMPAIGNS_DIR)
+    .filter((f) => f.endsWith(".js") && !f.startsWith("_"))
+    .map((f) => getCampaignFile(f.replace(/\.js$/, "")));
+}
+
+// Relit un fichier de campagne à chaque appel (jamais mis en cache) — cohérent
+// avec loadCampaign() (game-state.js), qui fait de même pour le contenu narratif.
+function getCampaignFile(campaignId) {
+  const campaignFilePath = path.join(CAMPAIGNS_DIR, `${campaignId}.js`);
+  if (!fs.existsSync(campaignFilePath)) return null;
+  delete require.cache[require.resolve(campaignFilePath)];
+  return require(campaignFilePath);
+}
+
+// Crée la ligne `campaigns` si elle n'existe pas encore (première importation
+// ou premier pregen assigné à une campagne pas encore démarrée) — idempotent.
+function ensureCampaignRow(campaignId, campaignFile) {
+  if (!db.getCampaign(campaignId)) {
+    db.createCampaign(campaignId, campaignFile.title, `campaigns/${campaignId}.js`);
+  }
+}
+
+// Construit l'inventaire de départ (dnd5e) d'un personnage à partir de la
+// liste d'équipement d'un pregen ou d'un import — mêmes champs que l'inventaire
+// léger (instanceId/itemId/quantity/equipped/state) pour rester compatible
+// avec le reste du code (findInventoryInstance, etc.).
+function buildDnd5eInventory(equipment = []) {
+  return equipment.map((e, i) => ({
+    instanceId: `${e.itemId}-${i + 1}`,
+    itemId: e.itemId,
+    quantity: e.quantity || 1,
+    equipped: !!e.equipped,
+    state: {},
+  }));
+}
+
+// Ressources de classe de départ (dnd5e) d'un personnage — enrobe les
+// maximums de dnd5eResources.maxResourcesForLevel() en { current: max, max }
+// pour peupler campaign_characters.resources / player.resources.
+function initialResources(classId, level, abilityScores) {
+  const maxes = dnd5eResources.maxResourcesForLevel(classId, level, abilityScores);
+  return Object.fromEntries(Object.entries(maxes).map(([key, max]) => [key, { current: max, max }]));
+}
+
+// Palier d'emplacement de sorts le plus haut accessible à un niveau donné —
+// réutilisé pour valider qu'un sort choisi/échangé à la montée de niveau est
+// castable, sans dupliquer la logique de systems/dnd5e/resources.js.
+function highestAccessibleSpellTier(classId, level, abilityScores) {
+  const maxes = dnd5eResources.maxResourcesForLevel(classId, level, abilityScores);
+  let highest = 0;
+  for (const [key, max] of Object.entries(maxes)) {
+    if (key.startsWith("spellSlot") && max > 0) highest = Math.max(highest, parseInt(key.slice(9), 10));
+  }
+  return highest;
+}
+
+// Sorts castables à volonté (sans emplacement) dérivés des invocations
+// occultes connues (Occultiste, phase 19 — ex. Armure des ombres → Mage
+// Armor). Dérivé à la volée plutôt que stocké sur le joueur, pour ne jamais
+// désynchroniser de player.invocations (seule source de vérité).
+function atWillSpellsFor(player) {
+  const invocationsCatalog = dnd5eData.get("invocations");
+  return (player.invocations || [])
+    .map((id) => invocationsCatalog[id]?.effect)
+    .filter((effect) => effect?.type === "at-will-spell")
+    .map((effect) => effect.spellId);
+}
+
+// Valide et importe un personnage (format JSON pivot, phase 2) dans une
+// campagne — crée la ligne `campaigns` au besoin, avant même que la campagne
+// soit finalisée par POST /admin/campaigns (ordre d'appel libre côté UI).
+// Body: { character: {...} } — voir systems/dnd5e/validate-character-import.js
+app.post("/admin/campaigns/:id/characters/import", (req, res) => {
+  const campaignId = req.params.id;
+  const { character } = req.body || {};
+  if (!character || typeof character !== "object") {
+    return res.status(400).json({ error: "Fichier de personnage manquant." });
+  }
+
+  const campaignFile = getCampaignFile(campaignId);
+  if (!campaignFile) return res.status(404).json({ error: "Campagne introuvable." });
+
+  const { valid, errors } = validateCharacterImport(character);
+  if (!valid) {
+    return res.status(400).json({ error: "Personnage invalide.", errors });
+  }
+
+  ensureCampaignRow(campaignId, campaignFile);
+  const playerSlug = toSlug(character.name);
+
+  db.upsertCampaignCharacter({
+    id: `${campaignId}::${playerSlug}`,
+    campaignId,
+    playerSlug,
+    name: character.name,
+    class: character.class,
+    level: character.level,
+    xp: 0,
+    hpMax: character.hitPoints.max,
+    hpCurrent: character.hitPoints.max,
+    inventory: buildDnd5eInventory(character.equipment),
+    knownSpells: character.spellsKnown || [],
+    resources: initialResources(character.class, character.level, character.abilityScores),
+    abilityScores: character.abilityScores,
+    feats: [],
+    invocations: [],
+    personalQuestStatus: "ongoing",
+    source: "import",
+  });
+
+  res.json({ ok: true, playerSlug });
+});
+
+// Démarre (ou complète) une campagne dnd5e : assigne les pregens choisis (les
+// personnages importés ont déjà été enregistrés via la route ci-dessus), puis
+// charge la campagne dans gameState — comme /admin/setup pour le système léger.
+// Body: { campaignId, pregenIds: string[] }
+app.post("/admin/campaigns", (req, res) => {
+  const { campaignId, pregenIds } = req.body || {};
+  const campaignFile = getCampaignFile(campaignId);
+  if (!campaignFile) return res.status(400).json({ error: "Campagne invalide ou manquante." });
+
+  ensureCampaignRow(campaignId, campaignFile);
+
+  for (const pregenId of pregenIds || []) {
+    const pregen = (campaignFile.pregens || []).find((pg) => pg.id === pregenId);
+    if (!pregen) return res.status(400).json({ error: `Pregen inconnu : ${pregenId}` });
+    const classInfo = dnd5eData.get("classes")[pregen.class];
+    if (!classInfo) return res.status(400).json({ error: `Classe inconnue pour le pregen "${pregen.id}" : ${pregen.class}` });
+    const level = pregen.level || 1;
+    const conMod = dnd5eRules.abilityModifier(pregen.abilityScores.con);
+    // PV moyens RAW au-delà du niveau 1 : même formule que le gain fixe
+    // proposé à la montée de niveau (game-state.js#checkLevelUp,
+    // `Math.floor(hitDie/2)+1`), pour qu'un pregen créé directement à un
+    // niveau > 1 ait les mêmes PV qu'un personnage qui y serait arrivé par XP.
+    const hpMax = classInfo.hitDie + conMod + (level - 1) * (Math.floor(classInfo.hitDie / 2) + 1);
+    const playerSlug = toSlug(pregen.name);
+
+    db.upsertCampaignCharacter({
+      id: `${campaignId}::${playerSlug}`,
+      campaignId,
+      playerSlug,
+      name: pregen.name,
+      class: pregen.class,
+      level,
+      xp: 0,
+      hpMax,
+      hpCurrent: hpMax,
+      inventory: buildDnd5eInventory(pregen.equipment),
+      // Sorts de départ optionnels (ex. Clerc/Occultiste niv.1, Paladin
+      // niv.2+) : un pregen peut fournir `spellsKnown` dans son fichier de
+      // campagne, sinon liste vide comme avant (personnage non lanceur, ou
+      // sorts à choisir en jeu via la montée de niveau).
+      knownSpells: pregen.spellsKnown || [],
+      resources: initialResources(pregen.class, level, pregen.abilityScores),
+      abilityScores: pregen.abilityScores,
+      feats: [],
+      invocations: [],
+      personalQuestStatus: "ongoing",
+      source: "pregen",
+    });
+  }
+
+  const characterRows = db.listCampaignCharacters(campaignId);
+  if (characterRows.length === 0) {
+    return res.status(400).json({ error: "Aucun personnage assigné à cette campagne (ni pregen, ni import)." });
+  }
+  const slugs = characterRows.map((row) => row.player_slug);
+  if (new Set(slugs).size !== slugs.length) {
+    return res.status(400).json({ error: "Deux personnages ont le même nom (ou des noms trop similaires)." });
+  }
+
+  loadCampaign(campaignId);
+  starting = false;
+  broadcast({ type: "reset" });
+
+  const origin = `${req.protocol}://${req.get("host")}`;
+  res.json({
+    ok: true,
+    // Construit depuis gameState.players (post-loadCampaign) plutôt que
+    // characterRows pour inclure la couleur assignée par loadCampaign().
+    players: Object.entries(gameState.players).map(([id, p]) => ({
+      id,
+      name: p.name,
+      color: p.color,
+      url: `${origin}/${id}`,
+    })),
+  });
+});
+
+// Reprend une campagne existante (statut 'active'/'paused') : recharge
+// gameState depuis campaigns/campaign_characters via loadCampaign() (phase 3),
+// même pattern de notification que /admin/saves/:id/load.
+app.post("/admin/campaigns/:id/resume", (req, res) => {
+  const campaignId = req.params.id;
+  if (!db.getCampaign(campaignId)) {
+    return res.status(404).json({ error: "Campagne introuvable." });
+  }
+
+  try {
+    loadCampaign(campaignId);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+  starting = false;
+  processing = false;
+  gameState.pendingItemOffer = null;
+
+  broadcast({ type: "reset" });
+  broadcast({
+    type: "snapshot",
+    systemId: gameState.systemId || "leger",
+    configured: gameState.configured,
+    started: gameState.started,
+    finished: gameState.finished,
+    objective: gameState.objective,
+    intro: gameState.scenario?.intro || "",
+    title: gameState.scenario?.title || "",
+    players: sanitizePlayersForBroadcast(gameState.players),
+    combat: gameState.combat,
+    shortRestsRemaining: gameState.shortRestsRemaining,
+  });
+  for (const [id, player] of Object.entries(gameState.players)) {
+    sendToPlayer(id, { type: "inventory_update", inventory: player.inventory || [] });
+  }
+
+  const origin = `${req.protocol}://${req.get("host")}`;
+  res.json({
+    ok: true,
+    players: Object.entries(gameState.players).map(([id, p]) => ({
+      id,
+      name: p.name,
+      color: p.color,
+      url: `${origin}/${id}`,
+    })),
+  });
+  maybeStartGame();
+});
+
+// Supprime (abandonne) une campagne : son fichier campaigns/<id>.js redevient
+// "disponible" (voir GET /api/campaigns, qui exclut les fichiers déjà en
+// base). Si c'est la campagne actuellement chargée, on retombe sur un état
+// non configuré — mêmes remises à zéro que /admin/campaigns/:id/resume.
+app.delete("/admin/campaigns/:id", (req, res) => {
+  const campaignId = req.params.id;
+  if (!db.getCampaign(campaignId)) {
+    return res.status(404).json({ error: "Campagne introuvable." });
+  }
+
+  db.deleteCampaign(campaignId);
+
+  if (gameState.campaignId === campaignId) {
+    clearState();
+    starting = false;
+    processing = false;
+    gameState.pendingItemOffer = null;
+
+    broadcast({ type: "reset" });
+    broadcast({
+      type: "snapshot",
+      systemId: gameState.systemId || "leger",
+      configured: gameState.configured,
+      started: gameState.started,
+      finished: gameState.finished,
+      objective: gameState.objective,
+      intro: gameState.scenario?.intro || "",
+      title: gameState.scenario?.title || "",
+      players: sanitizePlayersForBroadcast(gameState.players),
+      combat: gameState.combat,
+      shortRestsRemaining: gameState.shortRestsRemaining,
+    });
+  }
+
+  res.json({ ok: true });
+});
+
 // --- SSE -------------------------------------------------------------------
 
 const clients = new Map(); // res -> { player: string|null }
@@ -130,7 +535,26 @@ function sanitizePlayersForBroadcast(players) {
   const copy = {};
   for (const [id, p] of Object.entries(players)) {
     const { inventory, inventorySeq, ...rest } = p;
-    copy[id] = rest;
+    if (rest.resources) {
+      const defsByKey = Object.fromEntries(
+        dnd5eResources.resourceDefinitionsForClass(p.classId, p.feats).map((d) => [d.key, d]),
+      );
+      // Nouvel objet à chaque appel — ne jamais muter player.resources, qui
+      // reste { current, max } en mémoire/en base (les libellés ne sont
+      // ajoutés qu'à la sérialisation, jamais stockés — voir
+      // docs/adr/systemes_jeu_multiples/08-phase-8-affichage-sorts-et-ressources.md).
+      rest.resources = Object.fromEntries(
+        Object.entries(rest.resources).map(([key, r]) => [
+          key,
+          { ...r, label: defsByKey[key]?.label || key, restoredBy: defsByKey[key]?.restoredBy || null },
+        ]),
+      );
+    }
+    // Un choix de montée de niveau en attente doit survivre à une
+    // reconnexion (rechargement de page) — annoté ici comme resources/label
+    // ci-dessus plutôt que sur un canal dédié, pour circuler naturellement
+    // dans chaque snapshot/hp_update sans code supplémentaire côté appelants.
+    copy[id] = { ...rest, pendingLevelUp: gameState.pendingLevelUp[id] || null };
   }
   return copy;
 }
@@ -150,6 +574,7 @@ app.get("/events", (req, res) => {
   // Snapshot initial pour synchroniser un nouveau client.
   send(res, {
     type: "snapshot",
+    systemId: gameState.systemId || "leger",
     configured: gameState.configured,
     started: gameState.started,
     finished: gameState.finished,
@@ -159,6 +584,8 @@ app.get("/events", (req, res) => {
     players: sanitizePlayersForBroadcast(gameState.players),
     inventory: player ? gameState.players[player]?.inventory || [] : undefined,
     thinking: processing,
+    combat: gameState.combat,
+    shortRestsRemaining: gameState.shortRestsRemaining,
   });
 
   req.on("close", () => {
@@ -256,6 +683,15 @@ async function maybeStartGame() {
     if (gameState.pendingRollFor) {
       broadcast({ type: "roll_requested", player: gameState.pendingRollFor.player });
     }
+    // Combat (dnd5e) : la narration d'ouverture peut déclencher [COMBAT DEBUT:...]
+    // (ex. campagnes de test). Même traitement que dans /action : informer les
+    // clients de l'ordre d'initiative et enchaîner les tours de monstres si le
+    // combat démarre sur un monstre, sinon l'ordre reste bloqué à jamais sur un
+    // participant qu'aucun joueur ne peut incarner.
+    if (gameState.combat.active) {
+      broadcast({ type: "combat_update", combat: gameState.combat });
+      await runMonsterTurnsIfNeeded();
+    }
   } catch (err) {
     console.error("[GM] erreur ouverture :", err);
     broadcast({
@@ -267,12 +703,119 @@ async function maybeStartGame() {
   }
 }
 
+// --- Combat (dnd5e) ----------------------------------------------------------
+// Voir docs/adr/systemes_jeu_multiples/04-phase-4-combat.md.
+
+// Enchaîne les tours de monstres consécutifs sans attendre d'action joueur
+// (un seul appel MJ IA par tour de monstre — voir la remarque de vigilance
+// dans README.md). S'arrête dès que le participant actif est un joueur, que
+// le combat se termine (balise [COMBAT FIN] dans la narration d'un monstre),
+// ou que la partie se termine.
+async function runMonsterTurnsIfNeeded() {
+  while (gameState.combat.active && !gameState.finished) {
+    const activeId = gameState.combat.order[gameState.combat.currentIndex];
+    const participant = gameState.combat.participants.find((p) => p.id === activeId);
+    if (!participant) break;
+    // Filet de sécurité : un index de combat repris depuis une sauvegarde (ou
+    // une partie qui a crashé juste après la mort d'un monstre) peut pointer
+    // sur un monstre déjà à 0 PV sans être jamais passé par advanceTurn() —
+    // on resynchronise plutôt que de le laisser agir (c'est le bug corrigé
+    // ici : un monstre mort ne doit plus jamais avoir de tour).
+    if (participant.kind === "monster" && participant.hp <= 0) {
+      advanceTurn();
+      broadcast({ type: "combat_update", combat: gameState.combat });
+      continue;
+    }
+    if (participant.kind !== "monster") break;
+
+    try {
+      const narration = await resolveMonsterTurn(participant);
+      broadcast({ type: "gm_message", text: stripTags(narration), timestamp: Date.now() });
+      broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
+      broadcast({ type: "combat_update", combat: gameState.combat });
+    } catch (err) {
+      console.error("[GM] erreur tour de monstre :", err);
+      broadcast({ type: "error", message: "Le Maître du Jeu s'emmêle en dirigeant un monstre…" });
+      break; // évite une boucle infinie si l'API échoue de façon répétée
+    }
+
+    if (!gameState.combat.active || gameState.finished) break; // [COMBAT FIN] ou [FIN] émis pendant ce tour
+    advanceTurn();
+    broadcast({ type: "combat_update", combat: gameState.combat });
+  }
+  promptDeathSaveIfNeeded();
+}
+
+// Si le tour arrive sur un joueur inconscient à 0 PV encore en train
+// d'agoniser (voir game-state.js#isParticipantActionable — c'est le seul cas
+// où son tour est "actionnable" sans qu'il puisse soumettre une action
+// normale), pose automatiquement la demande de jet de sauvegarde contre la
+// mort, résolue mécaniquement par /roll (voir plus bas), jamais par le MJ IA.
+function promptDeathSaveIfNeeded() {
+  if (!gameState.combat.active || gameState.finished) return;
+  const active = getActiveCombatParticipant();
+  if (active?.kind !== "player") return;
+  const player = gameState.players[active.id];
+  if (!player?.dying) return;
+  gameState.pendingRollFor = { player: active.id, deathSave: true };
+  broadcast({ type: "roll_requested", player: active.id, deathSave: true });
+}
+
+// Narration (déterministe, jamais générée par le MJ IA) d'un jet de
+// sauvegarde contre la mort — voir game-state.js#resolveDeathSave pour la
+// mécanique. Appelée depuis /roll.
+function buildDeathSaveNarration(player, value, result) {
+  const name = player.name;
+  if (result.outcome === "revive") {
+    return `🎲 ${name} lance un jet de sauvegarde contre la mort : ${value} → un 20 naturel ! ${name} reprend connaissance dans un sursaut et se relève avec 1 PV !`;
+  }
+  const label = result.outcome === "success" ? "succès" : "échec";
+  let text = `🎲 ${name} lance un jet de sauvegarde contre la mort : ${value} → ${label} (${result.successes ?? 0} succès / ${result.failures ?? 0} échecs).`;
+  if (result.outcome === "stabilized") {
+    text += ` ${name} se stabilise — toujours inconscient·e, mais hors de danger immédiat.`;
+  }
+  if (result.outcome === "death") {
+    text += ` 💀 ${name} n'a pas survécu à ses blessures.`;
+  }
+  return text;
+}
+
+// Persiste immédiatement le nouveau statut vital d'un joueur de campagne
+// dnd5e (mort/agonie/stabilisation) — comme checkLevelUp(), pour survivre à
+// un crash en pleine résolution d'un jet de sauvegarde contre la mort.
+function persistDeathState(playerId) {
+  const player = gameState.players[playerId];
+  if (!gameState.campaignId || !player?.campaignCharacterId) return;
+  db.upsertCampaignCharacter({
+    id: player.campaignCharacterId,
+    campaignId: gameState.campaignId,
+    playerSlug: playerId,
+    name: player.name,
+    class: player.classId,
+    level: player.level,
+    xp: player.xp,
+    hpMax: player.maxHp,
+    hpCurrent: player.hp,
+    inventory: player.inventory,
+    knownSpells: player.knownSpells,
+    subclass: player.subclass,
+    resources: player.resources,
+    abilityScores: player.abilityScores,
+    feats: player.feats || [],
+    invocations: player.invocations || [],
+    personalQuestStatus: player.personalQuestStatus,
+    source: player.source,
+    pendingLevelUp: gameState.pendingLevelUp[playerId] || null,
+    ...campaignDeathFields(player),
+  });
+}
+
 // --- Action joueur ---------------------------------------------------------
 
 let processing = false;
 
 app.post("/action", async (req, res) => {
-  const { player, text } = req.body || {};
+  const { player, text, spellId, slotLevel, smiteSlotLevel, layOnHands, channelDivinity, bonusAction } = req.body || {};
   if (!player || !text || !gameState.players[player]) {
     return res.status(400).json({ error: "Paramètres invalides" });
   }
@@ -282,8 +825,195 @@ app.post("/action", async (req, res) => {
   if (gameState.finished) {
     return res.status(400).json({ error: "La partie est terminée" });
   }
+  // Blocage hors-tour (dnd5e uniquement) — les routes d'inventaire restent
+  // accessibles à tout moment, seules /action et /roll sont gardées.
+  if (gameState.combat.active && gameState.combat.order[gameState.combat.currentIndex] !== player) {
+    return res.status(400).json({ error: "Ce n'est pas votre tour de combat." });
+  }
+  // Un joueur inconscient à 0 PV (dnd5e) ne peut soumettre aucune action —
+  // son tour ne sert qu'à lancer le jet de sauvegarde contre la mort (bouton
+  // d20, voir /roll). Vérifié indépendamment de l'état du combat pour couvrir
+  // aussi le cas rare d'un joueur mis à 0 PV hors combat structuré (voir
+  // parseTags dans gm.js) — il reste bloqué jusqu'à un soin narratif ou son
+  // prochain tour de combat.
+  if (gameState.players[player]?.dying) {
+    return res.status(400).json({ error: "Vous êtes inconscient·e — faites votre jet de sauvegarde contre la mort (bouton d20)." });
+  }
+
+  // Au plus un champ d'action structurée par requête (phases 7/13/14) —
+  // combiner plusieurs mécaniques dans le même tour n'a pas de sens RAW.
+  const structuredFieldsCount = [spellId != null, smiteSlotLevel != null, layOnHands != null, channelDivinity != null].filter(Boolean).length;
+  if (structuredFieldsCount > 1) {
+    return res.status(400).json({ error: "Impossible de combiner plusieurs actions structurées (sort, Châtiment Divin, Apposition des mains, Conduit Divin) dans la même action." });
+  }
+
+  // Action bonus (phase 21, fondation économie d'action) — emplacement
+  // indépendant de l'action principale ci-dessus (peut se combiner avec elle,
+  // contrairement au groupe mutuellement exclusif juste au-dessus), résolu
+  // AVANT elle dans la même requête. Validé via le registre
+  // systems/dnd5e/bonus-actions.js, pas un if(classId===...) dispersé ici.
+  if (bonusAction != null) {
+    if (gameState.combat.bonusActionUsedThisTurn) {
+      return res.status(400).json({ error: "Emplacement d'action bonus déjà utilisé ce tour." });
+    }
+    const bonusActionDefinition = dnd5eSystem.bonusActions.bonusActionDefinition(bonusAction.id);
+    if (!bonusActionDefinition) {
+      return res.status(400).json({ error: `Action bonus inconnue : ${bonusAction.id}` });
+    }
+    if (!bonusActionDefinition.requires(gameState.players[player])) {
+      return res.status(400).json({ error: `Prérequis non rempli pour ${bonusActionDefinition.label}.` });
+    }
+  }
+
+  // Dépense d'un emplacement de sort (phase 7) — sélection structurée
+  // facultative envoyée avec l'action, validée avant tout appel au MJ pour
+  // qu'un choix invalide ne consomme jamais de tour ni n'entre dans
+  // l'historique. Absent (spellId undefined) = action narrative classique.
+  let castSpell = null;
+  if (spellId != null) {
+    const spell = dnd5eData.get("spells")[spellId];
+    if (!spell) return res.status(400).json({ error: `Sort inconnu : ${spellId}` });
+    if (atWillSpellsFor(gameState.players[player]).includes(spellId)) {
+      // Sort à volonté accordé par une invocation occulte (Occultiste, phase
+      // 19, ex. Armure des ombres → Mage Armor) : contourne knownSpells (pas
+      // forcément un sort de la liste de la classe — Mage Armor n'est même
+      // pas un sort d'Occultiste) et tout emplacement, comme un cantrip.
+      castSpell = { spell, slotLevel: spell.level, slot: null };
+    } else if (!(gameState.players[player].knownSpells || []).includes(spellId)) {
+      return res.status(400).json({ error: "Ce sort n'est pas connu de ce personnage." });
+    } else if (spell.level === 0) {
+      // Cantrip (phase 11) : pas d'emplacement à valider ni à consommer.
+      castSpell = { spell, slotLevel: 0, slot: null };
+    } else if (spellId === gameState.players[player].resources?.magicInitiateCast?.spellId) {
+      // Initié à la magie (Magic Initiate, phase 20) : le sort de niveau 1
+      // choisi à la sélection du talent est castable une fois sans
+      // emplacement, regagné au repos long — même court-circuit que
+      // cantrips/arcanums/invocations, ciblant magicInitiateCast.
+      const slot = gameState.players[player].resources.magicInitiateCast;
+      if (slot.current <= 0) {
+        return res.status(400).json({ error: `${spell.name} (Initié à la magie) déjà utilisé — regagné après un repos long.` });
+      }
+      castSpell = { spell, slotLevel: spell.level, slot };
+    } else if (spell.level >= 6) {
+      // Arcanum mystique (Occultiste, phase 18) : castable à son propre
+      // niveau exact uniquement (pas de surclassement), consomme
+      // mysticArcanum{N} plutôt qu'un emplacement de sort classique — branché
+      // sur spell.level plutôt que sur classId pour rester générique si une
+      // autre classe à arcanum apparaissait un jour.
+      if (slotLevel !== spell.level) {
+        return res.status(400).json({ error: `${spell.name} (Arcanum mystique) ne se lance qu'à son propre niveau (${spell.level}).` });
+      }
+      const slot = gameState.players[player].resources?.[`mysticArcanum${spell.level}`];
+      if (!slot || slot.current <= 0) {
+        return res.status(400).json({ error: `Arcanum mystique de niveau ${spell.level} non disponible.` });
+      }
+      castSpell = { spell, slotLevel, slot };
+    } else {
+      if (!Number.isInteger(slotLevel) || slotLevel < spell.level || slotLevel > 9) {
+        return res.status(400).json({ error: `Niveau d'emplacement invalide pour ${spell.name} (minimum ${spell.level}).` });
+      }
+      const slot = gameState.players[player].resources?.[`spellSlot${slotLevel}`];
+      if (!slot || slot.current <= 0) {
+        return res.status(400).json({ error: `Aucun emplacement de niveau ${slotLevel} disponible.` });
+      }
+      castSpell = { spell, slotLevel, slot };
+    }
+  }
+
+  // Châtiment Divin (Paladin, phase 13) — dépense d'un emplacement de sort
+  // décidée sur une attaque à l'arme, pas un sort. Contrairement à castSpell,
+  // le décompte n'a lieu qu'après résolution du coup (voir resolvePlayerAttack)
+  // : rater son attaque ne doit jamais consommer l'emplacement annoncé.
+  if (smiteSlotLevel != null) {
+    if (gameState.players[player].classId !== "paladin") {
+      return res.status(400).json({ error: "Seul un Paladin peut utiliser le Châtiment Divin." });
+    }
+    if (!Number.isInteger(smiteSlotLevel) || smiteSlotLevel < 1 || smiteSlotLevel > 5) {
+      return res.status(400).json({ error: "Niveau d'emplacement invalide pour le Châtiment Divin (1 à 5)." });
+    }
+    const smiteSlot = gameState.players[player].resources?.[`spellSlot${smiteSlotLevel}`];
+    if (!smiteSlot || smiteSlot.current <= 0) {
+      return res.status(400).json({ error: `Aucun emplacement de niveau ${smiteSlotLevel} disponible pour le Châtiment Divin.` });
+    }
+  }
+
+  // Apposition des mains (Paladin, phase 14) — validation seule ici (comme
+  // castSpell/smiteSlotLevel ci-dessus) ; le soin n'est appliqué qu'après le
+  // verrou processing, pour qu'une requête rejetée en 429 ne mute jamais l'état.
+  let layOnHandsSpend = null;
+  if (layOnHands != null) {
+    if (gameState.players[player].classId !== "paladin") {
+      return res.status(400).json({ error: "Seul un Paladin peut utiliser l'Apposition des mains." });
+    }
+    const { targetId, amount } = layOnHands;
+    const target = gameState.players[targetId];
+    if (!target || !target.alive) {
+      return res.status(400).json({ error: "Cible invalide pour l'Apposition des mains." });
+    }
+    if (!Number.isInteger(amount) || amount <= 0) {
+      return res.status(400).json({ error: "Montant invalide pour l'Apposition des mains." });
+    }
+    const pool = gameState.players[player].resources?.layOnHands;
+    if (!pool || pool.current < amount) {
+      return res.status(400).json({ error: "Réserve d'Apposition des mains insuffisante." });
+    }
+    layOnHandsSpend = { pool, target, amount };
+  }
+
+  // Conduit Divin (Clerc, phase 14) — validation seule ici, décompte après le
+  // verrou processing. Effet de jeu réel (Renvoi des morts-vivants) laissé à
+  // la phase 16 (fondation des conditions de combat), pas un oubli.
+  let channelDivinitySpend = null;
+  if (channelDivinity != null) {
+    if (gameState.players[player].classId !== "cleric") {
+      return res.status(400).json({ error: "Seul un Clerc peut invoquer son Conduit Divin." });
+    }
+    const pool = gameState.players[player].resources?.channelDivinity;
+    if (!pool || pool.current <= 0) {
+      return res.status(400).json({ error: "Aucune charge de Conduit Divin disponible." });
+    }
+    channelDivinitySpend = { pool };
+  }
+
   if (processing) {
     return res.status(429).json({ error: "Le MJ écrit déjà…" });
+  }
+
+  if (castSpell?.slot) castSpell.slot.current -= 1;
+
+  let layOnHandsResult = null;
+  if (layOnHandsSpend) {
+    layOnHandsSpend.pool.current -= layOnHandsSpend.amount;
+    applyHeal(layOnHandsSpend.target, layOnHandsSpend.amount);
+    layOnHandsResult = {
+      targetName: layOnHandsSpend.target.name,
+      amount: layOnHandsSpend.amount,
+      current: layOnHandsSpend.pool.current,
+      max: layOnHandsSpend.pool.max,
+    };
+  }
+
+  let channelDivinityResult = null;
+  let turnUndeadNarration = "";
+  if (channelDivinitySpend) {
+    channelDivinitySpend.pool.current -= 1;
+    channelDivinityResult = { current: channelDivinitySpend.pool.current, max: channelDivinitySpend.pool.max };
+    // Renvoi des morts-vivants (phase 16) : résolu en code dès l'invocation,
+    // jamais par le MJ — voir gm.js#resolveTurnUndead. Chaîne vide si aucun
+    // mort-vivant n'est présent dans le combat en cours.
+    turnUndeadNarration = resolveTurnUndead(gameState.players[player]);
+  }
+
+  // Action bonus (phase 21) — résolue déterministiquement avant l'action
+  // principale, comme les autres mécaniques ci-dessus. Une seule entrée pour
+  // l'instant (hide) ; un simple if suffit tant qu'il n'y en a qu'une (voir
+  // le registre pour l'extension future).
+  let bonusActionNarration = "";
+  if (bonusAction != null) {
+    gameState.combat.bonusActionUsedThisTurn = true;
+    if (bonusAction.id === "hide") {
+      bonusActionNarration = resolveHideBonusAction(gameState.players[player]);
+    }
   }
 
   processing = true;
@@ -300,8 +1030,38 @@ app.post("/action", async (req, res) => {
   try {
     // Si le MJ avait demandé un jet et que le joueur agit sans dé, on consomme l'attente.
     gameState.pendingRollFor = null;
+    const combatActiveBefore = gameState.combat.active;
 
-    const narration = await askGM(text, gameState.players[player]);
+    let actionText = text;
+    if (castSpell) actionText += `\n[Sort lancé : ${castSpell.spell.name}, emplacement de niveau ${castSpell.slotLevel}]`;
+    if (layOnHandsResult) {
+      actionText += `\n[Apposition des mains : ${layOnHandsResult.amount} PV déjà appliqués mécaniquement sur ${layOnHandsResult.targetName} — ne retague pas de PV pour cette action, le soin est déjà résolu.]`;
+    }
+    if (channelDivinityResult) {
+      actionText += turnUndeadNarration
+        ? `\n[Conduit Divin invoqué — Renvoi des morts-vivants déjà résolu mécaniquement contre les morts-vivants présents, ne le retague pas.]`
+        : `\n[Conduit Divin invoqué — charge décomptée, aucun effet de jeu supplémentaire à narrer mécaniquement pour l'instant.]`;
+    }
+    if (bonusActionNarration) {
+      actionText += `\n[Action bonus "Se cacher" déjà résolue mécaniquement — ne retague pas de jet de Discrétion pour cette action.]`;
+    }
+
+    let narration = await askGM(
+      actionText,
+      gameState.players[player],
+      null,
+      castSpell,
+      smiteSlotLevel ?? null,
+    );
+    if (layOnHandsResult) {
+      narration += `\n\n✋ ${gameState.players[player].name} pose les mains sur ${layOnHandsResult.targetName} — ${layOnHandsResult.amount} PV restaurés (Apposition des mains : ${layOnHandsResult.current}/${layOnHandsResult.max} restants).`;
+    }
+    if (channelDivinityResult) {
+      narration += `\n\n✨ ${gameState.players[player].name} invoque son Conduit Divin (${channelDivinityResult.current}/${channelDivinityResult.max} charges restantes).${turnUndeadNarration}`;
+    }
+    if (bonusActionNarration) {
+      narration += bonusActionNarration;
+    }
     broadcast({
       type: "gm_message",
       text: stripTags(narration),
@@ -311,6 +1071,28 @@ app.post("/action", async (req, res) => {
 
     if (gameState.pendingRollFor) {
       broadcast({ type: "roll_requested", player: gameState.pendingRollFor.player });
+    }
+    // Sans effet pour le système léger (gameState.campaignId reste null).
+    if (gameState.campaignId && checkLevelUp(player)) {
+      broadcast({ type: "level_up_available", player, ...gameState.pendingLevelUp[player] });
+    }
+    // Action gratuite (dnd5e) : le MJ a tagué [TOUR LIBRE] — le joueur a
+    // seulement posé une question/observation, son tour continue.
+    const freeAction = gameState.freeAction;
+    gameState.freeAction = false;
+    // Combat (dnd5e) : si cette action vient de déclencher [COMBAT DEBUT:...],
+    // l'ordre démarre à l'index 0 sans qu'on avance ; si le combat était déjà
+    // en cours, le tour du joueur qui vient d'agir est terminé, on avance —
+    // sauf si le MJ attend justement un jet de ce joueur (le tour n'est pas
+    // fini tant que /roll n'a pas renvoyé le résultat, qui se charge alors de
+    // l'avancement lui-même) ou si son action était une action gratuite.
+    if (gameState.combat.active) {
+      broadcast({ type: "combat_update", combat: gameState.combat });
+      if (combatActiveBefore && !gameState.pendingRollFor && !freeAction) {
+        advanceTurn();
+        broadcast({ type: "combat_update", combat: gameState.combat });
+        await runMonsterTurnsIfNeeded();
+      }
     }
     if (gameState.finished) {
       broadcast({
@@ -337,15 +1119,23 @@ app.post("/roll", async (req, res) => {
   if (!player || !die || typeof value !== "number" || !gameState.players[player]) {
     return res.status(400).json({ error: "Paramètres invalides" });
   }
+  // Blocage hors-tour (dnd5e uniquement), même principe que /action.
+  if (gameState.combat.active && gameState.combat.order[gameState.combat.currentIndex] !== player) {
+    return res.status(400).json({ error: "Ce n'est pas votre tour de combat." });
+  }
 
   broadcast({ type: "dice_roll", player, die, value });
 
-  // Si un d20 est requis pour ce joueur et que c'est lui qui le lance,
-  // on rejoue le MJ avec le résultat du dé sans nouvelle action textuelle.
   const pending = gameState.pendingRollFor;
+
+  // Jet de sauvegarde contre la mort (dnd5e, joueur inconscient à 0 PV) —
+  // résolu entièrement en code (game-state.js#resolveDeathSave), jamais par
+  // le MJ IA, contrairement à la branche "jet narratif" ci-dessous. Réutilise
+  // le même bouton d20 côté client, distingué via pending.deathSave.
   if (
     pending &&
     pending.player === player &&
+    pending.deathSave &&
     die.toLowerCase() === "d20" &&
     !processing &&
     gameState.started &&
@@ -355,6 +1145,50 @@ app.post("/roll", async (req, res) => {
     processing = true;
     broadcast({ type: "gm_thinking", thinking: true });
     res.json({ ok: true });
+
+    try {
+      const result = resolveDeathSave(player, value);
+      if (result) {
+        broadcast({
+          type: "gm_message",
+          text: buildDeathSaveNarration(gameState.players[player], value, result),
+          timestamp: Date.now(),
+        });
+        broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
+        persistDeathState(player);
+      }
+      if (gameState.combat.active) {
+        broadcast({ type: "combat_update", combat: gameState.combat });
+        advanceTurn();
+        broadcast({ type: "combat_update", combat: gameState.combat });
+        await runMonsterTurnsIfNeeded();
+      }
+    } catch (err) {
+      console.error("[COMBAT] erreur jet de sauvegarde :", err);
+      broadcast({ type: "error", message: "Le Maître du Jeu s'emmêle dans le destin d'un héros à l'agonie…" });
+    } finally {
+      processing = false;
+      broadcast({ type: "gm_thinking", thinking: false });
+    }
+    return;
+  }
+
+  // Si un d20 "narratif" est requis pour ce joueur et que c'est lui qui le
+  // lance, on rejoue le MJ avec le résultat du dé sans nouvelle action textuelle.
+  if (
+    pending &&
+    pending.player === player &&
+    !pending.deathSave &&
+    die.toLowerCase() === "d20" &&
+    !processing &&
+    gameState.started &&
+    !gameState.finished
+  ) {
+    gameState.pendingRollFor = null;
+    processing = true;
+    broadcast({ type: "gm_thinking", thinking: true });
+    res.json({ ok: true });
+    const combatActiveBefore = gameState.combat.active;
 
     try {
       const narration = await askGM(
@@ -370,6 +1204,20 @@ app.post("/roll", async (req, res) => {
       broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
       if (gameState.pendingRollFor) {
         broadcast({ type: "roll_requested", player: gameState.pendingRollFor.player });
+      }
+      // Sans effet pour le système léger (gameState.campaignId reste null).
+      if (gameState.campaignId && checkLevelUp(player)) {
+        broadcast({ type: "level_up_available", player, ...gameState.pendingLevelUp[player] });
+      }
+      const freeAction = gameState.freeAction;
+      gameState.freeAction = false;
+      if (gameState.combat.active) {
+        broadcast({ type: "combat_update", combat: gameState.combat });
+        if (combatActiveBefore && !gameState.pendingRollFor && !freeAction) {
+          advanceTurn();
+          broadcast({ type: "combat_update", combat: gameState.combat });
+          await runMonsterTurnsIfNeeded();
+        }
       }
       if (gameState.finished) {
         broadcast({
@@ -390,6 +1238,406 @@ app.post("/roll", async (req, res) => {
   res.json({ ok: true });
 });
 
+// --- Repos (dnd5e uniquement — voir garde systemId ci-dessous) ---------------
+// Résolution purement mécanique, jamais soumise au MJ IA (voir
+// docs/adr/systemes_jeu_multiples/09-phase-9-repos.md) — même philosophie que
+// resolveDeathSave/buildDeathSaveNarration : un fait déjà établi, pas de
+// génération. shortRestsRemaining vit sur gameState (voir freshState), pas
+// sur chaque joueur.
+// Body: { player, type: "short"|"long" }
+app.post("/rest", (req, res) => {
+  // Fonctionnalité exclusive au système dnd5e — le système léger n'a ni
+  // ressources de classe ni emplacements de sorts, un repos n'y a aucun sens.
+  // Vérifié en tout premier, avant même la validation du joueur.
+  if (gameState.systemId !== "dnd5e") {
+    return res.status(400).json({ error: "Le repos n'existe qu'en système dnd5e." });
+  }
+  const { player, type } = req.body || {};
+  if (!player || !gameState.players[player]) {
+    return res.status(400).json({ error: "Paramètres invalides" });
+  }
+  if (!["short", "long"].includes(type)) {
+    return res.status(400).json({ error: "Type de repos invalide (attendu : short|long)." });
+  }
+  if (gameState.combat.active) {
+    return res.status(400).json({ error: "Impossible de se reposer en plein combat." });
+  }
+  if (type === "short" && gameState.shortRestsRemaining <= 0) {
+    return res.status(400).json({ error: "Plus de repos courts disponibles avant un repos long." });
+  }
+  if (processing) {
+    return res.status(429).json({ error: "Le MJ écrit déjà…" });
+  }
+
+  const livingPlayers = Object.values(gameState.players).filter((p) => p.alive);
+  let text;
+
+  if (type === "short") {
+    gameState.shortRestsRemaining -= 1;
+    for (const p of livingPlayers) {
+      p.hp = Math.min(p.maxHp, p.hp + Math.ceil(p.maxHp / 2));
+      if (p.hp > 0 && (p.dying || p.stable)) clearDeathSaveState(p);
+      // restoredBy n'existe QUE dans la sérialisation broadcast (phase 8) —
+      // jamais sur l'objet resources en mémoire, il faut le redériver ici.
+      const defsByKey = Object.fromEntries(
+        dnd5eResources.resourceDefinitionsForClass(p.classId, p.feats).map((d) => [d.key, d]),
+      );
+      for (const [key, r] of Object.entries(p.resources || {})) {
+        if (defsByKey[key]?.restoredBy === "short") r.current = r.max;
+      }
+    }
+    text = "🏕️ Le groupe prend un repos court.";
+  } else {
+    gameState.shortRestsRemaining = 2;
+    const fedPlayerIds = [];
+    for (const p of livingPlayers) {
+      const ration = (p.inventory || []).find((inst) => inst.itemId === "rations-1-day");
+      if (ration) {
+        if (ration.quantity > 1) ration.quantity -= 1;
+        else removeInventoryInstance(p, ration.instanceId);
+        fedPlayerIds.push(p.id);
+      }
+      const fed = !!ration;
+
+      p.hp = fed ? p.maxHp : Math.min(p.maxHp, p.hp + Math.ceil(p.maxHp / 2));
+      if (p.hp > 0 && (p.dying || p.stable)) clearDeathSaveState(p);
+
+      for (const [key, r] of Object.entries(p.resources || {})) {
+        if (key.startsWith("spellSlot")) {
+          r.current = fed ? r.max : Math.min(r.max, r.current + Math.ceil(r.max / 2));
+        } else {
+          r.current = r.max; // ressources de classe : toujours intégral, vivres ou pas
+        }
+      }
+    }
+    for (const id of fedPlayerIds) {
+      sendToPlayer(id, { type: "inventory_update", inventory: gameState.players[id].inventory });
+    }
+    text = fedPlayerIds.length > 0
+      ? `🌙 Le groupe prend un repos long. (${fedPlayerIds.length} ration(s) consommée(s))`
+      : "🌙 Le groupe prend un repos long.";
+  }
+
+  broadcast({ type: "gm_message", text, timestamp: Date.now() });
+  broadcast({
+    type: "hp_update",
+    players: sanitizePlayersForBroadcast(gameState.players),
+    shortRestsRemaining: gameState.shortRestsRemaining,
+  });
+  res.json({ ok: true, shortRestsRemaining: gameState.shortRestsRemaining });
+});
+
+// --- Montée de niveau (campagnes dnd5e) -------------------------------------
+
+// Résout une montée de niveau en attente (voir game-state.js#checkLevelUp).
+// Body: { player, hpChoice: "fixed"|"rolled", rolledHpValue?, chosenSpells?,
+//         chosenSubclass?, replaceSpell?: {oldSpellId,newSpellId}, asiChoice? }
+app.post("/level-up", (req, res) => {
+  const {
+    player: playerId,
+    hpChoice,
+    rolledHpValue,
+    chosenSpells,
+    chosenSubclass,
+    replaceSpell,
+    asiChoice,
+    arcanumChoices,
+    chosenInvocations,
+  } = req.body || {};
+  if (!gameState.campaignId) {
+    return res.status(400).json({ error: "Fonctionnalité réservée aux campagnes dnd5e." });
+  }
+  const player = gameState.players[playerId];
+  const pending = gameState.pendingLevelUp[playerId];
+  if (!player || !pending) {
+    return res.status(400).json({ error: "Aucune montée de niveau en attente pour ce joueur." });
+  }
+  if (!["fixed", "rolled"].includes(hpChoice)) {
+    return res.status(400).json({ error: "Choix de PV invalide (attendu : fixed|rolled)." });
+  }
+
+  let hpGain;
+  if (hpChoice === "fixed") {
+    hpGain = pending.fixedHpGain;
+  } else {
+    if (!Number.isInteger(rolledHpValue) || rolledHpValue < 1 || rolledHpValue > pending.hitDie) {
+      return res.status(400).json({ error: `Jet de PV invalide (1-${pending.hitDie}).` });
+    }
+    hpGain = rolledHpValue;
+  }
+
+  if (pending.spellChoiceRequired) {
+    if (!Array.isArray(chosenSpells) || chosenSpells.length !== pending.spellsToLearn) {
+      return res.status(400).json({ error: `Sélection de ${pending.spellsToLearn} sort(s) requise.` });
+    }
+    if (new Set(chosenSpells).size !== chosenSpells.length) {
+      return res.status(400).json({ error: "Sélection de sorts en double." });
+    }
+    const spellsCatalog = dnd5eData.get("spells");
+    const maxTier = highestAccessibleSpellTier(player.classId, pending.toLevel, player.abilityScores);
+    for (const id of chosenSpells) {
+      const spell = spellsCatalog[id];
+      if (!spell) return res.status(400).json({ error: `Sort inconnu : ${id}` });
+      if (!spell.classes?.some((c) => c.index === player.classId)) {
+        return res.status(400).json({ error: `${spell.name} n'est pas accessible à cette classe.` });
+      }
+      if (spell.level > maxTier) {
+        return res.status(400).json({ error: `${spell.name} (niveau ${spell.level}) dépasse les emplacements accessibles.` });
+      }
+      if ((player.knownSpells || []).includes(id)) {
+        return res.status(400).json({ error: `${spell.name} est déjà connu.` });
+      }
+    }
+  }
+
+  if (pending.subclassChoiceRequired) {
+    const validIds = (pending.availableSubclasses || []).map((s) => s.index);
+    if (!chosenSubclass || !validIds.includes(chosenSubclass)) {
+      return res.status(400).json({ error: "Sous-classe invalide ou manquante." });
+    }
+  }
+
+  // Arcanums mystiques (Occultiste, phase 18) — distinct du choix de sorts
+  // normal ci-dessus : un sort de niveau EXACT (6 à 9) par palier débloqué,
+  // pas plafonné par highestAccessibleSpellTier (le Pact Magic ne dépasse
+  // jamais l'emplacement de niveau 5, c'est justement tout l'intérêt de
+  // l'Arcanum mystique).
+  const arcanumSpellsToAdd = [];
+  if ((pending.arcanumLevelsToChoose || []).length > 0) {
+    const spellsCatalog = dnd5eData.get("spells");
+    const choices = arcanumChoices || {};
+    for (const tier of pending.arcanumLevelsToChoose) {
+      const spellId = choices[tier] ?? choices[String(tier)];
+      if (!spellId) return res.status(400).json({ error: `Choix d'un Arcanum mystique de niveau ${tier} requis.` });
+      const spell = spellsCatalog[spellId];
+      if (!spell) return res.status(400).json({ error: `Sort inconnu : ${spellId}` });
+      if (!spell.classes?.some((c) => c.index === "warlock")) {
+        return res.status(400).json({ error: `${spell.name} n'est pas accessible à l'Occultiste.` });
+      }
+      if (spell.level !== tier) {
+        return res.status(400).json({ error: `${spell.name} (niveau ${spell.level}) doit être exactement de niveau ${tier} pour cet Arcanum mystique.` });
+      }
+      if ((player.knownSpells || []).includes(spellId) || arcanumSpellsToAdd.includes(spellId)) {
+        return res.status(400).json({ error: `${spell.name} est déjà connu.` });
+      }
+      arcanumSpellsToAdd.push(spellId);
+    }
+  }
+
+  // Invocations occultes (Occultiste, phase 19) — nombre fixe de choix
+  // (pending.invocationsToChoose), filtrées par prerequisiteLevel <= niveau
+  // après montée et non déjà connues (player.invocations, même schéma que
+  // player.feats).
+  const invocationsToAdd = [];
+  if (pending.invocationsToChoose > 0) {
+    if (!Array.isArray(chosenInvocations) || chosenInvocations.length !== pending.invocationsToChoose) {
+      return res.status(400).json({ error: `Sélection de ${pending.invocationsToChoose} invocation(s) occulte(s) requise.` });
+    }
+    if (new Set(chosenInvocations).size !== chosenInvocations.length) {
+      return res.status(400).json({ error: "Sélection d'invocations en double." });
+    }
+    const invocationsCatalog = dnd5eData.get("invocations");
+    for (const id of chosenInvocations) {
+      const invocation = invocationsCatalog[id];
+      if (!invocation) return res.status(400).json({ error: `Invocation inconnue : ${id}` });
+      if (pending.toLevel < (invocation.prerequisiteLevel || 1)) {
+        return res.status(400).json({ error: `${invocation.name} nécessite le niveau ${invocation.prerequisiteLevel}.` });
+      }
+      if ((player.invocations || []).includes(id)) {
+        return res.status(400).json({ error: `${invocation.name} est déjà connue.` });
+      }
+      // Rafale occulte amplifiée exige de connaître Rafale occulte (Eldritch
+      // Blast) — seul prérequis de sort du catalogue de départ, vérifié
+      // explicitement plutôt que génériquement (pas d'autre cas pour l'instant).
+      if (id === "agonizing-blast" && !(player.knownSpells || []).includes("eldritch-blast")) {
+        return res.status(400).json({ error: `${invocation.name} nécessite de connaître Rafale occulte (Eldritch Blast).` });
+      }
+      invocationsToAdd.push(id);
+    }
+  }
+
+  let spellSwap = null;
+  if (replaceSpell) {
+    if (!pending.spellSwapAvailable) {
+      return res.status(400).json({ error: "Échange de sort non disponible pour cette classe." });
+    }
+    const { oldSpellId, newSpellId } = replaceSpell;
+    if (!(player.knownSpells || []).includes(oldSpellId)) {
+      return res.status(400).json({ error: "Le sort à remplacer n'est pas connu." });
+    }
+    const spellsCatalog = dnd5eData.get("spells");
+    const newSpell = spellsCatalog[newSpellId];
+    if (!newSpell) return res.status(400).json({ error: `Sort inconnu : ${newSpellId}` });
+    if (!newSpell.classes?.some((c) => c.index === player.classId)) {
+      return res.status(400).json({ error: `${newSpell.name} n'est pas accessible à cette classe.` });
+    }
+    const maxTier = highestAccessibleSpellTier(player.classId, pending.toLevel, player.abilityScores);
+    if (newSpell.level > maxTier) {
+      return res.status(400).json({ error: `${newSpell.name} (niveau ${newSpell.level}) dépasse les emplacements accessibles.` });
+    }
+    if (
+      newSpellId === oldSpellId ||
+      (player.knownSpells || []).includes(newSpellId) ||
+      (chosenSpells || []).includes(newSpellId)
+    ) {
+      return res.status(400).json({ error: `${newSpell.name} est déjà connu.` });
+    }
+    spellSwap = { oldSpellId, newSpellId };
+  }
+
+  if (pending.asiChoiceRequired) {
+    if (!asiChoice || !["ability", "feat"].includes(asiChoice.type)) {
+      return res.status(400).json({ error: "Choix d'amélioration de caractéristiques ou de talent requis." });
+    }
+    if (asiChoice.type === "ability") {
+      const increases = asiChoice.abilityIncreases || {};
+      const keys = Object.keys(increases);
+      const ABILS = ["str", "dex", "con", "int", "wis", "cha"];
+      if (keys.some((k) => !ABILS.includes(k))) {
+        return res.status(400).json({ error: "Caractéristique invalide." });
+      }
+      if (keys.some((k) => increases[k] < 1 || increases[k] > 2)) {
+        return res.status(400).json({ error: "Incrément invalide (1 ou 2 par caractéristique)." });
+      }
+      if (Object.values(increases).reduce((s, v) => s + v, 0) !== 2) {
+        return res.status(400).json({ error: "Le total des incréments doit être de 2." });
+      }
+      for (const k of keys) {
+        if ((player.abilityScores?.[k] ?? 10) + increases[k] > 20) {
+          return res.status(400).json({ error: `${k.toUpperCase()} dépasserait 20.` });
+        }
+      }
+    } else {
+      const feat = dnd5eData.get("feats")[asiChoice.featId];
+      if (!feat) return res.status(400).json({ error: `Talent inconnu : ${asiChoice.featId}` });
+      if ((player.feats || []).includes(asiChoice.featId)) {
+        return res.status(400).json({ error: `${feat.name} est déjà acquis.` });
+      }
+      // Initié à la magie (Magic Initiate, phase 20) : choix supplémentaire de
+      // 2 cantrips + 1 sort de niveau 1 d'une liste (Clerc/Druide/Magicien).
+      if (asiChoice.featId === "magic-initiate") {
+        const { spellList, cantrips, levelOneSpell } = asiChoice.magicInitiateChoice || {};
+        if (!["cleric", "druid", "wizard"].includes(spellList)) {
+          return res.status(400).json({ error: "Liste de sorts invalide pour Initié à la magie (Clerc, Druide ou Magicien)." });
+        }
+        if (!Array.isArray(cantrips) || cantrips.length !== 2) {
+          return res.status(400).json({ error: "Choisis exactement 2 cantrips pour Initié à la magie." });
+        }
+        if (!levelOneSpell) {
+          return res.status(400).json({ error: "Choisis un sort de niveau 1 pour Initié à la magie." });
+        }
+        const allChosen = [...cantrips, levelOneSpell];
+        if (new Set(allChosen).size !== allChosen.length) {
+          return res.status(400).json({ error: "Sélection de sorts en double pour Initié à la magie." });
+        }
+        const spellsCatalog = dnd5eData.get("spells");
+        for (const id of allChosen) {
+          const spell = spellsCatalog[id];
+          if (!spell) return res.status(400).json({ error: `Sort inconnu : ${id}` });
+          if (!spell.classes?.some((c) => c.index === spellList)) {
+            return res.status(400).json({ error: `${spell.name} n'est pas dans la liste de sorts choisie.` });
+          }
+          if ((player.knownSpells || []).includes(id)) {
+            return res.status(400).json({ error: `${spell.name} est déjà connu.` });
+          }
+        }
+        for (const id of cantrips) {
+          if (spellsCatalog[id].level !== 0) {
+            return res.status(400).json({ error: `${spellsCatalog[id].name} n'est pas un cantrip.` });
+          }
+        }
+        if (spellsCatalog[levelOneSpell].level !== 1) {
+          return res.status(400).json({ error: `${spellsCatalog[levelOneSpell].name} doit être un sort de niveau 1.` });
+        }
+      }
+    }
+  }
+
+  player.level = pending.toLevel;
+  player.maxHp += hpGain;
+  player.hp += hpGain;
+  // Cas rare : montée de niveau résolue alors que le joueur était encore
+  // stabilisé (0 PV, hors combat) — les PV gagnés le font remonter au-dessus
+  // de 0, il n'a plus de raison de rester marqué comme tel.
+  if (player.hp > 0 && (player.dying || player.stable)) clearDeathSaveState(player);
+  if (pending.spellChoiceRequired) {
+    player.knownSpells = [...(player.knownSpells || []), ...chosenSpells];
+  }
+  if (arcanumSpellsToAdd.length > 0) {
+    player.knownSpells = [...(player.knownSpells || []), ...arcanumSpellsToAdd];
+  }
+  if (invocationsToAdd.length > 0) {
+    player.invocations = [...(player.invocations || []), ...invocationsToAdd];
+  }
+  if (pending.subclassChoiceRequired) {
+    player.subclass = chosenSubclass;
+  }
+  if (spellSwap) {
+    player.knownSpells = player.knownSpells.filter((id) => id !== spellSwap.oldSpellId).concat(spellSwap.newSpellId);
+  }
+  if (pending.asiChoiceRequired) {
+    if (asiChoice.type === "ability") {
+      player.abilityScores = { ...player.abilityScores };
+      for (const [k, v] of Object.entries(asiChoice.abilityIncreases)) {
+        player.abilityScores[k] = (player.abilityScores[k] ?? 10) + v;
+      }
+    } else {
+      player.feats = [...(player.feats || []), asiChoice.featId];
+      if (asiChoice.featId === "magic-initiate") {
+        const { cantrips, levelOneSpell } = asiChoice.magicInitiateChoice;
+        player.knownSpells = [...(player.knownSpells || []), ...cantrips, levelOneSpell];
+      }
+    }
+  }
+  // applyLevelUp après l'ASI : les formules basées sur les caractéristiques
+  // (ex. Inspiration bardique, CHA) doivent voir les nouvelles valeurs dès ce
+  // niveau si l'ASI vient de les augmenter.
+  player.resources = dnd5eResources.applyLevelUp(player.resources, player.classId, player.level, player.abilityScores, player.feats);
+  // Mémorise quel sort précis est castable via magicInitiateCast (phase 20) —
+  // réutilise le champ resources déjà persisté plutôt qu'une colonne dédiée,
+  // le sort choisi ne varie jamais après la sélection du talent.
+  if (asiChoice?.featId === "magic-initiate" && player.resources.magicInitiateCast) {
+    player.resources.magicInitiateCast.spellId = asiChoice.magicInitiateChoice.levelOneSpell;
+  }
+  delete gameState.pendingLevelUp[playerId];
+
+  if (player.campaignCharacterId) {
+    db.upsertCampaignCharacter({
+      id: player.campaignCharacterId,
+      campaignId: gameState.campaignId,
+      playerSlug: playerId,
+      name: player.name,
+      class: player.classId,
+      level: player.level,
+      xp: player.xp,
+      hpMax: player.maxHp,
+      hpCurrent: player.hp,
+      inventory: player.inventory,
+      knownSpells: player.knownSpells,
+      subclass: player.subclass,
+      resources: player.resources,
+      abilityScores: player.abilityScores,
+      feats: player.feats || [],
+      invocations: player.invocations || [],
+      personalQuestStatus: player.personalQuestStatus,
+      source: player.source,
+      pendingLevelUp: null,
+      ...campaignDeathFields(player),
+    });
+    db.touchCampaign(gameState.campaignId);
+  }
+
+  broadcast({ type: "level_up_resolved", player: playerId, level: player.level });
+  broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
+
+  // Enchaîne si l'XP franchit encore un seuil (saut de plusieurs niveaux d'un coup).
+  if (checkLevelUp(playerId)) {
+    broadcast({ type: "level_up_available", player: playerId, ...gameState.pendingLevelUp[playerId] });
+  }
+
+  res.json({ ok: true, level: player.level, maxHp: player.maxHp, hp: player.hp });
+});
+
 // --- Inventaire : actions mécaniques (pas d'appel MJ) -----------------------
 
 // Équipe une arme/armure/anneau — vérifie le prérequis de statistique et
@@ -404,13 +1652,15 @@ app.post("/action-equip", (req, res) => {
   if (!player) return res.status(400).json({ error: "Joueur inconnu." });
   const instance = findInventoryInstance(player, instanceId);
   if (!instance) return res.status(404).json({ error: "Objet introuvable." });
+  const ITEMS = getItemCatalog();
   const item = ITEMS[instance.itemId];
-  if (!item || !["arme", "armure", "anneau"].includes(item.category)) {
+  if (!item || !equippableCategories().includes(item.category)) {
     return res.status(400).json({ error: "Cet objet ne peut pas être équipé." });
   }
   if (instance.equipped) {
     return res.status(400).json({ error: "Cet objet est déjà équipé." });
   }
+  // Léger : prérequis de statistique (force/dextérité/...).
   if (item.statRequirement) {
     const { stat, min } = item.statRequirement;
     if ((player.stats[stat] || 0) < min) {
@@ -419,10 +1669,20 @@ app.post("/action-equip", (req, res) => {
       });
     }
   }
-  if (item.category === "arme" || item.category === "armure") {
+  // dnd5e : prérequis de Force pour les armures lourdes.
+  if (item.armor?.strMinimum) {
+    const str = player.abilityScores?.str ?? 10;
+    if (str < item.armor.strMinimum) {
+      return res.status(400).json({
+        error: `Prérequis non atteint : Force ≥ ${item.armor.strMinimum} requise pour équiper ${item.name}.`,
+      });
+    }
+  }
+  const slot = equipSlot(item);
+  if (EXCLUSIVE_EQUIP_SLOTS.has(slot)) {
     for (const inst of player.inventory) {
       const other = ITEMS[inst.itemId];
-      if (inst.equipped && other && other.category === item.category) {
+      if (inst.equipped && other && equipSlot(other) === slot) {
         inst.equipped = false;
       }
     }
@@ -461,7 +1721,7 @@ app.post("/action-give", (req, res) => {
   }
   const instance = findInventoryInstance(source, instanceId);
   if (!instance) return res.status(404).json({ error: "Objet introuvable." });
-  const item = ITEMS[instance.itemId];
+  const item = getItemCatalog()[instance.itemId];
   if (!item) return res.status(400).json({ error: "Objet inconnu." });
 
   if (item.stackable) {
@@ -520,7 +1780,7 @@ app.post("/action-cook", (req, res) => {
   if (!player) return res.status(400).json({ error: "Joueur inconnu." });
   const instance = findInventoryInstance(player, instanceId);
   if (!instance) return res.status(404).json({ error: "Objet introuvable." });
-  const item = ITEMS[instance.itemId];
+  const item = getItemCatalog()[instance.itemId];
   if (!item || item.category !== "nourriture") {
     return res.status(400).json({ error: "Cet objet ne peut pas être cuisiné." });
   }
@@ -545,7 +1805,7 @@ async function runItemAction(res, playerId, instanceId, buildActionText, { requi
   if (!player) return res.status(400).json({ error: "Joueur inconnu." });
   const instance = findInventoryInstance(player, instanceId);
   if (!instance) return res.status(404).json({ error: "Objet introuvable." });
-  const item = ITEMS[instance.itemId];
+  const item = getItemCatalog()[instance.itemId];
   if (!item || (requiredCategory && item.category !== requiredCategory)) {
     return res.status(400).json({ error: "Cet objet ne peut pas faire l'objet de cette action." });
   }
@@ -627,6 +1887,17 @@ app.post("/action-scroll-learn", (req, res) => {
   );
 });
 
+// dnd5e uniquement : usage générique d'un objet magique (potion, parchemin,
+// baguette, objet merveilleux...) — contrairement au système léger, ces
+// objets sont trop variés pour une action dédiée par sous-type ; le MJ IA
+// interprète narrativement l'effet plutôt qu'une mécanique de jeu dédiée.
+app.post("/action-item-use", (req, res) => {
+  const { player, instanceId } = req.body || {};
+  runItemAction(res, player, instanceId, (item, p) => `${p.name} utilise ${item.name}.`, {
+    requiredCategory: "magic",
+  });
+});
+
 // --- Inventaire : offre d'objet ciblée ("Utiliser sur") ---------------------
 // Mécanisme calqué sur pendingRollFor : le serveur pose une offre en attente,
 // notifie uniquement la cible en SSE, et n'applique l'effet (avec appel MJ)
@@ -649,7 +1920,7 @@ app.post("/action-use-on", (req, res) => {
   }
   const instance = findInventoryInstance(source, instanceId);
   if (!instance) return res.status(404).json({ error: "Objet introuvable." });
-  const item = ITEMS[instance.itemId];
+  const item = getItemCatalog()[instance.itemId];
   if (!item || item.category !== "potion") {
     return res.status(400).json({ error: "Cet objet ne peut pas être utilisé sur un autre joueur." });
   }
@@ -679,7 +1950,7 @@ app.post("/action-use-on/respond", async (req, res) => {
   const source = gameState.players[pending.fromPlayer];
   const target = gameState.players[pending.toPlayer];
   const instance = source && findInventoryInstance(source, pending.instanceId);
-  const item = ITEMS[pending.itemId];
+  const item = getItemCatalog()[pending.itemId];
   if (!source || !target || !instance || !item) {
     gameState.pendingItemOffer = null;
     return res.status(400).json({ error: "L'objet ou l'un des joueurs n'existe plus." });
@@ -775,6 +2046,7 @@ app.post("/admin/saves/:id/load", (req, res) => {
   broadcast({ type: "reset" });
   broadcast({
     type: "snapshot",
+    systemId: gameState.systemId || "leger",
     configured: gameState.configured,
     started: gameState.started,
     finished: gameState.finished,
@@ -782,6 +2054,8 @@ app.post("/admin/saves/:id/load", (req, res) => {
     intro: gameState.scenario?.intro || "",
     title: gameState.scenario?.title || "",
     players: sanitizePlayersForBroadcast(gameState.players),
+    combat: gameState.combat,
+    shortRestsRemaining: gameState.shortRestsRemaining,
   });
   // Ce snapshot n'inclut pas les inventaires (diffusé à tout le monde) —
   // on renvoie à chaque joueur connecté son propre inventaire restauré.
@@ -837,6 +2111,8 @@ function applyAutosaveConfig() {
 function performAutosave() {
   if (!gameState.started || gameState.finished) return;
   const stateCopy = structuredClone(gameState);
+
+  // Filet anti-crash générique (système léger et dnd5e confondus) — inchangé.
   const existingId = db.getAutosaveId();
   if (existingId) {
     db.updateSave(existingId, stateCopy);
@@ -844,6 +2120,37 @@ function performAutosave() {
   } else {
     db.createSave("Sauvegarde automatique", stateCopy, true);
     console.log("[AUTOSAVE] Première sauvegarde automatique créée");
+  }
+
+  // Synchronisation de campagne (dnd5e uniquement), en plus du filet
+  // ci-dessus — pour que loadCampaign() puisse reprendre sans dépendre de `saves`.
+  if (gameState.campaignId) {
+    for (const [playerSlug, p] of Object.entries(gameState.players)) {
+      if (!p.campaignCharacterId) continue;
+      db.upsertCampaignCharacter({
+        id: p.campaignCharacterId,
+        campaignId: gameState.campaignId,
+        playerSlug,
+        name: p.name,
+        class: p.classId,
+        level: p.level,
+        xp: p.xp,
+        hpMax: p.maxHp,
+        hpCurrent: p.hp,
+        inventory: p.inventory,
+        knownSpells: p.knownSpells,
+        subclass: p.subclass,
+        resources: p.resources,
+        abilityScores: p.abilityScores,
+        feats: p.feats || [],
+        personalQuestStatus: p.personalQuestStatus,
+        source: p.source,
+        pendingLevelUp: gameState.pendingLevelUp[playerSlug] || null,
+        ...campaignDeathFields(p),
+      });
+    }
+    db.touchCampaign(gameState.campaignId);
+    console.log(`[AUTOSAVE] Campagne "${gameState.campaignId}" synchronisée`);
   }
 }
 

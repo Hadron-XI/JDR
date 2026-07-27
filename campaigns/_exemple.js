@@ -1,0 +1,96 @@
+// Modèle de fichier de campagne D&D 5E — un fichier par campagne, écrit à la
+// main (voir README.md, rubrique "Outils d'auteur"), sur le même principe que
+// scenario.js pour le système léger. Ce fichier n'est PAS une vraie campagne
+// jouable : il illustre le schéma décrit dans
+// docs/adr/systemes_jeu_multiples/02-phase-2-personnages.md et fournit le
+// noyau de classes préconstruites de départ, en attendant qu'une vraie
+// campagne (avec sa propre intrigue) soit écrite par Nathan sur ce modèle.
+//
+// `class` référence un id de systems/dnd5e/data/classes.json.
+// `personalQuest` est laissé vide ici : la quête personnelle d'un pregen est
+// propre à l'intrigue de la campagne qui l'utilise, elle n'a donc de sens
+// que dans un vrai fichier de campagne, pas dans ce modèle générique.
+
+module.exports = {
+  id: "exemple",
+  title: "Campagne d'exemple (non jouable)",
+  system: "dnd5e",
+  synopsis: "",
+  intro: "",
+  objective: "",
+  gmPrompt: "",
+
+  pregens: [
+    {
+      id: "barbare-type",
+      class: "barbarian",
+      name: "Grondin",
+      level: 1,
+      abilityScores: { str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10 },
+      equipment: [
+        { itemId: "greataxe", quantity: 1, equipped: true },
+        { itemId: "handaxe", quantity: 2, equipped: false },
+        { itemId: "explorers-pack", quantity: 1, equipped: false },
+      ],
+      personalQuest: null,
+    },
+    {
+      id: "mage-type",
+      class: "wizard",
+      name: "Elowen",
+      level: 1,
+      abilityScores: { str: 8, dex: 13, con: 14, int: 15, wis: 12, cha: 10 },
+      equipment: [
+        { itemId: "quarterstaff", quantity: 1, equipped: true },
+        { itemId: "dagger", quantity: 1, equipped: false },
+        { itemId: "scholars-pack", quantity: 1, equipped: false },
+      ],
+      personalQuest: null,
+    },
+    {
+      id: "rodeur-type",
+      class: "ranger",
+      name: "Faelan",
+      level: 1,
+      abilityScores: { str: 12, dex: 15, con: 13, int: 8, wis: 14, cha: 10 },
+      equipment: [
+        { itemId: "longbow", quantity: 1, equipped: true },
+        { itemId: "shortsword", quantity: 2, equipped: false },
+        { itemId: "leather-armor", quantity: 1, equipped: true },
+        { itemId: "explorers-pack", quantity: 1, equipped: false },
+      ],
+      personalQuest: null,
+    },
+    {
+      id: "paladin-type",
+      class: "paladin",
+      name: "Osric",
+      level: 1,
+      abilityScores: { str: 15, dex: 10, con: 13, int: 8, wis: 12, cha: 14 },
+      equipment: [
+        { itemId: "longsword", quantity: 1, equipped: true },
+        { itemId: "shield", quantity: 1, equipped: true },
+        { itemId: "chain-mail", quantity: 1, equipped: true },
+        { itemId: "priests-pack", quantity: 1, equipped: false },
+      ],
+      personalQuest: null,
+    },
+    {
+      id: "voleur-type",
+      class: "rogue",
+      name: "Sable",
+      level: 1,
+      abilityScores: { str: 8, dex: 15, con: 13, int: 10, wis: 12, cha: 14 },
+      equipment: [
+        { itemId: "rapier", quantity: 1, equipped: true },
+        { itemId: "shortbow", quantity: 1, equipped: false },
+        { itemId: "leather-armor", quantity: 1, equipped: true },
+        { itemId: "burglars-pack", quantity: 1, equipped: false },
+        { itemId: "potion-of-healing", quantity: 1, equipped: false },
+      ],
+      personalQuest: null,
+    },
+  ],
+
+  namedNpcs: [],
+};

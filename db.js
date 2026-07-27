@@ -35,7 +35,62 @@ db.exec(`
   -- Valeurs par défaut pour la sauvegarde automatique.
   INSERT OR IGNORE INTO settings (key, value) VALUES ('autosave_enabled',  '0');
   INSERT OR IGNORE INTO settings (key, value) VALUES ('autosave_interval', '5');
+
+  -- Campagnes D&D 5E persistantes (distinctes de saves/settings, qui restent
+  -- le filet anti-crash du système léger — voir docs/adr/systemes_jeu_multiples/).
+  CREATE TABLE IF NOT EXISTS campaigns (
+    id             TEXT PRIMARY KEY,
+    name           TEXT    NOT NULL,
+    campaign_file  TEXT    NOT NULL,
+    status         TEXT    NOT NULL DEFAULT 'active',
+    created_at     TEXT    NOT NULL,
+    last_played_at TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS campaign_characters (
+    id                     TEXT PRIMARY KEY,
+    campaign_id            TEXT    NOT NULL REFERENCES campaigns(id),
+    player_slug            TEXT    NOT NULL,
+    name                   TEXT    NOT NULL,
+    class                  TEXT    NOT NULL,
+    level                  INTEGER NOT NULL DEFAULT 1,
+    xp                     INTEGER NOT NULL DEFAULT 0,
+    hp_max                 INTEGER NOT NULL,
+    hp_current             INTEGER NOT NULL,
+    alive                  INTEGER NOT NULL DEFAULT 1,
+    death_state            TEXT,
+    inventory              TEXT    NOT NULL DEFAULT '[]',
+    known_spells           TEXT    NOT NULL DEFAULT '[]',
+    subclass               TEXT,
+    resources              TEXT,
+    ability_scores         TEXT,
+    feats                  TEXT,
+    invocations            TEXT,
+    personal_quest_status  TEXT    NOT NULL DEFAULT 'ongoing',
+    source                 TEXT    NOT NULL DEFAULT 'pregen',
+    pending_level_up       TEXT,
+    updated_at             TEXT    NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_campaign_characters_campaign
+    ON campaign_characters (campaign_id);
 `);
+
+// Migration légère pour les bases créées avant l'ajout du jet de sauvegarde
+// contre la mort (colonnes alive/death_state) — CREATE TABLE IF NOT EXISTS ne
+// rattrape pas les tables déjà existantes, donc on ajoute la colonne au besoin.
+function ensureColumn(table, column, ddl) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!cols.some((c) => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+  }
+}
+ensureColumn("campaign_characters", "alive", "alive INTEGER NOT NULL DEFAULT 1");
+ensureColumn("campaign_characters", "death_state", "death_state TEXT");
+ensureColumn("campaign_characters", "resources", "resources TEXT");
+ensureColumn("campaign_characters", "ability_scores", "ability_scores TEXT");
+ensureColumn("campaign_characters", "feats", "feats TEXT");
+ensureColumn("campaign_characters", "invocations", "invocations TEXT");
 
 // --- Sauvegardes -----------------------------------------------------------
 
@@ -115,6 +170,120 @@ function setAutosaveConfig(enabled, intervalMinutes) {
   setSetting("autosave_interval", String(intervalMinutes));
 }
 
+// --- Campagnes ---------------------------------------------------------
+
+function createCampaign(id, name, campaignFile) {
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO campaigns (id, name, campaign_file, status, created_at, last_played_at)
+     VALUES (?, ?, ?, 'active', ?, NULL)`,
+  ).run(id, name, campaignFile, now);
+}
+
+function getCampaign(id) {
+  return db.prepare(`SELECT * FROM campaigns WHERE id = ?`).get(id) || null;
+}
+
+function listCampaigns() {
+  return db
+    .prepare(`SELECT * FROM campaigns ORDER BY last_played_at DESC, created_at DESC`)
+    .all();
+}
+
+// Met à jour last_played_at (appelé par performAutosave et par loadCampaign()).
+function touchCampaign(id) {
+  db.prepare(`UPDATE campaigns SET last_played_at = ? WHERE id = ?`).run(
+    new Date().toISOString(),
+    id,
+  );
+}
+
+// Supprime définitivement une campagne et ses personnages — utilisé pour
+// abandonner une campagne et libérer son fichier campaigns/<id>.js pour une
+// nouvelle instance (voir DELETE /admin/campaigns/:id, server.js). Ordre
+// enfants-puis-parent par hygiène ; node:sqlite (DatabaseSync) n'active pas
+// PRAGMA foreign_keys ici, donc ce n'est pas strictement requis aujourd'hui.
+function deleteCampaign(id) {
+  db.prepare(`DELETE FROM campaign_characters WHERE campaign_id = ?`).run(id);
+  db.prepare(`DELETE FROM campaigns WHERE id = ?`).run(id);
+}
+
+// --- Personnages de campagne --------------------------------------------
+
+function deserializeCharacterRow(row) {
+  return {
+    ...row,
+    alive: row.alive === null || row.alive === undefined ? undefined : !!row.alive,
+    deathState: row.death_state ? JSON.parse(row.death_state) : null,
+    inventory: JSON.parse(row.inventory || "[]"),
+    knownSpells: JSON.parse(row.known_spells || "[]"),
+    resources: JSON.parse(row.resources || "{}"),
+    abilityScores: row.ability_scores ? JSON.parse(row.ability_scores) : null,
+    feats: JSON.parse(row.feats || "[]"),
+    invocations: JSON.parse(row.invocations || "[]"),
+    pendingLevelUp: row.pending_level_up ? JSON.parse(row.pending_level_up) : null,
+  };
+}
+
+function listCampaignCharacters(campaignId) {
+  return db
+    .prepare(`SELECT * FROM campaign_characters WHERE campaign_id = ?`)
+    .all(campaignId)
+    .map(deserializeCharacterRow);
+}
+
+function getCampaignCharacter(id) {
+  const row = db.prepare(`SELECT * FROM campaign_characters WHERE id = ?`).get(id);
+  return row ? deserializeCharacterRow(row) : null;
+}
+
+// Crée ou remplace intégralement la ligne d'un personnage de campagne (même
+// logique qu'updateSave : on réécrit tout l'état plutôt que des colonnes
+// individuelles, plus simple et suffisant vu la fréquence des écritures —
+// autosave périodique + montée de niveau).
+function upsertCampaignCharacter(c) {
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO campaign_characters
+      (id, campaign_id, player_slug, name, class, level, xp, hp_max, hp_current,
+       alive, death_state, inventory, known_spells, subclass, resources, ability_scores, feats, invocations, personal_quest_status, source,
+       pending_level_up, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       player_slug = excluded.player_slug, name = excluded.name, class = excluded.class,
+       level = excluded.level, xp = excluded.xp, hp_max = excluded.hp_max,
+       hp_current = excluded.hp_current, alive = excluded.alive, death_state = excluded.death_state,
+       inventory = excluded.inventory,
+       known_spells = excluded.known_spells, subclass = excluded.subclass, resources = excluded.resources,
+       ability_scores = excluded.ability_scores, feats = excluded.feats, invocations = excluded.invocations,
+       personal_quest_status = excluded.personal_quest_status, source = excluded.source,
+       pending_level_up = excluded.pending_level_up, updated_at = excluded.updated_at`,
+  ).run(
+    c.id,
+    c.campaignId,
+    c.playerSlug,
+    c.name,
+    c.class,
+    c.level,
+    c.xp,
+    c.hpMax,
+    c.hpCurrent,
+    c.alive === false ? 0 : 1,
+    c.deathState ? JSON.stringify(c.deathState) : null,
+    JSON.stringify(c.inventory || []),
+    JSON.stringify(c.knownSpells || []),
+    c.subclass || null,
+    JSON.stringify(c.resources || {}),
+    c.abilityScores ? JSON.stringify(c.abilityScores) : null,
+    JSON.stringify(c.feats || []),
+    JSON.stringify(c.invocations || []),
+    c.personalQuestStatus || "ongoing",
+    c.source || "pregen",
+    c.pendingLevelUp ? JSON.stringify(c.pendingLevelUp) : null,
+    now,
+  );
+}
+
 module.exports = {
   listSaves,
   createSave,
@@ -124,4 +293,12 @@ module.exports = {
   getAutosaveId,
   getAutosaveConfig,
   setAutosaveConfig,
+  createCampaign,
+  getCampaign,
+  listCampaigns,
+  touchCampaign,
+  deleteCampaign,
+  listCampaignCharacters,
+  getCampaignCharacter,
+  upsertCampaignCharacter,
 };

@@ -1,0 +1,44 @@
+{
+  "agonizing-blast": {
+    "index": "agonizing-blast",
+    "name": "Agonizing Blast",
+    "description": "When you cast eldritch blast, add your Charisma modifier to the damage it deals on a hit. Prerequisite: eldritch blast cantrip.",
+    "prerequisiteLevel": 1,
+    "effect": { "type": "cantrip-damage-bonus", "spellId": "eldritch-blast", "bonus": "charisma-modifier" }
+  },
+  "armor-of-shadows": {
+    "index": "armor-of-shadows",
+    "name": "Armor of Shadows",
+    "description": "You can cast mage armor on yourself at will, without expending a spell slot or material components.",
+    "prerequisiteLevel": 1,
+    "effect": { "type": "at-will-spell", "spellId": "mage-armor" }
+  },
+  "devils-sight": {
+    "index": "devils-sight",
+    "name": "Devil's Sight",
+    "description": "You can see normally in darkness, both magical and nonmagical, to a distance of 120 feet.",
+    "prerequisiteLevel": 1,
+    "effect": null
+  },
+  "beast-speech": {
+    "index": "beast-speech",
+    "name": "Beast Speech",
+    "description": "You can cast speak with animals at will, without expending a spell slot.",
+    "prerequisiteLevel": 1,
+    "effect": null
+  },
+  "mask-of-many-faces": {
+    "index": "mask-of-many-faces",
+    "name": "Mask of Many Faces",
+    "description": "You can cast disguise self at will, without expending a spell slot.",
+    "prerequisiteLevel": 1,
+    "effect": null
+  },
+  "repelling-blast": {
+    "index": "repelling-blast",
+    "name": "Repelling Blast",
+    "description": "When you hit a creature with eldritch blast, you can push the creature up to 10 feet away from you in a straight line. Prerequisite: eldritch blast cantrip.",
+    "prerequisiteLevel": 1,
+    "effect": null
+  }
+}

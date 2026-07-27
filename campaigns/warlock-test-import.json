@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "name": "Mirelle",
+  "class": "warlock",
+  "level": 1,
+  "abilityScores": { "str": 10, "dex": 13, "con": 14, "int": 8, "wis": 10, "cha": 16 },
+  "hitPoints": { "max": 10 },
+  "equipment": [
+    { "itemId": "dagger", "quantity": 1, "equipped": true },
+    { "itemId": "crossbow-light", "quantity": 1, "equipped": false },
+    { "itemId": "crossbow-bolt", "quantity": 20, "equipped": false },
+    { "itemId": "leather-armor", "quantity": 1, "equipped": true },
+    { "itemId": "rod", "quantity": 1, "equipped": false },
+    { "itemId": "scholars-pack", "quantity": 1, "equipped": false },
+    { "itemId": "potion-of-healing", "quantity": 1, "equipped": false }
+  ],
+  "spellsKnown": ["eldritch-blast", "chill-touch", "hellish-rebuke", "charm-person"]
+}

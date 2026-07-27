@@ -1,0 +1,5529 @@
+{
+  "club": {
+    "index": "club",
+    "name": "Club",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Simple",
+    "weaponRange": "Melee",
+    "categoryRange": "Simple Melee",
+    "cost": {
+      "quantity": 1,
+      "unit": "sp"
+    },
+    "damage": {
+      "damageDice": "1d4",
+      "damageType": {
+        "index": "bludgeoning",
+        "name": "Bludgeoning"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 2,
+    "properties": [
+      {
+        "index": "light",
+        "name": "Light"
+      },
+      {
+        "index": "monk",
+        "name": "Monk"
+      }
+    ]
+  },
+  "dagger": {
+    "index": "dagger",
+    "name": "Dagger",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Simple",
+    "weaponRange": "Melee",
+    "categoryRange": "Simple Melee",
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d4",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 1,
+    "properties": [
+      {
+        "index": "finesse",
+        "name": "Finesse"
+      },
+      {
+        "index": "light",
+        "name": "Light"
+      },
+      {
+        "index": "thrown",
+        "name": "Thrown"
+      },
+      {
+        "index": "monk",
+        "name": "Monk"
+      }
+    ],
+    "throwRange": {
+      "normal": 20,
+      "long": 60
+    }
+  },
+  "greatclub": {
+    "index": "greatclub",
+    "name": "Greatclub",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Simple",
+    "weaponRange": "Melee",
+    "categoryRange": "Simple Melee",
+    "cost": {
+      "quantity": 2,
+      "unit": "sp"
+    },
+    "damage": {
+      "damageDice": "1d8",
+      "damageType": {
+        "index": "bludgeoning",
+        "name": "Bludgeoning"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 10,
+    "properties": [
+      {
+        "index": "two-handed",
+        "name": "Two-Handed"
+      }
+    ]
+  },
+  "handaxe": {
+    "index": "handaxe",
+    "name": "Handaxe",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Simple",
+    "weaponRange": "Melee",
+    "categoryRange": "Simple Melee",
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d6",
+      "damageType": {
+        "index": "slashing",
+        "name": "Slashing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 2,
+    "properties": [
+      {
+        "index": "light",
+        "name": "Light"
+      },
+      {
+        "index": "thrown",
+        "name": "Thrown"
+      },
+      {
+        "index": "monk",
+        "name": "Monk"
+      }
+    ],
+    "throwRange": {
+      "normal": 20,
+      "long": 60
+    }
+  },
+  "javelin": {
+    "index": "javelin",
+    "name": "Javelin",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Simple",
+    "weaponRange": "Melee",
+    "categoryRange": "Simple Melee",
+    "cost": {
+      "quantity": 5,
+      "unit": "sp"
+    },
+    "damage": {
+      "damageDice": "1d6",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 2,
+    "properties": [
+      {
+        "index": "thrown",
+        "name": "Thrown"
+      },
+      {
+        "index": "monk",
+        "name": "Monk"
+      }
+    ],
+    "throwRange": {
+      "normal": 30,
+      "long": 120
+    }
+  },
+  "light-hammer": {
+    "index": "light-hammer",
+    "name": "Light hammer",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Simple",
+    "weaponRange": "Melee",
+    "categoryRange": "Simple Melee",
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d4",
+      "damageType": {
+        "index": "bludgeoning",
+        "name": "Bludgeoning"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 2,
+    "properties": [
+      {
+        "index": "light",
+        "name": "Light"
+      },
+      {
+        "index": "thrown",
+        "name": "Thrown"
+      },
+      {
+        "index": "monk",
+        "name": "Monk"
+      }
+    ],
+    "throwRange": {
+      "normal": 20,
+      "long": 60
+    }
+  },
+  "mace": {
+    "index": "mace",
+    "name": "Mace",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Simple",
+    "weaponRange": "Melee",
+    "categoryRange": "Simple Melee",
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d6",
+      "damageType": {
+        "index": "bludgeoning",
+        "name": "Bludgeoning"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 4,
+    "properties": [
+      {
+        "index": "monk",
+        "name": "Monk"
+      }
+    ]
+  },
+  "quarterstaff": {
+    "index": "quarterstaff",
+    "name": "Quarterstaff",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Simple",
+    "weaponRange": "Melee",
+    "categoryRange": "Simple Melee",
+    "cost": {
+      "quantity": 2,
+      "unit": "sp"
+    },
+    "damage": {
+      "damageDice": "1d6",
+      "damageType": {
+        "index": "bludgeoning",
+        "name": "Bludgeoning"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 4,
+    "properties": [
+      {
+        "index": "versatile",
+        "name": "Versatile"
+      },
+      {
+        "index": "monk",
+        "name": "Monk"
+      }
+    ],
+    "twoHandedDamage": {
+      "damageDice": "1d8",
+      "damageType": {
+        "index": "bludgeoning",
+        "name": "Bludgeoning"
+      }
+    }
+  },
+  "sickle": {
+    "index": "sickle",
+    "name": "Sickle",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Simple",
+    "weaponRange": "Melee",
+    "categoryRange": "Simple Melee",
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d4",
+      "damageType": {
+        "index": "slashing",
+        "name": "Slashing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 2,
+    "properties": [
+      {
+        "index": "light",
+        "name": "Light"
+      },
+      {
+        "index": "monk",
+        "name": "Monk"
+      }
+    ]
+  },
+  "spear": {
+    "index": "spear",
+    "name": "Spear",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Simple",
+    "weaponRange": "Melee",
+    "categoryRange": "Simple Melee",
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d6",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 3,
+    "properties": [
+      {
+        "index": "thrown",
+        "name": "Thrown"
+      },
+      {
+        "index": "versatile",
+        "name": "Versatile"
+      },
+      {
+        "index": "monk",
+        "name": "Monk"
+      }
+    ],
+    "throwRange": {
+      "normal": 20,
+      "long": 60
+    },
+    "twoHandedDamage": {
+      "damageDice": "1d8",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    }
+  },
+  "crossbow-light": {
+    "index": "crossbow-light",
+    "name": "Crossbow, light",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Simple",
+    "weaponRange": "Ranged",
+    "categoryRange": "Simple Ranged",
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d8",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 80,
+      "long": 320
+    },
+    "weight": 5,
+    "properties": [
+      {
+        "index": "ammunition",
+        "name": "Ammunition"
+      },
+      {
+        "index": "loading",
+        "name": "Loading"
+      },
+      {
+        "index": "two-handed",
+        "name": "Two-Handed"
+      }
+    ]
+  },
+  "dart": {
+    "index": "dart",
+    "name": "Dart",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Simple",
+    "weaponRange": "Ranged",
+    "categoryRange": "Simple Ranged",
+    "cost": {
+      "quantity": 5,
+      "unit": "cp"
+    },
+    "damage": {
+      "damageDice": "1d4",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 20,
+      "long": 60
+    },
+    "weight": 0.25,
+    "properties": [
+      {
+        "index": "finesse",
+        "name": "Finesse"
+      },
+      {
+        "index": "thrown",
+        "name": "Thrown"
+      }
+    ],
+    "throwRange": {
+      "normal": 20,
+      "long": 60
+    }
+  },
+  "shortbow": {
+    "index": "shortbow",
+    "name": "Shortbow",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Simple",
+    "weaponRange": "Ranged",
+    "categoryRange": "Simple Ranged",
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d6",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 80,
+      "long": 320
+    },
+    "weight": 2,
+    "properties": [
+      {
+        "index": "ammunition",
+        "name": "Ammunition"
+      },
+      {
+        "index": "two-handed",
+        "name": "Two-Handed"
+      }
+    ]
+  },
+  "sling": {
+    "index": "sling",
+    "name": "Sling",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Simple",
+    "weaponRange": "Ranged",
+    "categoryRange": "Simple Ranged",
+    "cost": {
+      "quantity": 1,
+      "unit": "sp"
+    },
+    "damage": {
+      "damageDice": "1d4",
+      "damageType": {
+        "index": "bludgeoning",
+        "name": "Bludgeoning"
+      }
+    },
+    "range": {
+      "normal": 30,
+      "long": 120
+    },
+    "weight": 0,
+    "properties": [
+      {
+        "index": "ammunition",
+        "name": "Ammunition"
+      }
+    ]
+  },
+  "battleaxe": {
+    "index": "battleaxe",
+    "name": "Battleaxe",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d8",
+      "damageType": {
+        "index": "slashing",
+        "name": "Slashing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 4,
+    "properties": [
+      {
+        "index": "versatile",
+        "name": "Versatile"
+      }
+    ],
+    "twoHandedDamage": {
+      "damageDice": "1d10",
+      "damageType": {
+        "index": "slashing",
+        "name": "Slashing"
+      }
+    }
+  },
+  "flail": {
+    "index": "flail",
+    "name": "Flail",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d8",
+      "damageType": {
+        "index": "bludgeoning",
+        "name": "Bludgeoning"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 2,
+    "properties": []
+  },
+  "glaive": {
+    "index": "glaive",
+    "name": "Glaive",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 20,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d10",
+      "damageType": {
+        "index": "slashing",
+        "name": "Slashing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 6,
+    "properties": [
+      {
+        "index": "heavy",
+        "name": "Heavy"
+      },
+      {
+        "index": "reach",
+        "name": "Reach"
+      },
+      {
+        "index": "two-handed",
+        "name": "Two-Handed"
+      }
+    ]
+  },
+  "greataxe": {
+    "index": "greataxe",
+    "name": "Greataxe",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 30,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d12",
+      "damageType": {
+        "index": "slashing",
+        "name": "Slashing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 7,
+    "properties": [
+      {
+        "index": "heavy",
+        "name": "Heavy"
+      },
+      {
+        "index": "two-handed",
+        "name": "Two-Handed"
+      }
+    ]
+  },
+  "greatsword": {
+    "index": "greatsword",
+    "name": "Greatsword",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 50,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "2d6",
+      "damageType": {
+        "index": "slashing",
+        "name": "Slashing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 6,
+    "properties": [
+      {
+        "index": "heavy",
+        "name": "Heavy"
+      },
+      {
+        "index": "two-handed",
+        "name": "Two-Handed"
+      }
+    ]
+  },
+  "halberd": {
+    "index": "halberd",
+    "name": "Halberd",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 20,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d10",
+      "damageType": {
+        "index": "slashing",
+        "name": "Slashing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 6,
+    "properties": [
+      {
+        "index": "heavy",
+        "name": "Heavy"
+      },
+      {
+        "index": "reach",
+        "name": "Reach"
+      },
+      {
+        "index": "two-handed",
+        "name": "Two-Handed"
+      }
+    ]
+  },
+  "lance": {
+    "index": "lance",
+    "name": "Lance",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d12",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 6,
+    "properties": [
+      {
+        "index": "reach",
+        "name": "Reach"
+      },
+      {
+        "index": "special",
+        "name": "Special"
+      }
+    ],
+    "special": [
+      "You have disadvantage when you use a lance to attack a target within 5 feet of you. Also, a lance requires two hands to wield when you aren't mounted."
+    ]
+  },
+  "longsword": {
+    "index": "longsword",
+    "name": "Longsword",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 15,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d8",
+      "damageType": {
+        "index": "slashing",
+        "name": "Slashing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 3,
+    "properties": [
+      {
+        "index": "versatile",
+        "name": "Versatile"
+      }
+    ],
+    "twoHandedDamage": {
+      "damageDice": "1d10",
+      "damageType": {
+        "index": "slashing",
+        "name": "Slashing"
+      }
+    }
+  },
+  "maul": {
+    "index": "maul",
+    "name": "Maul",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "2d6",
+      "damageType": {
+        "index": "bludgeoning",
+        "name": "Bludgeoning"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 10,
+    "properties": [
+      {
+        "index": "heavy",
+        "name": "Heavy"
+      },
+      {
+        "index": "two-handed",
+        "name": "Two-Handed"
+      }
+    ]
+  },
+  "morningstar": {
+    "index": "morningstar",
+    "name": "Morningstar",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 15,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d8",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 4,
+    "properties": []
+  },
+  "pike": {
+    "index": "pike",
+    "name": "Pike",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d10",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 18,
+    "properties": [
+      {
+        "index": "heavy",
+        "name": "Heavy"
+      },
+      {
+        "index": "reach",
+        "name": "Reach"
+      },
+      {
+        "index": "two-handed",
+        "name": "Two-Handed"
+      }
+    ]
+  },
+  "rapier": {
+    "index": "rapier",
+    "name": "Rapier",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d8",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 2,
+    "properties": [
+      {
+        "index": "finesse",
+        "name": "Finesse"
+      }
+    ]
+  },
+  "scimitar": {
+    "index": "scimitar",
+    "name": "Scimitar",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d6",
+      "damageType": {
+        "index": "slashing",
+        "name": "Slashing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 3,
+    "properties": [
+      {
+        "index": "finesse",
+        "name": "Finesse"
+      },
+      {
+        "index": "light",
+        "name": "Light"
+      }
+    ]
+  },
+  "shortsword": {
+    "index": "shortsword",
+    "name": "Shortsword",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d6",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 2,
+    "properties": [
+      {
+        "index": "finesse",
+        "name": "Finesse"
+      },
+      {
+        "index": "light",
+        "name": "Light"
+      },
+      {
+        "index": "monk",
+        "name": "Monk"
+      }
+    ]
+  },
+  "trident": {
+    "index": "trident",
+    "name": "Trident",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d6",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 4,
+    "properties": [
+      {
+        "index": "thrown",
+        "name": "Thrown"
+      },
+      {
+        "index": "versatile",
+        "name": "Versatile"
+      }
+    ],
+    "throwRange": {
+      "normal": 20,
+      "long": 60
+    },
+    "twoHandedDamage": {
+      "damageDice": "1d8",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    }
+  },
+  "war-pick": {
+    "index": "war-pick",
+    "name": "War pick",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d8",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 2,
+    "properties": []
+  },
+  "warhammer": {
+    "index": "warhammer",
+    "name": "Warhammer",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 15,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d8",
+      "damageType": {
+        "index": "bludgeoning",
+        "name": "Bludgeoning"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 2,
+    "properties": [
+      {
+        "index": "versatile",
+        "name": "Versatile"
+      }
+    ],
+    "twoHandedDamage": {
+      "damageDice": "1d10",
+      "damageType": {
+        "index": "bludgeoning",
+        "name": "Bludgeoning"
+      }
+    }
+  },
+  "whip": {
+    "index": "whip",
+    "name": "Whip",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Melee",
+    "categoryRange": "Martial Melee",
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d4",
+      "damageType": {
+        "index": "slashing",
+        "name": "Slashing"
+      }
+    },
+    "range": {
+      "normal": 5
+    },
+    "weight": 3,
+    "properties": [
+      {
+        "index": "finesse",
+        "name": "Finesse"
+      },
+      {
+        "index": "reach",
+        "name": "Reach"
+      }
+    ]
+  },
+  "blowgun": {
+    "index": "blowgun",
+    "name": "Blowgun",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Ranged",
+    "categoryRange": "Martial Ranged",
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 25,
+      "long": 100
+    },
+    "weight": 1,
+    "properties": [
+      {
+        "index": "ammunition",
+        "name": "Ammunition"
+      },
+      {
+        "index": "loading",
+        "name": "Loading"
+      }
+    ]
+  },
+  "crossbow-hand": {
+    "index": "crossbow-hand",
+    "name": "Crossbow, hand",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Ranged",
+    "categoryRange": "Martial Ranged",
+    "cost": {
+      "quantity": 75,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d6",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 30,
+      "long": 120
+    },
+    "weight": 3,
+    "properties": [
+      {
+        "index": "ammunition",
+        "name": "Ammunition"
+      },
+      {
+        "index": "light",
+        "name": "Light"
+      },
+      {
+        "index": "loading",
+        "name": "Loading"
+      }
+    ]
+  },
+  "crossbow-heavy": {
+    "index": "crossbow-heavy",
+    "name": "Crossbow, heavy",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Ranged",
+    "categoryRange": "Martial Ranged",
+    "cost": {
+      "quantity": 50,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d10",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 100,
+      "long": 400
+    },
+    "weight": 18,
+    "properties": [
+      {
+        "index": "ammunition",
+        "name": "Ammunition"
+      },
+      {
+        "index": "heavy",
+        "name": "Heavy"
+      },
+      {
+        "index": "loading",
+        "name": "Loading"
+      },
+      {
+        "index": "two-handed",
+        "name": "Two-Handed"
+      }
+    ],
+    "image": "/api/images/equipment/crossbow-heavy.png"
+  },
+  "longbow": {
+    "index": "longbow",
+    "name": "Longbow",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Ranged",
+    "categoryRange": "Martial Ranged",
+    "cost": {
+      "quantity": 50,
+      "unit": "gp"
+    },
+    "damage": {
+      "damageDice": "1d8",
+      "damageType": {
+        "index": "piercing",
+        "name": "Piercing"
+      }
+    },
+    "range": {
+      "normal": 150,
+      "long": 600
+    },
+    "weight": 2,
+    "properties": [
+      {
+        "index": "ammunition",
+        "name": "Ammunition"
+      },
+      {
+        "index": "heavy",
+        "name": "Heavy"
+      },
+      {
+        "index": "two-handed",
+        "name": "Two-Handed"
+      }
+    ]
+  },
+  "net": {
+    "index": "net",
+    "name": "Net",
+    "equipmentCategory": {
+      "index": "weapon",
+      "name": "Weapon"
+    },
+    "weaponCategory": "Martial",
+    "weaponRange": "Ranged",
+    "categoryRange": "Martial Ranged",
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "range": {
+      "normal": 5,
+      "long": 15
+    },
+    "weight": 3,
+    "properties": [
+      {
+        "index": "thrown",
+        "name": "Thrown"
+      },
+      {
+        "index": "special",
+        "name": "Special"
+      }
+    ],
+    "special": [
+      "A Large or smaller creature hit by a net is restrained until it is freed. A net has no effect on creatures that are formless, or creatures that are Huge or larger. A creature can use its action to make a DC 10 Strength check, freeing itself or another creature within its reach on a success. Dealing 5 slashing damage to the net (AC 10) also frees the creature without harming it, ending the effect and destroying the net. When you use an action, bonus action, or reaction to attack with a net, you can make only one attack regardless of the number of attacks you can normally make."
+    ],
+    "throwRange": {
+      "normal": 5,
+      "long": 15
+    }
+  },
+  "padded-armor": {
+    "index": "padded-armor",
+    "name": "Padded Armor",
+    "equipmentCategory": {
+      "index": "armor",
+      "name": "Armor"
+    },
+    "armorCategory": "Light",
+    "armorClass": {
+      "base": 11,
+      "dexBonus": true
+    },
+    "strMinimum": 0,
+    "stealthDisadvantage": true,
+    "weight": 8,
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    }
+  },
+  "leather-armor": {
+    "index": "leather-armor",
+    "name": "Leather Armor",
+    "equipmentCategory": {
+      "index": "armor",
+      "name": "Armor"
+    },
+    "armorCategory": "Light",
+    "armorClass": {
+      "base": 11,
+      "dexBonus": true
+    },
+    "strMinimum": 0,
+    "stealthDisadvantage": false,
+    "weight": 10,
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    }
+  },
+  "studded-leather-armor": {
+    "index": "studded-leather-armor",
+    "name": "Studded Leather Armor",
+    "equipmentCategory": {
+      "index": "armor",
+      "name": "Armor"
+    },
+    "armorCategory": "Light",
+    "armorClass": {
+      "base": 12,
+      "dexBonus": true
+    },
+    "strMinimum": 0,
+    "stealthDisadvantage": false,
+    "weight": 13,
+    "cost": {
+      "quantity": 45,
+      "unit": "gp"
+    }
+  },
+  "hide-armor": {
+    "index": "hide-armor",
+    "name": "Hide Armor",
+    "equipmentCategory": {
+      "index": "armor",
+      "name": "Armor"
+    },
+    "armorCategory": "Medium",
+    "armorClass": {
+      "base": 12,
+      "dexBonus": true,
+      "maxBonus": 2
+    },
+    "strMinimum": 0,
+    "stealthDisadvantage": false,
+    "weight": 12,
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    }
+  },
+  "chain-shirt": {
+    "index": "chain-shirt",
+    "name": "Chain Shirt",
+    "equipmentCategory": {
+      "index": "armor",
+      "name": "Armor"
+    },
+    "armorCategory": "Medium",
+    "armorClass": {
+      "base": 13,
+      "dexBonus": true,
+      "maxBonus": 2
+    },
+    "strMinimum": 0,
+    "stealthDisadvantage": false,
+    "weight": 20,
+    "cost": {
+      "quantity": 50,
+      "unit": "gp"
+    }
+  },
+  "scale-mail": {
+    "index": "scale-mail",
+    "name": "Scale Mail",
+    "equipmentCategory": {
+      "index": "armor",
+      "name": "Armor"
+    },
+    "armorCategory": "Medium",
+    "armorClass": {
+      "base": 14,
+      "dexBonus": true,
+      "maxBonus": 2
+    },
+    "strMinimum": 0,
+    "stealthDisadvantage": true,
+    "weight": 45,
+    "cost": {
+      "quantity": 50,
+      "unit": "gp"
+    }
+  },
+  "breastplate": {
+    "index": "breastplate",
+    "name": "Breastplate",
+    "equipmentCategory": {
+      "index": "armor",
+      "name": "Armor"
+    },
+    "armorCategory": "Medium",
+    "armorClass": {
+      "base": 14,
+      "dexBonus": true,
+      "maxBonus": 2
+    },
+    "strMinimum": 0,
+    "stealthDisadvantage": false,
+    "weight": 20,
+    "cost": {
+      "quantity": 400,
+      "unit": "gp"
+    }
+  },
+  "half-plate-armor": {
+    "index": "half-plate-armor",
+    "name": "Half Plate Armor",
+    "equipmentCategory": {
+      "index": "armor",
+      "name": "Armor"
+    },
+    "armorCategory": "Medium",
+    "armorClass": {
+      "base": 15,
+      "dexBonus": true,
+      "maxBonus": 2
+    },
+    "strMinimum": 0,
+    "stealthDisadvantage": true,
+    "weight": 40,
+    "cost": {
+      "quantity": 750,
+      "unit": "gp"
+    }
+  },
+  "ring-mail": {
+    "index": "ring-mail",
+    "name": "Ring Mail",
+    "equipmentCategory": {
+      "index": "armor",
+      "name": "Armor"
+    },
+    "armorCategory": "Heavy",
+    "armorClass": {
+      "base": 14,
+      "dexBonus": false
+    },
+    "strMinimum": 0,
+    "stealthDisadvantage": true,
+    "weight": 40,
+    "cost": {
+      "quantity": 30,
+      "unit": "gp"
+    }
+  },
+  "chain-mail": {
+    "index": "chain-mail",
+    "name": "Chain Mail",
+    "equipmentCategory": {
+      "index": "armor",
+      "name": "Armor"
+    },
+    "armorCategory": "Heavy",
+    "armorClass": {
+      "base": 16,
+      "dexBonus": false
+    },
+    "strMinimum": 13,
+    "stealthDisadvantage": true,
+    "weight": 55,
+    "cost": {
+      "quantity": 75,
+      "unit": "gp"
+    }
+  },
+  "splint-armor": {
+    "index": "splint-armor",
+    "name": "Splint Armor",
+    "equipmentCategory": {
+      "index": "armor",
+      "name": "Armor"
+    },
+    "armorCategory": "Heavy",
+    "armorClass": {
+      "base": 17,
+      "dexBonus": false
+    },
+    "strMinimum": 15,
+    "stealthDisadvantage": true,
+    "weight": 60,
+    "cost": {
+      "quantity": 200,
+      "unit": "gp"
+    }
+  },
+  "plate-armor": {
+    "index": "plate-armor",
+    "name": "Plate Armor",
+    "equipmentCategory": {
+      "index": "armor",
+      "name": "Armor"
+    },
+    "armorCategory": "Heavy",
+    "armorClass": {
+      "base": 18,
+      "dexBonus": false
+    },
+    "strMinimum": 15,
+    "stealthDisadvantage": true,
+    "weight": 65,
+    "cost": {
+      "quantity": 1500,
+      "unit": "gp"
+    }
+  },
+  "shield": {
+    "index": "shield",
+    "name": "Shield",
+    "equipmentCategory": {
+      "index": "armor",
+      "name": "Armor"
+    },
+    "armorCategory": "Shield",
+    "armorClass": {
+      "base": 2,
+      "dexBonus": false
+    },
+    "strMinimum": 0,
+    "stealthDisadvantage": false,
+    "weight": 6,
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    }
+  },
+  "abacus": {
+    "index": "abacus",
+    "name": "Abacus",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 2
+  },
+  "acid-vial": {
+    "index": "acid-vial",
+    "name": "Acid (vial)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "weight": 1,
+    "desc": [
+      "As an action, you can splash the contents of this vial onto a creature within 5 feet of you or throw the vial up to 20 feet, shattering it on impact. In either case, make a ranged attack against a creature or object, treating the acid as an improvised weapon.",
+      "On a hit, the target takes 2d6 acid damage."
+    ]
+  },
+  "alchemists-fire-flask": {
+    "index": "alchemists-fire-flask",
+    "name": "Alchemist's fire (flask)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 50,
+      "unit": "gp"
+    },
+    "desc": [
+      "This sticky, adhesive fluid ignites when exposed to air.",
+      "As an action, you can throw this flask up to 20 feet, shattering it on impact. Make a ranged attack against a creature or object, treating the alchemist's fire as an improvised weapon.",
+      "On a hit, the target takes 1d4 fire damage at the start of each of its turns. A creature can end this damage by using its action to make a DC 10 Dexterity check to extinguish the flames."
+    ],
+    "weight": 1
+  },
+  "alms-box": {
+    "index": "alms-box",
+    "name": "Alms box",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 0,
+      "unit": "cp"
+    },
+    "weight": 0,
+    "desc": [
+      "A small box for alms, typically found in a priest's pack."
+    ]
+  },
+  "arrow": {
+    "index": "arrow",
+    "name": "Arrow",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "ammunition",
+      "name": "Ammunition"
+    },
+    "quantity": 20,
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 1
+  },
+  "block-of-incense": {
+    "index": "block-of-incense",
+    "name": "Block of incense",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 0,
+      "unit": "cp"
+    },
+    "weight": 0,
+    "desc": [
+      "A block of incense, typically found in a priest's pack."
+    ]
+  },
+  "blowgun-needle": {
+    "index": "blowgun-needle",
+    "name": "Blowgun needle",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "ammunition",
+      "name": "Ammunition"
+    },
+    "quantity": 50,
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 1
+  },
+  "censer": {
+    "index": "censer",
+    "name": "Censer",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 0,
+      "unit": "cp"
+    },
+    "weight": 0,
+    "desc": [
+      "A censer, typically found in a priest's pack."
+    ]
+  },
+  "crossbow-bolt": {
+    "index": "crossbow-bolt",
+    "name": "Crossbow bolt",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "ammunition",
+      "name": "Ammunition"
+    },
+    "quantity": 20,
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 1.5
+  },
+  "sling-bullet": {
+    "index": "sling-bullet",
+    "name": "Sling bullet",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "ammunition",
+      "name": "Ammunition"
+    },
+    "quantity": 20,
+    "cost": {
+      "quantity": 4,
+      "unit": "cp"
+    },
+    "weight": 1.5
+  },
+  "amulet": {
+    "index": "amulet",
+    "name": "Amulet",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "holy-symbols",
+      "name": "Holy Symbols"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 1,
+    "desc": [
+      "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic.",
+      "Appendix B lists the symbols commonly associated with many gods in the multiverse. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield."
+    ]
+  },
+  "antitoxin-vial": {
+    "index": "antitoxin-vial",
+    "name": "Antitoxin (vial)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 50,
+      "unit": "gp"
+    },
+    "weight": 0,
+    "desc": [
+      "A creature that drinks this vial of liquid gains advantage on saving throws against poison for 1 hour. It confers no benefit to undead or constructs."
+    ]
+  },
+  "crystal": {
+    "index": "crystal",
+    "name": "Crystal",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "arcane-foci",
+      "name": "Arcane Foci"
+    },
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "weight": 1,
+    "desc": [
+      "An arcane focus is a special item--an orb, a crystal, a rod, a specially constructed staff, a wand-like length of wood, or some similar item--designed to channel the power of arcane spells. A sorcerer, warlock, or wizard can use such an item as a spellcasting focus."
+    ]
+  },
+  "orb": {
+    "index": "orb",
+    "name": "Orb",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "arcane-foci",
+      "name": "Arcane Foci"
+    },
+    "cost": {
+      "quantity": 20,
+      "unit": "gp"
+    },
+    "weight": 3,
+    "desc": [
+      "An arcane focus is a special item--an orb, a crystal, a rod, a specially constructed staff, a wand-like length of wood, or some similar item--designed to channel the power of arcane spells. A sorcerer, warlock, or wizard can use such an item as a spellcasting focus."
+    ]
+  },
+  "rod": {
+    "index": "rod",
+    "name": "Rod",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "arcane-foci",
+      "name": "Arcane Foci"
+    },
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "weight": 2,
+    "desc": [
+      "An arcane focus is a special item--an orb, a crystal, a rod, a specially constructed staff, a wand-like length of wood, or some similar item--designed to channel the power of arcane spells. A sorcerer, warlock, or wizard can use such an item as a spellcasting focus."
+    ]
+  },
+  "staff": {
+    "index": "staff",
+    "name": "Staff",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "arcane-foci",
+      "name": "Arcane Foci"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 4,
+    "desc": [
+      "An arcane focus is a special item--an orb, a crystal, a rod, a specially constructed staff, a wand-like length of wood, or some similar item--designed to channel the power of arcane spells. A sorcerer, warlock, or wizard can use such an item as a spellcasting focus."
+    ]
+  },
+  "wand": {
+    "index": "wand",
+    "name": "Wand",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "arcane-foci",
+      "name": "Arcane Foci"
+    },
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "weight": 1,
+    "desc": [
+      "An arcane focus is a special item--an orb, a crystal, a rod, a specially constructed staff, a wand-like length of wood, or some similar item--designed to channel the power of arcane spells. A sorcerer, warlock, or wizard can use such an item as a spellcasting focus."
+    ]
+  },
+  "backpack": {
+    "index": "backpack",
+    "name": "Backpack",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 5
+  },
+  "ball-bearings-bag-of-1000": {
+    "index": "ball-bearings-bag-of-1000",
+    "name": "Ball bearings (bag of 1,000)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 2,
+    "desc": [
+      "As an action, you can spill these tiny metal balls from their pouch to cover a level, square area that is 10 feet on a side.",
+      "A creature moving across the covered area must succeed on a DC 10 Dexterity saving throw or fall prone.",
+      "A creature moving through the area at half speed doesn't need to make the save."
+    ],
+    "image": "/api/images/equipment/ball-bearings-bag-of-1000.png"
+  },
+  "barrel": {
+    "index": "barrel",
+    "name": "Barrel",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 70
+  },
+  "basket": {
+    "index": "basket",
+    "name": "Basket",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 4,
+      "unit": "sp"
+    },
+    "weight": 2
+  },
+  "bedroll": {
+    "index": "bedroll",
+    "name": "Bedroll",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 7
+  },
+  "bell": {
+    "index": "bell",
+    "name": "Bell",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 0
+  },
+  "blanket": {
+    "index": "blanket",
+    "name": "Blanket",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "sp"
+    },
+    "weight": 3
+  },
+  "block-and-tackle": {
+    "index": "block-and-tackle",
+    "name": "Block and tackle",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 5,
+    "desc": [
+      "A set of pulleys with a cable threaded through them and a hook to attach to objects, a block and tackle allows you to hoist up to four times the weight you can normally lift."
+    ]
+  },
+  "book": {
+    "index": "book",
+    "name": "Book",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "weight": 5,
+    "desc": [
+      "A book might contain poetry, historical accounts, information pertaining to a particular field of lore, diagrams and notes on gnomish contraptions, or just about anything else that can be represented using text or pictures. A book of spells is a spellbook (described later in this section)."
+    ]
+  },
+  "bottle-glass": {
+    "index": "bottle-glass",
+    "name": "Bottle, glass",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 2
+  },
+  "bucket": {
+    "index": "bucket",
+    "name": "Bucket",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "cp"
+    },
+    "weight": 2
+  },
+  "caltrops": {
+    "index": "caltrops",
+    "name": "Caltrops",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "cp"
+    },
+    "weight": 2,
+    "desc": [
+      "As an action, you can spread a bag of caltrops to cover a square area that is 5 feet on a side.",
+      "Any creature that enters the area must succeed on a DC 15 Dexterity saving throw or stop moving this turn and take 1 piercing damage.",
+      "Taking this damage reduces the creature's walking speed by 10 feet until the creature regains at least 1 hit point.",
+      "A creature moving through the area at half speed doesn't need to make the save."
+    ]
+  },
+  "candle": {
+    "index": "candle",
+    "name": "Candle",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "cp"
+    },
+    "weight": 0,
+    "desc": [
+      "For 1 hour, a candle sheds bright light in a 5-foot radius and dim light for an additional 5 feet."
+    ]
+  },
+  "case-crossbow-bolt": {
+    "index": "case-crossbow-bolt",
+    "name": "Case, crossbow bolt",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 1,
+    "desc": [
+      "This wooden case can hold up to twenty crossbow bolts."
+    ]
+  },
+  "case-map-or-scroll": {
+    "index": "case-map-or-scroll",
+    "name": "Case, map or scroll",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 1,
+    "desc": [
+      "This cylindrical leather case can hold up to ten rolled-up sheets of paper or five rolled-up sheets of parchment."
+    ]
+  },
+  "chain-10-feet": {
+    "index": "chain-10-feet",
+    "name": "Chain (10 feet)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 10,
+    "desc": [
+      "A chain has 10 hit points. It can be burst with a successful DC 20 Strength check."
+    ]
+  },
+  "chalk-1-piece": {
+    "index": "chalk-1-piece",
+    "name": "Chalk (1 piece)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "cp"
+    },
+    "weight": 0
+  },
+  "chest": {
+    "index": "chest",
+    "name": "Chest",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 25
+  },
+  "clothes-common": {
+    "index": "clothes-common",
+    "name": "Clothes, common",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "sp"
+    },
+    "weight": 3
+  },
+  "clothes-costume": {
+    "index": "clothes-costume",
+    "name": "Clothes, costume",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 4
+  },
+  "clothes-fine": {
+    "index": "clothes-fine",
+    "name": "Clothes, fine",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 15,
+      "unit": "gp"
+    },
+    "weight": 6
+  },
+  "clothes-travelers": {
+    "index": "clothes-travelers",
+    "name": "Clothes, traveler's",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 4
+  },
+  "component-pouch": {
+    "index": "component-pouch",
+    "name": "Component pouch",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "weight": 2,
+    "desc": [
+      "A component pouch is a small, watertight leather belt pouch that has compartments to hold all the material components and other special items you need to cast your spells, except for those components that have a specific cost (as indicated in a spell's description)."
+    ]
+  },
+  "crowbar": {
+    "index": "crowbar",
+    "name": "Crowbar",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 5,
+    "desc": [
+      "Using a crowbar grants advantage to Strength checks where the crowbar's leverage can be applied."
+    ]
+  },
+  "sprig-of-mistletoe": {
+    "index": "sprig-of-mistletoe",
+    "name": "Sprig of mistletoe",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "druidic-foci",
+      "name": "Druidic Foci"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 0,
+    "desc": [
+      "A druidic focus might be a sprig of mistletoe or holly, a wand or scepter made of yew or another special wood, a staff drawn whole out of a living tree, or a totem object incorporating feathers, fur, bones, and teeth from sacred animals. A druid can use such an object as a spellcasting focus."
+    ]
+  },
+  "totem": {
+    "index": "totem",
+    "name": "Totem",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "druidic-foci",
+      "name": "Druidic Foci"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 0,
+    "desc": [
+      "A druidic focus might be a sprig of mistletoe or holly, a wand or scepter made of yew or another special wood, a staff drawn whole out of a living tree, or a totem object incorporating feathers, fur, bones, and teeth from sacred animals. A druid can use such an object as a spellcasting focus."
+    ]
+  },
+  "wooden-staff": {
+    "index": "wooden-staff",
+    "name": "Wooden staff",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "druidic-foci",
+      "name": "Druidic Foci"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 4,
+    "desc": [
+      "A druidic focus might be a sprig of mistletoe or holly, a wand or scepter made of yew or another special wood, a staff drawn whole out of a living tree, or a totem object incorporating feathers, fur, bones, and teeth from sacred animals. A druid can use such an object as a spellcasting focus."
+    ]
+  },
+  "yew-wand": {
+    "index": "yew-wand",
+    "name": "Yew wand",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "druidic-foci",
+      "name": "Druidic Foci"
+    },
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "weight": 1,
+    "desc": [
+      "A druidic focus might be a sprig of mistletoe or holly, a wand or scepter made of yew or another special wood, a staff drawn whole out of a living tree, or a totem object incorporating feathers, fur, bones, and teeth from sacred animals. A druid can use such an object as a spellcasting focus."
+    ]
+  },
+  "emblem": {
+    "index": "emblem",
+    "name": "Emblem",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "holy-symbols",
+      "name": "Holy Symbols"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 0,
+    "desc": [
+      "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic.",
+      "Appendix B lists the symbols commonly associated with many gods in the multiverse. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield."
+    ]
+  },
+  "fishing-tackle": {
+    "index": "fishing-tackle",
+    "name": "Fishing tackle",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 4,
+    "desc": [
+      "This kit includes a wooden rod, silken line, corkwood bobbers, steel hooks, lead sinkers, velvet lures, and narrow netting."
+    ]
+  },
+  "flask-or-tankard": {
+    "index": "flask-or-tankard",
+    "name": "Flask or tankard",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "cp"
+    },
+    "weight": 1
+  },
+  "grappling-hook": {
+    "index": "grappling-hook",
+    "name": "Grappling hook",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 4
+  },
+  "hammer": {
+    "index": "hammer",
+    "name": "Hammer",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 3
+  },
+  "hammer-sledge": {
+    "index": "hammer-sledge",
+    "name": "Hammer, sledge",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 10
+  },
+  "holy-water-flask": {
+    "index": "holy-water-flask",
+    "name": "Holy water (flask)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "weight": 1,
+    "desc": [
+      "As an action, you can splash the contents of this flask onto a creature within 5 feet of you or throw it up to 20 feet, shattering it on impact. In either case, make a ranged attack against a target creature, treating the holy water as an improvised weapon.",
+      "If the target is a fiend or undead, it takes 2d6 radiant damage.",
+      "A cleric or paladin may create holy water by performing a special ritual.",
+      "The ritual takes 1 hour to perform, uses 25 gp worth of powdered silver, and requires the caster to expend a 1st-level spell slot."
+    ]
+  },
+  "hourglass": {
+    "index": "hourglass",
+    "name": "Hourglass",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "weight": 1
+  },
+  "hunting-trap": {
+    "index": "hunting-trap",
+    "name": "Hunting trap",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "desc": [
+      "When you use your action to set it, this trap forms a saw-toothed steel ring that snaps shut when a creature steps on a pressure plate in the center. The trap is affixed by a heavy chain to an immobile object, such as a tree or a spike driven into the ground.",
+      "A creature that steps on the plate must succeed on a DC 13 Dexterity saving throw or take 1d4 piercing damage and stop moving. Thereafter, until the creature breaks free of the trap, its movement is limited by the length of the chain (typically 3 feet long).",
+      "A creature can use its action to make a DC 13 Strength check, freeing itself or another creature within its reach on a success. Each failed check deals 1 piercing damage to the trapped creature."
+    ],
+    "weight": 25
+  },
+  "ink-1-ounce-bottle": {
+    "index": "ink-1-ounce-bottle",
+    "name": "Ink (1 ounce bottle)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "weight": 0
+  },
+  "ink-pen": {
+    "index": "ink-pen",
+    "name": "Ink pen",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "cp"
+    },
+    "weight": 0
+  },
+  "jug-or-pitcher": {
+    "index": "jug-or-pitcher",
+    "name": "Jug or pitcher",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "cp"
+    },
+    "weight": 4
+  },
+  "climbers-kit": {
+    "index": "climbers-kit",
+    "name": "Climber's Kit",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "kits",
+      "name": "Kits"
+    },
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "weight": 12,
+    "desc": [
+      "A climber's kit includes special pitons, boot tips, gloves, and a harness. You can use the climber's kit as an action to anchor yourself; when you do, you can't fall more than 25 feet from the point where you anchored yourself, and you can't climb more than 25 feet away from that point without undoing the anchor."
+    ]
+  },
+  "disguise-kit": {
+    "index": "disguise-kit",
+    "name": "Disguise Kit",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "kits",
+      "name": "Kits"
+    },
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "weight": 3,
+    "desc": [
+      "This pouch of cosmetics, hair dye, and small props lets you create disguises that change your physical appearance. Proficiency with this kit lets you add your proficiency bonus to any ability checks you make to create a visual disguise."
+    ]
+  },
+  "forgery-kit": {
+    "index": "forgery-kit",
+    "name": "Forgery Kit",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "kits",
+      "name": "Kits"
+    },
+    "cost": {
+      "quantity": 15,
+      "unit": "gp"
+    },
+    "weight": 5,
+    "desc": [
+      "This small box contains a variety of papers and parchments, pens and inks, seals and sealing wax, gold and silver leaf, and other supplies necessary to create convincing forgeries of physical documents. Proficiency with this kit lets you add your proficiency bonus to any ability checks you make to create a physical forgery of a document."
+    ]
+  },
+  "herbalism-kit": {
+    "index": "herbalism-kit",
+    "name": "Herbalism Kit",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "kits",
+      "name": "Kits"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 3,
+    "desc": [
+      "This kit contains a variety of instruments such as clippers, mortar and pestle, and pouches and vials used by herbalists to create remedies and potions. Proficiency with this kit lets you add your proficiency bonus to any ability checks you make to identify or apply herbs. Also, proficiency with this kit is required to create antitoxin and potions of healing."
+    ]
+  },
+  "healers-kit": {
+    "index": "healers-kit",
+    "name": "Healer's Kit",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "kits",
+      "name": "Kits"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 3,
+    "desc": [
+      "This kit is a leather pouch containing bandages, salves, and splints. The kit has ten uses. As an action, you can expend one use of the kit to stabilize a creature that has 0 hit points, without needing to make a Wisdom (Medicine) check."
+    ]
+  },
+  "mess-kit": {
+    "index": "mess-kit",
+    "name": "Mess Kit",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "kits",
+      "name": "Kits"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "sp"
+    },
+    "weight": 1,
+    "desc": [
+      "This tin box contains a cup and simple cutlery. The box clamps together, and one side can be used as a cooking pan and the other as a plate or shallow bowl."
+    ]
+  },
+  "poisoners-kit": {
+    "index": "poisoners-kit",
+    "name": "Poisoner's Kit",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "kits",
+      "name": "Kits"
+    },
+    "cost": {
+      "quantity": 50,
+      "unit": "gp"
+    },
+    "weight": 2,
+    "desc": [
+      "A poisoner's kit includes the vials, chemicals, and other equipment necessary for the creation of poisons. Proficiency with this kit lets you add your proficiency bonus to any ability checks you make to craft or use poisons."
+    ]
+  },
+  "ladder-10-foot": {
+    "index": "ladder-10-foot",
+    "name": "Ladder (10-foot)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "sp"
+    },
+    "weight": 25
+  },
+  "lamp": {
+    "index": "lamp",
+    "name": "Lamp",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "sp"
+    },
+    "weight": 1,
+    "desc": [
+      "A lamp casts bright light in a 15-foot radius and dim light for an additional 30 feet. Once lit, it burns for 6 hours on a flask (1 pint) of oil."
+    ]
+  },
+  "lantern-bullseye": {
+    "index": "lantern-bullseye",
+    "name": "Lantern, bullseye",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "weight": 2,
+    "desc": [
+      "A bullseye lantern casts bright light in a 60-foot cone and dim light for an additional 60 feet. Once lit, it burns for 6 hours on a flask (1 pint) of oil."
+    ]
+  },
+  "lantern-hooded": {
+    "index": "lantern-hooded",
+    "name": "Lantern, hooded",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 2,
+    "desc": [
+      "A hooded lantern casts bright light in a 30-foot radius and dim light for an additional 30 feet. Once lit, it burns for 6 hours on a flask (1 pint) of oil. As an action, you can lower the hood, reducing the light to dim light in a 5-foot radius."
+    ]
+  },
+  "little-bag-of-sand": {
+    "index": "little-bag-of-sand",
+    "name": "Little bag of sand",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 0,
+      "unit": "cp"
+    },
+    "weight": 0,
+    "desc": [
+      "A small bag of sand, typically found in a scholar's pack."
+    ]
+  },
+  "lock": {
+    "index": "lock",
+    "name": "Lock",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "weight": 1,
+    "desc": [
+      "A key is provided with the lock. Without the key, a creature proficient with thieves' tools can pick this lock with a successful DC 15 Dexterity check. Your GM may decide that better locks are available for higher prices."
+    ]
+  },
+  "magnifying-glass": {
+    "index": "magnifying-glass",
+    "name": "Magnifying glass",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 100,
+      "unit": "gp"
+    },
+    "weight": 0,
+    "desc": [
+      "This lens allows a closer look at small objects. It is also useful as a substitute for flint and steel when starting fires. Lighting a fire with a magnifying glass requires light as bright as sunlight to focus, tinder to ignite, and about 5 minutes for the fire to ignite.",
+      "A magnifying glass grants advantage on any ability check made to appraise or inspect an item that is small or highly detailed."
+    ]
+  },
+  "manacles": {
+    "index": "manacles",
+    "name": "Manacles",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 6,
+    "desc": [
+      "These metal restraints can bind a Small or Medium creature. Escaping the manacles requires a successful DC 20 Dexterity check. Breaking them requires a successful DC 20 Strength check.",
+      "Each set of manacles comes with one key. Without the key, a creature proficient with thieves' tools can pick the manacles' lock with a successful DC 15 Dexterity check. Manacles have 15 hit points."
+    ]
+  },
+  "mirror-steel": {
+    "index": "mirror-steel",
+    "name": "Mirror, steel",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 0.5
+  },
+  "oil-flask": {
+    "index": "oil-flask",
+    "name": "Oil (flask)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "sp"
+    },
+    "weight": 1,
+    "desc": [
+      "Oil usually comes in a clay flask that holds 1 pint.",
+      "As an action, you can splash the oil in this flask onto a creature within 5 feet of you or throw it up to 20 feet, shattering it on impact. Make a ranged attack against a target creature or object, treating the oil as an improvised weapon.",
+      "On a hit, the target is covered in oil. If the target takes any fire damage before the oil dries (after 1 minute), the target takes an additional 5 fire damage from the burning oil.",
+      "You can also pour a flask of oil on the ground to cover a 5-foot-square area, provided that the surface is level.",
+      "If lit, the oil burns for 2 rounds and deals 5 fire damage to any creature that enters the area or ends its turn in the area. A creature can take this damage only once per turn."
+    ]
+  },
+  "paper-one-sheet": {
+    "index": "paper-one-sheet",
+    "name": "Paper (one sheet)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "sp"
+    },
+    "weight": 0
+  },
+  "parchment-one-sheet": {
+    "index": "parchment-one-sheet",
+    "name": "Parchment (one sheet)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "sp"
+    },
+    "weight": 0
+  },
+  "perfume-vial": {
+    "index": "perfume-vial",
+    "name": "Perfume (vial)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 0
+  },
+  "pick-miners": {
+    "index": "pick-miners",
+    "name": "Pick, miner's",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 10
+  },
+  "piton": {
+    "index": "piton",
+    "name": "Piton",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "cp"
+    },
+    "weight": 0.25
+  },
+  "poison-basic-vial": {
+    "index": "poison-basic-vial",
+    "name": "Poison, basic (vial)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 100,
+      "unit": "gp"
+    },
+    "weight": 0,
+    "desc": [
+      "You can use the poison in this vial to coat one slashing or piercing weapon or up to three pieces of ammunition. Applying the poison takes an action. A creature hit by the poisoned weapon or ammunition must make a DC 10 Constitution saving throw or take 1d4 poison damage. Once applied, the poison retains potency for 1 minute before drying."
+    ]
+  },
+  "pole-10-foot": {
+    "index": "pole-10-foot",
+    "name": "Pole (10-foot)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "cp"
+    },
+    "weight": 7
+  },
+  "pot-iron": {
+    "index": "pot-iron",
+    "name": "Pot, iron",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 10
+  },
+  "pouch": {
+    "index": "pouch",
+    "name": "Pouch",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "sp"
+    },
+    "weight": 1,
+    "desc": [
+      "A cloth or leather pouch can hold up to 20 sling bullets or 50 blowgun needles, among other things. A compartmentalized pouch for holding spell components is called a component pouch (described earlier in this section)."
+    ]
+  },
+  "quiver": {
+    "index": "quiver",
+    "name": "Quiver",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 1,
+    "desc": [
+      "A quiver can hold up to 20 arrows."
+    ]
+  },
+  "ram-portable": {
+    "index": "ram-portable",
+    "name": "Ram, portable",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 4,
+      "unit": "gp"
+    },
+    "weight": 35,
+    "desc": [
+      "You can use a portable ram to break down doors. When doing so, you gain a +4 bonus on the Strength check. One other character can help you use the ram, giving you advantage on this check."
+    ]
+  },
+  "rations-1-day": {
+    "index": "rations-1-day",
+    "name": "Rations (1 day)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "sp"
+    },
+    "weight": 2,
+    "desc": [
+      "Rations consist of dry foods suitable for extended travel, including jerky, dried fruit, hardtack, and nuts."
+    ]
+  },
+  "reliquary": {
+    "index": "reliquary",
+    "name": "Reliquary",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "holy-symbols",
+      "name": "Holy Symbols"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 2,
+    "desc": [
+      "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic.",
+      "Appendix B lists the symbols commonly associated with many gods in the multiverse. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield."
+    ]
+  },
+  "robes": {
+    "index": "robes",
+    "name": "Robes",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 4
+  },
+  "rope-hempen-50-feet": {
+    "index": "rope-hempen-50-feet",
+    "name": "Rope, hempen (50 feet)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 10,
+    "desc": [
+      "Rope, whether made of hemp or silk, has 2 hit points and can be burst with a DC 17 Strength check."
+    ]
+  },
+  "rope-silk-50-feet": {
+    "index": "rope-silk-50-feet",
+    "name": "Rope, silk (50 feet)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "weight": 5,
+    "desc": [
+      "Rope, whether made of hemp or silk, has 2 hit points and can be burst with a DC 17 Strength check."
+    ]
+  },
+  "sack": {
+    "index": "sack",
+    "name": "Sack",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "cp"
+    },
+    "weight": 0.5
+  },
+  "scale-merchants": {
+    "index": "scale-merchants",
+    "name": "Scale, merchant's",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 3,
+    "desc": [
+      "A scale includes a small balance, pans, and a suitable assortment of weights up to 2 pounds. With it, you can measure the exact weight of small objects, such as raw precious metals or trade goods, to help determine their worth."
+    ]
+  },
+  "sealing-wax": {
+    "index": "sealing-wax",
+    "name": "Sealing wax",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "sp"
+    },
+    "weight": 0
+  },
+  "shovel": {
+    "index": "shovel",
+    "name": "Shovel",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 5
+  },
+  "signal-whistle": {
+    "index": "signal-whistle",
+    "name": "Signal whistle",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "cp"
+    },
+    "weight": 0
+  },
+  "signet-ring": {
+    "index": "signet-ring",
+    "name": "Signet ring",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 0
+  },
+  "small-knife": {
+    "index": "small-knife",
+    "name": "Small knife",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 0,
+      "unit": "cp"
+    },
+    "weight": 0,
+    "desc": [
+      "A small knife, typically found in a scholar's pack."
+    ]
+  },
+  "soap": {
+    "index": "soap",
+    "name": "Soap",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "cp"
+    },
+    "weight": 0
+  },
+  "spellbook": {
+    "index": "spellbook",
+    "name": "Spellbook",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 50,
+      "unit": "gp"
+    },
+    "weight": 3,
+    "desc": [
+      "Essential for wizards, a spellbook is a leather-bound tome with 100 blank vellum pages suitable for recording spells."
+    ]
+  },
+  "spike-iron": {
+    "index": "spike-iron",
+    "name": "Spike, iron",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "sp"
+    },
+    "weight": 5
+  },
+  "spyglass": {
+    "index": "spyglass",
+    "name": "Spyglass",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1000,
+      "unit": "gp"
+    },
+    "weight": 1,
+    "desc": [
+      "Objects viewed through a spyglass are magnified to twice their size."
+    ]
+  },
+  "string-10-feet": {
+    "index": "string-10-feet",
+    "name": "String (10 feet)",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 0,
+      "unit": "cp"
+    },
+    "weight": 0,
+    "desc": [
+      "A 10-foot length of string, typically found in a burglar's pack."
+    ]
+  },
+  "tent-two-person": {
+    "index": "tent-two-person",
+    "name": "Tent, two-person",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 20,
+    "desc": [
+      "A simple and portable canvas shelter, a tent sleeps two."
+    ]
+  },
+  "tinderbox": {
+    "index": "tinderbox",
+    "name": "Tinderbox",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 5,
+      "unit": "sp"
+    },
+    "weight": 1,
+    "desc": [
+      "This small container holds flint, fire steel, and tinder (usually dry cloth soaked in light oil) used to kindle a fire. Using it to light a torch--or anything else with abundant, exposed fuel--takes an action.",
+      "Lighting any other fire takes 1 minute."
+    ]
+  },
+  "torch": {
+    "index": "torch",
+    "name": "Torch",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "cp"
+    },
+    "weight": 1,
+    "desc": [
+      "A torch burns for 1 hour, providing bright light in a 20-foot radius and dim light for an additional 20 feet. If you make a melee attack with a burning torch and hit, it deals 1 fire damage."
+    ]
+  },
+  "vestments": {
+    "index": "vestments",
+    "name": "Vestments",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 0,
+      "unit": "cp"
+    },
+    "weight": 0,
+    "desc": [
+      "Religious clothing, typically found in a priest's pack."
+    ]
+  },
+  "vial": {
+    "index": "vial",
+    "name": "Vial",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 0
+  },
+  "waterskin": {
+    "index": "waterskin",
+    "name": "Waterskin",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 2,
+      "unit": "sp"
+    },
+    "weight": 5
+  },
+  "whetstone": {
+    "index": "whetstone",
+    "name": "Whetstone",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "standard-gear",
+      "name": "Standard Gear"
+    },
+    "cost": {
+      "quantity": 1,
+      "unit": "cp"
+    },
+    "weight": 1
+  },
+  "burglars-pack": {
+    "index": "burglars-pack",
+    "name": "Burglar's Pack",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "equipment-packs",
+      "name": "Equipment Packs"
+    },
+    "cost": {
+      "quantity": 16,
+      "unit": "gp"
+    },
+    "contents": [
+      {
+        "item": {
+          "index": "backpack",
+          "name": "Backpack"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "ball-bearings-bag-of-1000",
+          "name": "Ball bearings (bag of 1,000)"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "string-10-feet",
+          "name": "String (10 feet)"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "bell",
+          "name": "Bell"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "candle",
+          "name": "Candle"
+        },
+        "quantity": 5
+      },
+      {
+        "item": {
+          "index": "crowbar",
+          "name": "Crowbar"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "hammer",
+          "name": "Hammer"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "piton",
+          "name": "Piton"
+        },
+        "quantity": 10
+      },
+      {
+        "item": {
+          "index": "lantern-hooded",
+          "name": "Lantern, hooded"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "oil-flask",
+          "name": "Oil (flask)"
+        },
+        "quantity": 2
+      },
+      {
+        "item": {
+          "index": "rations-1-day",
+          "name": "Rations (1 day)"
+        },
+        "quantity": 5
+      },
+      {
+        "item": {
+          "index": "tinderbox",
+          "name": "Tinderbox"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "waterskin",
+          "name": "Waterskin"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "rope-hempen-50-feet",
+          "name": "Rope, hempen (50 feet)"
+        },
+        "quantity": 1
+      }
+    ]
+  },
+  "diplomats-pack": {
+    "index": "diplomats-pack",
+    "name": "Diplomat's Pack",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "equipment-packs",
+      "name": "Equipment Packs"
+    },
+    "cost": {
+      "quantity": 39,
+      "unit": "gp"
+    },
+    "contents": [
+      {
+        "item": {
+          "index": "chest",
+          "name": "Chest"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "case-map-or-scroll",
+          "name": "Case, map or scroll"
+        },
+        "quantity": 2
+      },
+      {
+        "item": {
+          "index": "clothes-fine",
+          "name": "Clothes, fine"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "ink-1-ounce-bottle",
+          "name": "Ink (1 ounce bottle)"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "ink-pen",
+          "name": "Ink pen"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "lamp",
+          "name": "Lamp"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "oil-flask",
+          "name": "Oil (flask)"
+        },
+        "quantity": 2
+      },
+      {
+        "item": {
+          "index": "paper-one-sheet",
+          "name": "Paper (one sheet)"
+        },
+        "quantity": 5
+      },
+      {
+        "item": {
+          "index": "perfume-vial",
+          "name": "Perfume (vial)"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "sealing-wax",
+          "name": "Sealing wax"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "soap",
+          "name": "Soap"
+        },
+        "quantity": 1
+      }
+    ]
+  },
+  "dungeoneers-pack": {
+    "index": "dungeoneers-pack",
+    "name": "Dungeoneer's Pack",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "equipment-packs",
+      "name": "Equipment Packs"
+    },
+    "cost": {
+      "quantity": 12,
+      "unit": "gp"
+    },
+    "contents": [
+      {
+        "item": {
+          "index": "backpack",
+          "name": "Backpack"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "crowbar",
+          "name": "Crowbar"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "hammer",
+          "name": "Hammer"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "piton",
+          "name": "Piton"
+        },
+        "quantity": 10
+      },
+      {
+        "item": {
+          "index": "torch",
+          "name": "Torch"
+        },
+        "quantity": 10
+      },
+      {
+        "item": {
+          "index": "tinderbox",
+          "name": "Tinderbox"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "rations-1-day",
+          "name": "Rations (1 day)"
+        },
+        "quantity": 10
+      },
+      {
+        "item": {
+          "index": "waterskin",
+          "name": "Waterskin"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "rope-hempen-50-feet",
+          "name": "Rope, hempen (50 feet)"
+        },
+        "quantity": 1
+      }
+    ]
+  },
+  "entertainers-pack": {
+    "index": "entertainers-pack",
+    "name": "Entertainer's Pack",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "equipment-packs",
+      "name": "Equipment Packs"
+    },
+    "cost": {
+      "quantity": 40,
+      "unit": "gp"
+    },
+    "contents": [
+      {
+        "item": {
+          "index": "backpack",
+          "name": "Backpack"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "bedroll",
+          "name": "Bedroll"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "clothes-costume",
+          "name": "Clothes, costume"
+        },
+        "quantity": 2
+      },
+      {
+        "item": {
+          "index": "candle",
+          "name": "Candle"
+        },
+        "quantity": 5
+      },
+      {
+        "item": {
+          "index": "rations-1-day",
+          "name": "Rations (1 day)"
+        },
+        "quantity": 5
+      },
+      {
+        "item": {
+          "index": "waterskin",
+          "name": "Waterskin"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "disguise-kit",
+          "name": "Disguise Kit"
+        },
+        "quantity": 1
+      }
+    ]
+  },
+  "explorers-pack": {
+    "index": "explorers-pack",
+    "name": "Explorer's Pack",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "equipment-packs",
+      "name": "Equipment Packs"
+    },
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "contents": [
+      {
+        "item": {
+          "index": "backpack",
+          "name": "Backpack"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "bedroll",
+          "name": "Bedroll"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "mess-kit",
+          "name": "Mess Kit"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "tinderbox",
+          "name": "Tinderbox"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "torch",
+          "name": "Torch"
+        },
+        "quantity": 10
+      },
+      {
+        "item": {
+          "index": "rations-1-day",
+          "name": "Rations (1 day)"
+        },
+        "quantity": 10
+      },
+      {
+        "item": {
+          "index": "waterskin",
+          "name": "Waterskin"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "rope-hempen-50-feet",
+          "name": "Rope, hempen (50 feet)"
+        },
+        "quantity": 1
+      }
+    ]
+  },
+  "priests-pack": {
+    "index": "priests-pack",
+    "name": "Priest's Pack",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "equipment-packs",
+      "name": "Equipment Packs"
+    },
+    "cost": {
+      "quantity": 19,
+      "unit": "gp"
+    },
+    "contents": [
+      {
+        "item": {
+          "index": "backpack",
+          "name": "Backpack"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "blanket",
+          "name": "Blanket"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "candle",
+          "name": "Candle"
+        },
+        "quantity": 10
+      },
+      {
+        "item": {
+          "index": "tinderbox",
+          "name": "Tinderbox"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "rations-1-day",
+          "name": "Rations (1 day)"
+        },
+        "quantity": 2
+      },
+      {
+        "item": {
+          "index": "waterskin",
+          "name": "Waterskin"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "alms-box",
+          "name": "Alms box"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "block-of-incense",
+          "name": "Block of incense"
+        },
+        "quantity": 2
+      },
+      {
+        "item": {
+          "index": "censer",
+          "name": "Censer"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "vestments",
+          "name": "Vestments"
+        },
+        "quantity": 1
+      }
+    ]
+  },
+  "scholars-pack": {
+    "index": "scholars-pack",
+    "name": "Scholar's Pack",
+    "equipmentCategory": {
+      "index": "adventuring-gear",
+      "name": "Adventuring Gear"
+    },
+    "gearCategory": {
+      "index": "equipment-packs",
+      "name": "Equipment Packs"
+    },
+    "cost": {
+      "quantity": 40,
+      "unit": "gp"
+    },
+    "contents": [
+      {
+        "item": {
+          "index": "backpack",
+          "name": "Backpack"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "book",
+          "name": "Book"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "ink-1-ounce-bottle",
+          "name": "Ink (1 ounce bottle)"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "ink-pen",
+          "name": "Ink pen"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "parchment-one-sheet",
+          "name": "Parchment (one sheet)"
+        },
+        "quantity": 10
+      },
+      {
+        "item": {
+          "index": "little-bag-of-sand",
+          "name": "Little bag of sand"
+        },
+        "quantity": 1
+      },
+      {
+        "item": {
+          "index": "small-knife",
+          "name": "Small knife"
+        },
+        "quantity": 1
+      }
+    ]
+  },
+  "alchemists-supplies": {
+    "index": "alchemists-supplies",
+    "name": "Alchemist's Supplies",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 50,
+      "unit": "gp"
+    },
+    "weight": 8,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "brewers-supplies": {
+    "index": "brewers-supplies",
+    "name": "Brewer's Supplies",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 20,
+      "unit": "gp"
+    },
+    "weight": 9,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "calligraphers-supplies": {
+    "index": "calligraphers-supplies",
+    "name": "Calligrapher's Supplies",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "weight": 5,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "carpenters-tools": {
+    "index": "carpenters-tools",
+    "name": "Carpenter's Tools",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 8,
+      "unit": "gp"
+    },
+    "weight": 6,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "cartographers-tools": {
+    "index": "cartographers-tools",
+    "name": "Cartographer's Tools",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 15,
+      "unit": "gp"
+    },
+    "weight": 6,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "cobblers-tools": {
+    "index": "cobblers-tools",
+    "name": "Cobbler's Tools",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 5,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "cooks-utensils": {
+    "index": "cooks-utensils",
+    "name": "Cook's utensils",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 8,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "glassblowers-tools": {
+    "index": "glassblowers-tools",
+    "name": "Glassblower's Tools",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 30,
+      "unit": "gp"
+    },
+    "weight": 5,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "jewelers-tools": {
+    "index": "jewelers-tools",
+    "name": "Jeweler's Tools",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "weight": 2,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "leatherworkers-tools": {
+    "index": "leatherworkers-tools",
+    "name": "Leatherworker's Tools",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 5,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "masons-tools": {
+    "index": "masons-tools",
+    "name": "Mason's Tools",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "weight": 8,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "painters-supplies": {
+    "index": "painters-supplies",
+    "name": "Painter's Supplies",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "weight": 5,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "potters-tools": {
+    "index": "potters-tools",
+    "name": "Potter's Tools",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "weight": 3,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "smiths-tools": {
+    "index": "smiths-tools",
+    "name": "Smith's Tools",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 20,
+      "unit": "gp"
+    },
+    "weight": 8,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "tinkers-tools": {
+    "index": "tinkers-tools",
+    "name": "Tinker's Tools",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 50,
+      "unit": "gp"
+    },
+    "weight": 10,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "weavers-tools": {
+    "index": "weavers-tools",
+    "name": "Weaver's Tools",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 5,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "woodcarvers-tools": {
+    "index": "woodcarvers-tools",
+    "name": "Woodcarver's Tools",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Artisan's Tools",
+    "cost": {
+      "quantity": 1,
+      "unit": "gp"
+    },
+    "weight": 5,
+    "desc": [
+      "These special tools include the items needed to pursue a craft or trade. The table shows examples of the most common types of tools, each providing items related to a single craft. Proficiency with a set of artisan's tools lets you add your proficiency bonus to any ability checks you make using the tools in your craft. Each type of artisan's tools requires a separate proficiency."
+    ]
+  },
+  "dice-set": {
+    "index": "dice-set",
+    "name": "Dice Set",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Gaming Sets",
+    "cost": {
+      "quantity": 1,
+      "unit": "sp"
+    },
+    "weight": 0,
+    "desc": [
+      "This item encompasses a wide range of game pieces, including dice and decks of cards (for games such as Three-Dragon Ante). A few common examples appear on the Tools table, but other kinds of gaming sets exist. If you are proficient with a gaming set, you can add your proficiency bonus to ability checks you make to play a game with that set. Each type of gaming set requires a separate proficiency."
+    ]
+  },
+  "playing-card-set": {
+    "index": "playing-card-set",
+    "name": "Playing Card Set",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Gaming Sets",
+    "cost": {
+      "quantity": 5,
+      "unit": "sp"
+    },
+    "weight": 0,
+    "desc": [
+      "This item encompasses a wide range of game pieces, including dice and decks of cards (for games such as Three-Dragon Ante). A few common examples appear on the Tools table, but other kinds of gaming sets exist. If you are proficient with a gaming set, you can add your proficiency bonus to ability checks you make to play a game with that set. Each type of gaming set requires a separate proficiency."
+    ],
+    "image": "/api/images/equipment/playing-card-set.png"
+  },
+  "bagpipes": {
+    "index": "bagpipes",
+    "name": "Bagpipes",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Musical Instrument",
+    "cost": {
+      "quantity": 30,
+      "unit": "gp"
+    },
+    "weight": 6,
+    "desc": [
+      "Several of the most common types of musical instruments are shown on the table as examples. If you have proficiency with a given musical instrument, you can add your proficiency bonus to any ability checks you make to play music with the instrument. A bard can use a musical instrument as a spellcasting focus. Each type of musical instrument requires a separate proficiency."
+    ]
+  },
+  "drum": {
+    "index": "drum",
+    "name": "Drum",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Musical Instrument",
+    "cost": {
+      "quantity": 6,
+      "unit": "gp"
+    },
+    "weight": 3,
+    "desc": [
+      "Several of the most common types of musical instruments are shown on the table as examples. If you have proficiency with a given musical instrument, you can add your proficiency bonus to any ability checks you make to play music with the instrument. A bard can use a musical instrument as a spellcasting focus. Each type of musical instrument requires a separate proficiency."
+    ]
+  },
+  "dulcimer": {
+    "index": "dulcimer",
+    "name": "Dulcimer",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Musical Instrument",
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "weight": 10,
+    "desc": [
+      "Several of the most common types of musical instruments are shown on the table as examples. If you have proficiency with a given musical instrument, you can add your proficiency bonus to any ability checks you make to play music with the instrument. A bard can use a musical instrument as a spellcasting focus. Each type of musical instrument requires a separate proficiency."
+    ],
+    "image": "/api/images/equipment/dulcimer.png"
+  },
+  "flute": {
+    "index": "flute",
+    "name": "Flute",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Musical Instrument",
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 1,
+    "desc": [
+      "Several of the most common types of musical instruments are shown on the table as examples. If you have proficiency with a given musical instrument, you can add your proficiency bonus to any ability checks you make to play music with the instrument. A bard can use a musical instrument as a spellcasting focus. Each type of musical instrument requires a separate proficiency."
+    ]
+  },
+  "lute": {
+    "index": "lute",
+    "name": "Lute",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Musical Instrument",
+    "cost": {
+      "quantity": 35,
+      "unit": "gp"
+    },
+    "weight": 2,
+    "desc": [
+      "Several of the most common types of musical instruments are shown on the table as examples. If you have proficiency with a given musical instrument, you can add your proficiency bonus to any ability checks you make to play music with the instrument. A bard can use a musical instrument as a spellcasting focus. Each type of musical instrument requires a separate proficiency."
+    ]
+  },
+  "lyre": {
+    "index": "lyre",
+    "name": "Lyre",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Musical Instrument",
+    "cost": {
+      "quantity": 30,
+      "unit": "gp"
+    },
+    "weight": 2,
+    "desc": [
+      "Several of the most common types of musical instruments are shown on the table as examples. If you have proficiency with a given musical instrument, you can add your proficiency bonus to any ability checks you make to play music with the instrument. A bard can use a musical instrument as a spellcasting focus. Each type of musical instrument requires a separate proficiency."
+    ]
+  },
+  "horn": {
+    "index": "horn",
+    "name": "Horn",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Musical Instrument",
+    "cost": {
+      "quantity": 3,
+      "unit": "gp"
+    },
+    "weight": 2,
+    "desc": [
+      "Several of the most common types of musical instruments are shown on the table as examples. If you have proficiency with a given musical instrument, you can add your proficiency bonus to any ability checks you make to play music with the instrument. A bard can use a musical instrument as a spellcasting focus. Each type of musical instrument requires a separate proficiency."
+    ]
+  },
+  "pan-flute": {
+    "index": "pan-flute",
+    "name": "Pan flute",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Musical Instrument",
+    "cost": {
+      "quantity": 12,
+      "unit": "gp"
+    },
+    "weight": 2,
+    "desc": [
+      "Several of the most common types of musical instruments are shown on the table as examples. If you have proficiency with a given musical instrument, you can add your proficiency bonus to any ability checks you make to play music with the instrument. A bard can use a musical instrument as a spellcasting focus. Each type of musical instrument requires a separate proficiency."
+    ]
+  },
+  "shawm": {
+    "index": "shawm",
+    "name": "Shawm",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Musical Instrument",
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 1,
+    "desc": [
+      "Several of the most common types of musical instruments are shown on the table as examples. If you have proficiency with a given musical instrument, you can add your proficiency bonus to any ability checks you make to play music with the instrument. A bard can use a musical instrument as a spellcasting focus. Each type of musical instrument requires a separate proficiency."
+    ]
+  },
+  "viol": {
+    "index": "viol",
+    "name": "Viol",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Musical Instrument",
+    "cost": {
+      "quantity": 30,
+      "unit": "gp"
+    },
+    "weight": 1,
+    "desc": [
+      "Several of the most common types of musical instruments are shown on the table as examples. If you have proficiency with a given musical instrument, you can add your proficiency bonus to any ability checks you make to play music with the instrument. A bard can use a musical instrument as a spellcasting focus. Each type of musical instrument requires a separate proficiency."
+    ]
+  },
+  "navigators-tools": {
+    "index": "navigators-tools",
+    "name": "Navigator's Tools",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Other Tools",
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "weight": 2,
+    "desc": [
+      "This set of instruments is used for navigation at sea. Proficiency with navigator's tools lets you chart a ship's course and follow navigation charts. In addition, these tools allow you to add your proficiency bonus to any ability check you make to avoid getting lost at sea."
+    ]
+  },
+  "thieves-tools": {
+    "index": "thieves-tools",
+    "name": "Thieves' Tools",
+    "equipmentCategory": {
+      "index": "tools",
+      "name": "Tools"
+    },
+    "toolCategory": "Other Tools",
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "weight": 1,
+    "desc": [
+      "This set of tools includes a small file, a set of lock picks, a small mirror mounted on a metal handle, a set of narrow-bladed scissors, and a pair of pliers. Proficiency with these tools lets you add your proficiency bonus to any ability checks you make to disarm traps or open locks."
+    ]
+  },
+  "camel": {
+    "index": "camel",
+    "name": "Camel",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Mounts and Other Animals",
+    "cost": {
+      "quantity": 50,
+      "unit": "gp"
+    },
+    "speed": {
+      "quantity": 50,
+      "unit": "ft/round"
+    },
+    "capacity": "480 lb."
+  },
+  "donkey": {
+    "index": "donkey",
+    "name": "Donkey",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Mounts and Other Animals",
+    "cost": {
+      "quantity": 8,
+      "unit": "gp"
+    },
+    "speed": {
+      "quantity": 40,
+      "unit": "ft/round"
+    },
+    "capacity": "420 lb."
+  },
+  "mule": {
+    "index": "mule",
+    "name": "Mule",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Mounts and Other Animals",
+    "cost": {
+      "quantity": 8,
+      "unit": "gp"
+    },
+    "speed": {
+      "quantity": 40,
+      "unit": "ft/round"
+    },
+    "capacity": "420 lb."
+  },
+  "elephant": {
+    "index": "elephant",
+    "name": "Elephant",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Mounts and Other Animals",
+    "cost": {
+      "quantity": 200,
+      "unit": "gp"
+    },
+    "speed": {
+      "quantity": 40,
+      "unit": "ft/round"
+    },
+    "capacity": "1,320 lb."
+  },
+  "horse-draft": {
+    "index": "horse-draft",
+    "name": "Horse, draft",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Mounts and Other Animals",
+    "cost": {
+      "quantity": 50,
+      "unit": "gp"
+    },
+    "speed": {
+      "quantity": 40,
+      "unit": "ft/round"
+    },
+    "capacity": "540 lb."
+  },
+  "horse-riding": {
+    "index": "horse-riding",
+    "name": "Horse, riding",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Mounts and Other Animals",
+    "cost": {
+      "quantity": 75,
+      "unit": "gp"
+    },
+    "speed": {
+      "quantity": 60,
+      "unit": "ft/round"
+    },
+    "capacity": "480 lb."
+  },
+  "mastiff": {
+    "index": "mastiff",
+    "name": "Mastiff",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Mounts and Other Animals",
+    "cost": {
+      "quantity": 25,
+      "unit": "gp"
+    },
+    "speed": {
+      "quantity": 40,
+      "unit": "ft/round"
+    },
+    "capacity": "195 lb."
+  },
+  "pony": {
+    "index": "pony",
+    "name": "Pony",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Mounts and Other Animals",
+    "cost": {
+      "quantity": 30,
+      "unit": "gp"
+    },
+    "speed": {
+      "quantity": 40,
+      "unit": "ft/round"
+    },
+    "capacity": "225 lb."
+  },
+  "warhorse": {
+    "index": "warhorse",
+    "name": "Warhorse",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Mounts and Other Animals",
+    "cost": {
+      "quantity": 400,
+      "unit": "gp"
+    },
+    "speed": {
+      "quantity": 60,
+      "unit": "ft/round"
+    },
+    "capacity": "540 lb."
+  },
+  "barding-padded": {
+    "index": "barding-padded",
+    "name": "Barding: Padded",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 20,
+      "unit": "gp"
+    },
+    "weight": 16,
+    "desc": [
+      "Barding is armor designed to protect an animal's head, neck, chest, and body. Any type of armor shown on the Armor table can be purchased as barding. The cost is four times the equivalent armor made for humanoids, and it weighs twice as much."
+    ]
+  },
+  "barding-leather": {
+    "index": "barding-leather",
+    "name": "Barding: Leather",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 40,
+      "unit": "gp"
+    },
+    "weight": 20,
+    "desc": [
+      "Barding is armor designed to protect an animal's head, neck, chest, and body. Any type of armor shown on the Armor table can be purchased as barding. The cost is four times the equivalent armor made for humanoids, and it weighs twice as much."
+    ]
+  },
+  "barding-studded-leather": {
+    "index": "barding-studded-leather",
+    "name": "Barding: Studded Leather",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 180,
+      "unit": "gp"
+    },
+    "weight": 26,
+    "desc": [
+      "Barding is armor designed to protect an animal's head, neck, chest, and body. Any type of armor shown on the Armor table can be purchased as barding. The cost is four times the equivalent armor made for humanoids, and it weighs twice as much."
+    ]
+  },
+  "barding-hide": {
+    "index": "barding-hide",
+    "name": "Barding: Hide",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 40,
+      "unit": "gp"
+    },
+    "weight": 24,
+    "desc": [
+      "Barding is armor designed to protect an animal's head, neck, chest, and body. Any type of armor shown on the Armor table can be purchased as barding. The cost is four times the equivalent armor made for humanoids, and it weighs twice as much."
+    ]
+  },
+  "barding-chain-shirt": {
+    "index": "barding-chain-shirt",
+    "name": "Barding: Chain shirt",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 200,
+      "unit": "gp"
+    },
+    "weight": 40,
+    "desc": [
+      "Barding is armor designed to protect an animal's head, neck, chest, and body. Any type of armor shown on the Armor table can be purchased as barding. The cost is four times the equivalent armor made for humanoids, and it weighs twice as much."
+    ]
+  },
+  "barding-scale-mail": {
+    "index": "barding-scale-mail",
+    "name": "Barding: Scale mail",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 200,
+      "unit": "gp"
+    },
+    "weight": 90,
+    "desc": [
+      "Barding is armor designed to protect an animal's head, neck, chest, and body. Any type of armor shown on the Armor table can be purchased as barding. The cost is four times the equivalent armor made for humanoids, and it weighs twice as much."
+    ]
+  },
+  "barding-breastplate": {
+    "index": "barding-breastplate",
+    "name": "Barding: Breastplate",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 1600,
+      "unit": "gp"
+    },
+    "weight": 40,
+    "desc": [
+      "Barding is armor designed to protect an animal's head, neck, chest, and body. Any type of armor shown on the Armor table can be purchased as barding. The cost is four times the equivalent armor made for humanoids, and it weighs twice as much."
+    ]
+  },
+  "barding-half-plate": {
+    "index": "barding-half-plate",
+    "name": "Barding: Half plate",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 3000,
+      "unit": "gp"
+    },
+    "weight": 80,
+    "desc": [
+      "Barding is armor designed to protect an animal's head, neck, chest, and body. Any type of armor shown on the Armor table can be purchased as barding. The cost is four times the equivalent armor made for humanoids, and it weighs twice as much."
+    ]
+  },
+  "barding-ring-mail": {
+    "index": "barding-ring-mail",
+    "name": "Barding: Ring mail",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 12,
+      "unit": "gp"
+    },
+    "weight": 80,
+    "desc": [
+      "Barding is armor designed to protect an animal's head, neck, chest, and body. Any type of armor shown on the Armor table can be purchased as barding. The cost is four times the equivalent armor made for humanoids, and it weighs twice as much."
+    ]
+  },
+  "barding-chain-mail": {
+    "index": "barding-chain-mail",
+    "name": "Barding: Chain mail",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 300,
+      "unit": "gp"
+    },
+    "weight": 110,
+    "desc": [
+      "Barding is armor designed to protect an animal's head, neck, chest, and body. Any type of armor shown on the Armor table can be purchased as barding. The cost is four times the equivalent armor made for humanoids, and it weighs twice as much."
+    ]
+  },
+  "barding-splint": {
+    "index": "barding-splint",
+    "name": "Barding: Splint",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 800,
+      "unit": "gp"
+    },
+    "weight": 120,
+    "desc": [
+      "Barding is armor designed to protect an animal's head, neck, chest, and body. Any type of armor shown on the Armor table can be purchased as barding. The cost is four times the equivalent armor made for humanoids, and it weighs twice as much."
+    ]
+  },
+  "barding-plate": {
+    "index": "barding-plate",
+    "name": "Barding: Plate",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 6000,
+      "unit": "gp"
+    },
+    "weight": 130,
+    "desc": [
+      "Barding is armor designed to protect an animal's head, neck, chest, and body. Any type of armor shown on the Armor table can be purchased as barding. The cost is four times the equivalent armor made for humanoids, and it weighs twice as much."
+    ]
+  },
+  "bit-and-bridle": {
+    "index": "bit-and-bridle",
+    "name": "Bit and bridle",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 2,
+      "unit": "gp"
+    },
+    "weight": 1
+  },
+  "carriage": {
+    "index": "carriage",
+    "name": "Carriage",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 100,
+      "unit": "gp"
+    },
+    "weight": 600
+  },
+  "cart": {
+    "index": "cart",
+    "name": "Cart",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 15,
+      "unit": "gp"
+    },
+    "weight": 200
+  },
+  "chariot": {
+    "index": "chariot",
+    "name": "Chariot",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 250,
+      "unit": "gp"
+    },
+    "weight": 100
+  },
+  "animal-feed-1-day": {
+    "index": "animal-feed-1-day",
+    "name": "Animal Feed (1 day)",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 5,
+      "unit": "cp"
+    },
+    "weight": 10
+  },
+  "saddle-exotic": {
+    "index": "saddle-exotic",
+    "name": "Saddle, Exotic",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 60,
+      "unit": "gp"
+    },
+    "weight": 50,
+    "desc": [
+      "An exotic saddle is required for riding any aquatic or flying mount."
+    ]
+  },
+  "saddle-military": {
+    "index": "saddle-military",
+    "name": "Saddle, Military",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 20,
+      "unit": "gp"
+    },
+    "weight": 30,
+    "desc": [
+      "A military saddle braces the rider, helping you keep your seat on an active mount in battle. It gives you advantage on any check you make to remain mounted."
+    ]
+  },
+  "saddle-pack": {
+    "index": "saddle-pack",
+    "name": "Saddle, Pack",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 5,
+      "unit": "gp"
+    },
+    "weight": 15
+  },
+  "saddle-riding": {
+    "index": "saddle-riding",
+    "name": "Saddle, Riding",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 10,
+      "unit": "gp"
+    },
+    "weight": 25
+  },
+  "saddlebags": {
+    "index": "saddlebags",
+    "name": "Saddlebags",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 4,
+      "unit": "gp"
+    },
+    "weight": 8
+  },
+  "sled": {
+    "index": "sled",
+    "name": "Sled",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 20,
+      "unit": "gp"
+    },
+    "weight": 300
+  },
+  "stabling-1-day": {
+    "index": "stabling-1-day",
+    "name": "Stabling (1 day)",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 5,
+      "unit": "sp"
+    },
+    "weight": 0
+  },
+  "wagon": {
+    "index": "wagon",
+    "name": "Wagon",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Tack, Harness, and Drawn Vehicles",
+    "cost": {
+      "quantity": 35,
+      "unit": "gp"
+    },
+    "weight": 400
+  },
+  "galley": {
+    "index": "galley",
+    "name": "Galley",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Waterborne Vehicles",
+    "cost": {
+      "quantity": 30000,
+      "unit": "gp"
+    },
+    "speed": {
+      "quantity": 4,
+      "unit": "mph"
+    }
+  },
+  "keelboat": {
+    "index": "keelboat",
+    "name": "Keelboat",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Waterborne Vehicles",
+    "cost": {
+      "quantity": 3000,
+      "unit": "gp"
+    },
+    "speed": {
+      "quantity": 1,
+      "unit": "mph"
+    },
+    "desc": [
+      "Keelboats and rowboats are used on lakes and rivers. If going downstream, add the speed of the current (typically 3 miles per hour) to the speed of the vehicle. These vehicles can't be rowed against any significant current, but they can be pulled upstream by draft animals on the shores. A rowboat weighs 100 pounds, in case adventurers carry it over land."
+    ]
+  },
+  "longship": {
+    "index": "longship",
+    "name": "Longship",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Waterborne Vehicles",
+    "cost": {
+      "quantity": 10000,
+      "unit": "gp"
+    },
+    "speed": {
+      "quantity": 3,
+      "unit": "mph"
+    }
+  },
+  "rowboat": {
+    "index": "rowboat",
+    "name": "Rowboat",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Waterborne Vehicles",
+    "cost": {
+      "quantity": 50,
+      "unit": "gp"
+    },
+    "speed": {
+      "quantity": 1.5,
+      "unit": "mph"
+    },
+    "desc": [
+      "Keelboats and rowboats are used on lakes and rivers. If going downstream, add the speed of the current (typically 3 miles per hour) to the speed of the vehicle. These vehicles can't be rowed against any significant current, but they can be pulled upstream by draft animals on the shores. A rowboat weighs 100 pounds, in case adventurers carry it over land."
+    ]
+  },
+  "sailing-ship": {
+    "index": "sailing-ship",
+    "name": "Sailing ship",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Waterborne Vehicles",
+    "cost": {
+      "quantity": 10000,
+      "unit": "gp"
+    },
+    "speed": {
+      "quantity": 2,
+      "unit": "mph"
+    }
+  },
+  "warship": {
+    "index": "warship",
+    "name": "Warship",
+    "equipmentCategory": {
+      "index": "mounts-and-vehicles",
+      "name": "Mounts and Vehicles"
+    },
+    "vehicleCategory": "Waterborne Vehicles",
+    "cost": {
+      "quantity": 25000,
+      "unit": "gp"
+    },
+    "speed": {
+      "quantity": 2.5,
+      "unit": "mph"
+    }
+  }
+}

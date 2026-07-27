@@ -1,0 +1,20 @@
+{
+  "source": "5e-bits/5e-database (SRD 5.1, OGL 1.0a)",
+  "importedAt": "2026-07-20T22:26:59.355Z",
+  "categories": [
+    "abilityScores",
+    "skills",
+    "damageTypes",
+    "conditions",
+    "classes",
+    "levels",
+    "spells",
+    "monsters",
+    "equipment",
+    "magicItems"
+  ],
+  "feats": {
+    "source": "5e-bits/5e-database (SRD 5.2.1, CC-BY-4.0) — Wizards of the Coast",
+    "count": 16
+  }
+}

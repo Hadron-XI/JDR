@@ -4,7 +4,13 @@
       "Bash(node -c server.js)",
       "Bash(node -c gm.js)",
       "Bash(node -c game-state.js)",
-      "Bash(node -c scenario.js)"
+      "Bash(node -c scenario.js)",
+      "Bash(node -e ' *)",
+      "Bash(node -c systems/dnd5e/resources.js)",
+      "Bash(node -c public/game.js)",
+      "Bash(tail -30 /tmp/rpg-server-p19.log)",
+      "Read(//private/tmp/**)",
+      "Bash(node -c systems/dnd5e/index.js)"
     ]
   }
 }

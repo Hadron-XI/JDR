@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "name": "Ser Aldric",
+  "class": "paladin",
+  "level": 2,
+  "abilityScores": { "str": 16, "dex": 10, "con": 13, "int": 8, "wis": 10, "cha": 14 },
+  "hitPoints": { "max": 18 },
+  "equipment": [
+    { "itemId": "longsword", "quantity": 1, "equipped": true },
+    { "itemId": "shield", "quantity": 1, "equipped": true },
+    { "itemId": "chain-mail", "quantity": 1, "equipped": true },
+    { "itemId": "javelin", "quantity": 5, "equipped": false },
+    { "itemId": "amulet", "quantity": 1, "equipped": false },
+    { "itemId": "priests-pack", "quantity": 1, "equipped": false },
+    { "itemId": "potion-of-healing", "quantity": 1, "equipped": false }
+  ],
+  "spellsKnown": ["cure-wounds", "bless", "shield-of-faith"]
+}

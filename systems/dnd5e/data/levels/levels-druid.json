@@ -1,0 +1,718 @@
+{
+  "druid-1": {
+    "level": 1,
+    "abilityScoreBonuses": 0,
+    "profBonus": 2,
+    "features": [
+      {
+        "index": "spellcasting-druid",
+        "name": "Spellcasting: Druid"
+      },
+      {
+        "index": "druidic",
+        "name": "Druidic"
+      }
+    ],
+    "spellcasting": {
+      "cantripsKnown": 2,
+      "spellSlotsLevel1": 2,
+      "spellSlotsLevel2": 0,
+      "spellSlotsLevel3": 0,
+      "spellSlotsLevel4": 0,
+      "spellSlotsLevel5": 0,
+      "spellSlotsLevel6": 0,
+      "spellSlotsLevel7": 0,
+      "spellSlotsLevel8": 0,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 0,
+      "wildShapeSwim": false,
+      "wildShapeFly": false
+    },
+    "index": "druid-1",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-2": {
+    "level": 2,
+    "abilityScoreBonuses": 0,
+    "profBonus": 2,
+    "features": [
+      {
+        "index": "wild-shape-cr-1-4-or-below-no-flying-or-swim-speed",
+        "name": "Wild Shape (CR 1/4 or below, no flying or swim speed)"
+      },
+      {
+        "index": "druid-circle",
+        "name": "Druid Circle"
+      }
+    ],
+    "spellcasting": {
+      "cantripsKnown": 2,
+      "spellSlotsLevel1": 3,
+      "spellSlotsLevel2": 0,
+      "spellSlotsLevel3": 0,
+      "spellSlotsLevel4": 0,
+      "spellSlotsLevel5": 0,
+      "spellSlotsLevel6": 0,
+      "spellSlotsLevel7": 0,
+      "spellSlotsLevel8": 0,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 0.25,
+      "wildShapeSwim": false,
+      "wildShapeFly": false
+    },
+    "index": "druid-2",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-3": {
+    "level": 3,
+    "abilityScoreBonuses": 0,
+    "profBonus": 2,
+    "features": [],
+    "spellcasting": {
+      "cantripsKnown": 2,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 2,
+      "spellSlotsLevel3": 0,
+      "spellSlotsLevel4": 0,
+      "spellSlotsLevel5": 0,
+      "spellSlotsLevel6": 0,
+      "spellSlotsLevel7": 0,
+      "spellSlotsLevel8": 0,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 0.25,
+      "wildShapeSwim": false,
+      "wildShapeFly": false
+    },
+    "index": "druid-3",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-4": {
+    "level": 4,
+    "abilityScoreBonuses": 1,
+    "profBonus": 2,
+    "features": [
+      {
+        "index": "wild-shape-cr-1-2-or-below-no-flying-speed",
+        "name": "Wild Shape (CR 1/2 or below, no flying speed)"
+      },
+      {
+        "index": "druid-ability-score-improvement-1",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "spellcasting": {
+      "cantripsKnown": 3,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 0,
+      "spellSlotsLevel4": 0,
+      "spellSlotsLevel5": 0,
+      "spellSlotsLevel6": 0,
+      "spellSlotsLevel7": 0,
+      "spellSlotsLevel8": 0,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 0.5,
+      "wildShapeSwim": true,
+      "wildShapeFly": false
+    },
+    "index": "druid-4",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-5": {
+    "level": 5,
+    "abilityScoreBonuses": 1,
+    "profBonus": 3,
+    "features": [],
+    "spellcasting": {
+      "cantripsKnown": 3,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 2,
+      "spellSlotsLevel4": 0,
+      "spellSlotsLevel5": 0,
+      "spellSlotsLevel6": 0,
+      "spellSlotsLevel7": 0,
+      "spellSlotsLevel8": 0,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 0.5,
+      "wildShapeSwim": true,
+      "wildShapeFly": false
+    },
+    "index": "druid-5",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-6": {
+    "level": 6,
+    "abilityScoreBonuses": 1,
+    "profBonus": 3,
+    "features": [
+      {
+        "index": "druid-circle-improvement-1",
+        "name": "Druid Circle feature"
+      }
+    ],
+    "spellcasting": {
+      "cantripsKnown": 3,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 3,
+      "spellSlotsLevel4": 0,
+      "spellSlotsLevel5": 0,
+      "spellSlotsLevel6": 0,
+      "spellSlotsLevel7": 0,
+      "spellSlotsLevel8": 0,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 0.5,
+      "wildShapeSwim": true,
+      "wildShapeFly": false
+    },
+    "index": "druid-6",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-7": {
+    "level": 7,
+    "abilityScoreBonuses": 1,
+    "profBonus": 3,
+    "features": [],
+    "spellcasting": {
+      "cantripsKnown": 3,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 3,
+      "spellSlotsLevel4": 1,
+      "spellSlotsLevel5": 0,
+      "spellSlotsLevel6": 0,
+      "spellSlotsLevel7": 0,
+      "spellSlotsLevel8": 0,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 1,
+      "wildShapeSwim": true,
+      "wildShapeFly": false
+    },
+    "index": "druid-7",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-8": {
+    "level": 8,
+    "abilityScoreBonuses": 2,
+    "profBonus": 3,
+    "features": [
+      {
+        "index": "wild-shape-cr-1-or-below",
+        "name": "Wild Shape (CR 1 or below)"
+      },
+      {
+        "index": "druid-ability-score-improvement-2",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "spellcasting": {
+      "cantripsKnown": 3,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 3,
+      "spellSlotsLevel4": 2,
+      "spellSlotsLevel5": 0,
+      "spellSlotsLevel6": 0,
+      "spellSlotsLevel7": 0,
+      "spellSlotsLevel8": 0,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 1,
+      "wildShapeSwim": true,
+      "wildShapeFly": true
+    },
+    "index": "druid-8",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-9": {
+    "level": 9,
+    "abilityScoreBonuses": 2,
+    "profBonus": 4,
+    "features": [],
+    "spellcasting": {
+      "cantripsKnown": 3,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 3,
+      "spellSlotsLevel4": 3,
+      "spellSlotsLevel5": 1,
+      "spellSlotsLevel6": 0,
+      "spellSlotsLevel7": 0,
+      "spellSlotsLevel8": 0,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 1,
+      "wildShapeSwim": true,
+      "wildShapeFly": true
+    },
+    "index": "druid-9",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-10": {
+    "level": 10,
+    "abilityScoreBonuses": 2,
+    "profBonus": 4,
+    "features": [
+      {
+        "index": "druid-circle-improvement-2",
+        "name": "Druid Circle feature"
+      }
+    ],
+    "spellcasting": {
+      "cantripsKnown": 4,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 3,
+      "spellSlotsLevel4": 3,
+      "spellSlotsLevel5": 2,
+      "spellSlotsLevel6": 0,
+      "spellSlotsLevel7": 0,
+      "spellSlotsLevel8": 0,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 1,
+      "wildShapeSwim": true,
+      "wildShapeFly": true
+    },
+    "index": "druid-10",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-11": {
+    "level": 11,
+    "abilityScoreBonuses": 2,
+    "profBonus": 4,
+    "features": [],
+    "spellcasting": {
+      "cantripsKnown": 4,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 3,
+      "spellSlotsLevel4": 3,
+      "spellSlotsLevel5": 2,
+      "spellSlotsLevel6": 1,
+      "spellSlotsLevel7": 0,
+      "spellSlotsLevel8": 0,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 1,
+      "wildShapeSwim": true,
+      "wildShapeFly": true
+    },
+    "index": "druid-11",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-12": {
+    "level": 12,
+    "abilityScoreBonuses": 3,
+    "profBonus": 4,
+    "features": [
+      {
+        "index": "druid-ability-score-improvement-3",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "spellcasting": {
+      "cantripsKnown": 4,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 3,
+      "spellSlotsLevel4": 3,
+      "spellSlotsLevel5": 2,
+      "spellSlotsLevel6": 1,
+      "spellSlotsLevel7": 0,
+      "spellSlotsLevel8": 0,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 1,
+      "wildShapeSwim": true,
+      "wildShapeFly": true
+    },
+    "index": "druid-12",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-13": {
+    "level": 13,
+    "abilityScoreBonuses": 3,
+    "profBonus": 5,
+    "features": [],
+    "spellcasting": {
+      "cantripsKnown": 4,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 3,
+      "spellSlotsLevel4": 3,
+      "spellSlotsLevel5": 2,
+      "spellSlotsLevel6": 1,
+      "spellSlotsLevel7": 1,
+      "spellSlotsLevel8": 0,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 1,
+      "wildShapeSwim": true,
+      "wildShapeFly": true
+    },
+    "index": "druid-13",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-14": {
+    "level": 14,
+    "abilityScoreBonuses": 3,
+    "profBonus": 5,
+    "features": [
+      {
+        "index": "druid-circle-improvement-3",
+        "name": "Druid Circle feature"
+      }
+    ],
+    "spellcasting": {
+      "cantripsKnown": 4,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 3,
+      "spellSlotsLevel4": 3,
+      "spellSlotsLevel5": 2,
+      "spellSlotsLevel6": 1,
+      "spellSlotsLevel7": 1,
+      "spellSlotsLevel8": 0,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 1,
+      "wildShapeSwim": true,
+      "wildShapeFly": true
+    },
+    "index": "druid-14",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-15": {
+    "level": 15,
+    "abilityScoreBonuses": 3,
+    "profBonus": 5,
+    "features": [],
+    "spellcasting": {
+      "cantripsKnown": 4,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 3,
+      "spellSlotsLevel4": 3,
+      "spellSlotsLevel5": 2,
+      "spellSlotsLevel6": 1,
+      "spellSlotsLevel7": 1,
+      "spellSlotsLevel8": 1,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 1,
+      "wildShapeSwim": true,
+      "wildShapeFly": true
+    },
+    "index": "druid-15",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-16": {
+    "level": 16,
+    "abilityScoreBonuses": 4,
+    "profBonus": 5,
+    "features": [
+      {
+        "index": "druid-ability-score-improvement-4",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "spellcasting": {
+      "cantripsKnown": 4,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 3,
+      "spellSlotsLevel4": 3,
+      "spellSlotsLevel5": 2,
+      "spellSlotsLevel6": 1,
+      "spellSlotsLevel7": 1,
+      "spellSlotsLevel8": 1,
+      "spellSlotsLevel9": 0
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 1,
+      "wildShapeSwim": true,
+      "wildShapeFly": true
+    },
+    "index": "druid-16",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-17": {
+    "level": 17,
+    "abilityScoreBonuses": 4,
+    "profBonus": 6,
+    "features": [],
+    "spellcasting": {
+      "cantripsKnown": 4,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 3,
+      "spellSlotsLevel4": 3,
+      "spellSlotsLevel5": 2,
+      "spellSlotsLevel6": 1,
+      "spellSlotsLevel7": 1,
+      "spellSlotsLevel8": 1,
+      "spellSlotsLevel9": 1
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 1,
+      "wildShapeSwim": true,
+      "wildShapeFly": true
+    },
+    "index": "druid-17",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-18": {
+    "level": 18,
+    "abilityScoreBonuses": 4,
+    "profBonus": 6,
+    "features": [
+      {
+        "index": "druid-timeless-body",
+        "name": "Timeless Body"
+      },
+      {
+        "index": "beast-spells",
+        "name": "Beast Spells"
+      }
+    ],
+    "spellcasting": {
+      "cantripsKnown": 4,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 3,
+      "spellSlotsLevel4": 3,
+      "spellSlotsLevel5": 3,
+      "spellSlotsLevel6": 1,
+      "spellSlotsLevel7": 1,
+      "spellSlotsLevel8": 1,
+      "spellSlotsLevel9": 1
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 1,
+      "wildShapeSwim": true,
+      "wildShapeFly": true
+    },
+    "index": "druid-18",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-19": {
+    "level": 19,
+    "abilityScoreBonuses": 5,
+    "profBonus": 6,
+    "features": [
+      {
+        "index": "druid-ability-score-improvement-5",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "spellcasting": {
+      "cantripsKnown": 4,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 3,
+      "spellSlotsLevel4": 3,
+      "spellSlotsLevel5": 3,
+      "spellSlotsLevel6": 2,
+      "spellSlotsLevel7": 1,
+      "spellSlotsLevel8": 1,
+      "spellSlotsLevel9": 1
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 1,
+      "wildShapeSwim": true,
+      "wildShapeFly": true
+    },
+    "index": "druid-19",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "druid-20": {
+    "level": 20,
+    "abilityScoreBonuses": 5,
+    "profBonus": 6,
+    "features": [
+      {
+        "index": "archdruid",
+        "name": "Archdruid"
+      }
+    ],
+    "spellcasting": {
+      "cantripsKnown": 4,
+      "spellSlotsLevel1": 4,
+      "spellSlotsLevel2": 3,
+      "spellSlotsLevel3": 3,
+      "spellSlotsLevel4": 3,
+      "spellSlotsLevel5": 3,
+      "spellSlotsLevel6": 2,
+      "spellSlotsLevel7": 2,
+      "spellSlotsLevel8": 1,
+      "spellSlotsLevel9": 1
+    },
+    "classSpecific": {
+      "wildShapeMaxCr": 1,
+      "wildShapeSwim": true,
+      "wildShapeFly": true
+    },
+    "index": "druid-20",
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    }
+  },
+  "land-2": {
+    "level": 2,
+    "features": [
+      {
+        "index": "bonus-cantrip",
+        "name": "Bonus Cantrip"
+      },
+      {
+        "index": "natural-recovery",
+        "name": "Natural Recovery"
+      }
+    ],
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    },
+    "subclass": {
+      "index": "land",
+      "name": "Land"
+    },
+    "index": "land-2"
+  },
+  "land-6": {
+    "level": 6,
+    "features": [
+      {
+        "index": "druid-lands-stride",
+        "name": "Land's Stride"
+      }
+    ],
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    },
+    "subclass": {
+      "index": "land",
+      "name": "Land"
+    },
+    "index": "land-6"
+  },
+  "land-10": {
+    "level": 10,
+    "features": [
+      {
+        "index": "natures-ward",
+        "name": "Nature's Ward"
+      }
+    ],
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    },
+    "subclass": {
+      "index": "land",
+      "name": "Land"
+    },
+    "index": "land-10"
+  },
+  "land-14": {
+    "level": 14,
+    "features": [
+      {
+        "index": "natures-sanctuary",
+        "name": "Nature's Sanctuary"
+      }
+    ],
+    "class": {
+      "index": "druid",
+      "name": "Druid"
+    },
+    "subclass": {
+      "index": "land",
+      "name": "Land"
+    },
+    "index": "land-14"
+  }
+}

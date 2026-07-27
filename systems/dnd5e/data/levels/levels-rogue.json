@@ -1,0 +1,526 @@
+{
+  "rogue-1": {
+    "level": 1,
+    "abilityScoreBonuses": 0,
+    "profBonus": 2,
+    "features": [
+      {
+        "index": "rogue-expertise-1",
+        "name": "Expertise"
+      },
+      {
+        "index": "sneak-attack",
+        "name": "Sneak Attack"
+      },
+      {
+        "index": "thieves-cant",
+        "name": "Thieves' Cant"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 1,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-1",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-2": {
+    "level": 2,
+    "abilityScoreBonuses": 0,
+    "profBonus": 2,
+    "features": [
+      {
+        "index": "cunning-action",
+        "name": "Cunning Action"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 1,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-2",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-3": {
+    "level": 3,
+    "abilityScoreBonuses": 0,
+    "profBonus": 2,
+    "features": [
+      {
+        "index": "roguish-archetype",
+        "name": "Roguish Archetype"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 2,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-3",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-4": {
+    "level": 4,
+    "abilityScoreBonuses": 1,
+    "profBonus": 2,
+    "features": [
+      {
+        "index": "rogue-ability-score-improvement-1",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 2,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-4",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-5": {
+    "level": 5,
+    "abilityScoreBonuses": 1,
+    "profBonus": 3,
+    "features": [
+      {
+        "index": "uncanny-dodge",
+        "name": "Uncanny Dodge"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 3,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-5",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-6": {
+    "level": 6,
+    "abilityScoreBonuses": 1,
+    "profBonus": 3,
+    "features": [
+      {
+        "index": "rogue-expertise-2",
+        "name": "Expertise"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 3,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-6",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-7": {
+    "level": 7,
+    "abilityScoreBonuses": 1,
+    "profBonus": 3,
+    "features": [
+      {
+        "index": "rogue-evasion",
+        "name": "Evasion"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 4,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-7",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-8": {
+    "level": 8,
+    "abilityScoreBonuses": 2,
+    "profBonus": 3,
+    "features": [
+      {
+        "index": "rogue-ability-score-improvement-2",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 4,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-8",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-9": {
+    "level": 9,
+    "abilityScoreBonuses": 2,
+    "profBonus": 4,
+    "features": [
+      {
+        "index": "roguish-archetype-improvement-1",
+        "name": "Roguish Archetype feature"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 5,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-9",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-10": {
+    "level": 10,
+    "abilityScoreBonuses": 3,
+    "profBonus": 4,
+    "features": [
+      {
+        "index": "rogue-ability-score-improvement-3",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 5,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-10",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-11": {
+    "level": 11,
+    "abilityScoreBonuses": 2,
+    "profBonus": 4,
+    "features": [
+      {
+        "index": "reliable-talent",
+        "name": "Reliable Talent"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 6,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-11",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-12": {
+    "level": 12,
+    "abilityScoreBonuses": 4,
+    "profBonus": 4,
+    "features": [
+      {
+        "index": "rogue-ability-score-improvement-4",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 6,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-12",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-13": {
+    "level": 13,
+    "abilityScoreBonuses": 3,
+    "profBonus": 5,
+    "features": [
+      {
+        "index": "roguish-archetype-improvement-2",
+        "name": "Roguish Archetype feature"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 7,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-13",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-14": {
+    "level": 14,
+    "abilityScoreBonuses": 3,
+    "profBonus": 5,
+    "features": [
+      {
+        "index": "blindsense",
+        "name": "Blindsense"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 7,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-14",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-15": {
+    "level": 15,
+    "abilityScoreBonuses": 3,
+    "profBonus": 5,
+    "features": [
+      {
+        "index": "slippery-mind",
+        "name": "Slippery Mind"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 8,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-15",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-16": {
+    "level": 16,
+    "abilityScoreBonuses": 5,
+    "profBonus": 5,
+    "features": [
+      {
+        "index": "rogue-ability-score-improvement-5",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 8,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-16",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-17": {
+    "level": 17,
+    "abilityScoreBonuses": 4,
+    "profBonus": 6,
+    "features": [
+      {
+        "index": "roguish-archetype-improvement-3",
+        "name": "Roguish Archetype feature"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 9,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-17",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-18": {
+    "level": 18,
+    "abilityScoreBonuses": 4,
+    "profBonus": 6,
+    "features": [
+      {
+        "index": "elusive",
+        "name": "Elusive"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 9,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-18",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-19": {
+    "level": 19,
+    "abilityScoreBonuses": 6,
+    "profBonus": 6,
+    "features": [
+      {
+        "index": "rogue-ability-score-improvement-6",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 10,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-19",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "rogue-20": {
+    "level": 20,
+    "abilityScoreBonuses": 5,
+    "profBonus": 6,
+    "features": [
+      {
+        "index": "stroke-of-luck",
+        "name": "Stroke of Luck"
+      }
+    ],
+    "classSpecific": {
+      "sneakAttack": {
+        "diceCount": 10,
+        "diceValue": 6
+      }
+    },
+    "index": "rogue-20",
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    }
+  },
+  "thief-3": {
+    "level": 3,
+    "features": [
+      {
+        "index": "fast-hands",
+        "name": "Fast Hands"
+      },
+      {
+        "index": "second-story-work",
+        "name": "Second-Story Work"
+      }
+    ],
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    },
+    "subclass": {
+      "index": "thief",
+      "name": "Thief"
+    },
+    "index": "thief-3"
+  },
+  "thief-9": {
+    "level": 9,
+    "features": [
+      {
+        "index": "supreme-sneak",
+        "name": "Supreme Sneak"
+      }
+    ],
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    },
+    "subclass": {
+      "index": "thief",
+      "name": "Thief"
+    },
+    "index": "thief-9"
+  },
+  "thief-13": {
+    "level": 13,
+    "features": [
+      {
+        "index": "use-magic-device",
+        "name": "Use Magic Device"
+      }
+    ],
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    },
+    "subclass": {
+      "index": "thief",
+      "name": "Thief"
+    },
+    "index": "thief-13"
+  },
+  "thief-17": {
+    "level": 17,
+    "features": [
+      {
+        "index": "thiefs-reflexes",
+        "name": "Thief's Reflexes"
+      }
+    ],
+    "class": {
+      "index": "rogue",
+      "name": "Rogue"
+    },
+    "subclass": {
+      "index": "thief",
+      "name": "Thief"
+    },
+    "index": "thief-17"
+  }
+}

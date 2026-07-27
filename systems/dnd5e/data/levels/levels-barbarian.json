@@ -1,0 +1,506 @@
+{
+  "barbarian-1": {
+    "level": 1,
+    "abilityScoreBonuses": 0,
+    "profBonus": 2,
+    "features": [
+      {
+        "index": "rage",
+        "name": "Rage"
+      },
+      {
+        "index": "barbarian-unarmored-defense",
+        "name": "Unarmored Defense"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 2,
+      "rageDamageBonus": 2,
+      "brutalCriticalDice": 0
+    },
+    "index": "barbarian-1",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-2": {
+    "level": 2,
+    "abilityScoreBonuses": 0,
+    "profBonus": 2,
+    "features": [
+      {
+        "index": "reckless-attack",
+        "name": "Reckless Attack"
+      },
+      {
+        "index": "danger-sense",
+        "name": "Danger Sense"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 2,
+      "rageDamageBonus": 2,
+      "brutalCriticalDice": 0
+    },
+    "index": "barbarian-2",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-3": {
+    "level": 3,
+    "abilityScoreBonuses": 0,
+    "profBonus": 2,
+    "features": [
+      {
+        "index": "primal-path",
+        "name": "Primal Path"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 3,
+      "rageDamageBonus": 2,
+      "brutalCriticalDice": 0
+    },
+    "index": "barbarian-3",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-4": {
+    "level": 4,
+    "abilityScoreBonuses": 1,
+    "profBonus": 2,
+    "features": [
+      {
+        "index": "barbarian-ability-score-improvement-1",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 3,
+      "rageDamageBonus": 2,
+      "brutalCriticalDice": 0
+    },
+    "index": "barbarian-4",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-5": {
+    "level": 5,
+    "abilityScoreBonuses": 1,
+    "profBonus": 3,
+    "features": [
+      {
+        "index": "barbarian-extra-attack",
+        "name": "Extra Attack"
+      },
+      {
+        "index": "fast-movement",
+        "name": "Fast Movement"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 3,
+      "rageDamageBonus": 2,
+      "brutalCriticalDice": 0
+    },
+    "index": "barbarian-5",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-6": {
+    "level": 6,
+    "abilityScoreBonuses": 1,
+    "profBonus": 3,
+    "features": [
+      {
+        "index": "primal-path-improvement-1",
+        "name": "Path feature"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 4,
+      "rageDamageBonus": 2,
+      "brutalCriticalDice": 0
+    },
+    "index": "barbarian-6",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-7": {
+    "level": 7,
+    "abilityScoreBonuses": 1,
+    "profBonus": 3,
+    "features": [
+      {
+        "index": "feral-instinct",
+        "name": "Feral Instinct"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 4,
+      "rageDamageBonus": 2,
+      "brutalCriticalDice": 0
+    },
+    "index": "barbarian-7",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-8": {
+    "level": 8,
+    "abilityScoreBonuses": 2,
+    "profBonus": 3,
+    "features": [
+      {
+        "index": "barbarian-ability-score-improvement-2",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 4,
+      "rageDamageBonus": 2,
+      "brutalCriticalDice": 0
+    },
+    "index": "barbarian-8",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-9": {
+    "level": 9,
+    "abilityScoreBonuses": 2,
+    "profBonus": 4,
+    "features": [
+      {
+        "index": "brutal-critical-1-die",
+        "name": "Brutal Critical (1 die)"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 4,
+      "rageDamageBonus": 3,
+      "brutalCriticalDice": 1
+    },
+    "index": "barbarian-9",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-10": {
+    "level": 10,
+    "abilityScoreBonuses": 2,
+    "profBonus": 4,
+    "features": [
+      {
+        "index": "primal-path-improvement-2",
+        "name": "Path feature"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 4,
+      "rageDamageBonus": 3,
+      "brutalCriticalDice": 1
+    },
+    "index": "barbarian-10",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-11": {
+    "level": 11,
+    "abilityScoreBonuses": 2,
+    "profBonus": 4,
+    "features": [
+      {
+        "index": "relentless-rage",
+        "name": "Relentless Rage"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 4,
+      "rageDamageBonus": 3,
+      "brutalCriticalDice": 1
+    },
+    "index": "barbarian-11",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-12": {
+    "level": 12,
+    "abilityScoreBonuses": 3,
+    "profBonus": 4,
+    "features": [
+      {
+        "index": "barbarian-ability-score-improvement-3",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 5,
+      "rageDamageBonus": 3,
+      "brutalCriticalDice": 1
+    },
+    "index": "barbarian-12",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-13": {
+    "level": 13,
+    "abilityScoreBonuses": 3,
+    "profBonus": 5,
+    "features": [
+      {
+        "index": "brutal-critical-2-dice",
+        "name": "Brutal Critical (2 dice)"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 5,
+      "rageDamageBonus": 3,
+      "brutalCriticalDice": 2
+    },
+    "index": "barbarian-13",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-14": {
+    "level": 14,
+    "abilityScoreBonuses": 3,
+    "profBonus": 5,
+    "features": [
+      {
+        "index": "primal-path-improvement-3",
+        "name": "Path feature"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 5,
+      "rageDamageBonus": 3,
+      "brutalCriticalDice": 2
+    },
+    "index": "barbarian-14",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-15": {
+    "level": 15,
+    "abilityScoreBonuses": 3,
+    "profBonus": 5,
+    "features": [
+      {
+        "index": "persistent-rage",
+        "name": "Persistent Rage"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 5,
+      "rageDamageBonus": 3,
+      "brutalCriticalDice": 2
+    },
+    "index": "barbarian-15",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-16": {
+    "level": 16,
+    "abilityScoreBonuses": 4,
+    "profBonus": 5,
+    "features": [
+      {
+        "index": "barbarian-ability-score-improvement-4",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 5,
+      "rageDamageBonus": 4,
+      "brutalCriticalDice": 2
+    },
+    "index": "barbarian-16",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-17": {
+    "level": 17,
+    "abilityScoreBonuses": 4,
+    "profBonus": 6,
+    "features": [
+      {
+        "index": "brutal-critical-3-dice",
+        "name": "Brutal Critical (3 dice)"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 6,
+      "rageDamageBonus": 4,
+      "brutalCriticalDice": 3
+    },
+    "index": "barbarian-17",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-18": {
+    "level": 18,
+    "abilityScoreBonuses": 4,
+    "profBonus": 6,
+    "features": [
+      {
+        "index": "indomitable-might",
+        "name": "Indomitable Might"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 6,
+      "rageDamageBonus": 4,
+      "brutalCriticalDice": 3
+    },
+    "index": "barbarian-18",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-19": {
+    "level": 19,
+    "abilityScoreBonuses": 5,
+    "profBonus": 6,
+    "features": [
+      {
+        "index": "barbarian-ability-score-improvement-5",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 6,
+      "rageDamageBonus": 4,
+      "brutalCriticalDice": 3
+    },
+    "index": "barbarian-19",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "barbarian-20": {
+    "level": 20,
+    "abilityScoreBonuses": 5,
+    "profBonus": 6,
+    "features": [
+      {
+        "index": "primal-champion",
+        "name": "Primal Champion"
+      }
+    ],
+    "classSpecific": {
+      "rageCount": 9999,
+      "rageDamageBonus": 4,
+      "brutalCriticalDice": 3
+    },
+    "index": "barbarian-20",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    }
+  },
+  "berserker-3": {
+    "level": 3,
+    "features": [
+      {
+        "index": "frenzy",
+        "name": "Frenzy"
+      }
+    ],
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    },
+    "subclass": {
+      "index": "berserker",
+      "name": "Berserker"
+    },
+    "index": "berserker-3"
+  },
+  "berserker-6": {
+    "level": 6,
+    "features": [
+      {
+        "index": "mindless-rage",
+        "name": "Mindless Rage"
+      }
+    ],
+    "index": "berserker-6",
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    },
+    "subclass": {
+      "index": "berserker",
+      "name": "Berserker"
+    }
+  },
+  "berserker-10": {
+    "level": 10,
+    "features": [
+      {
+        "index": "intimidating-presence",
+        "name": "Intimidating Presence"
+      }
+    ],
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    },
+    "subclass": {
+      "index": "berserker",
+      "name": "Berserker"
+    },
+    "index": "berserker-10"
+  },
+  "berserker-14": {
+    "level": 14,
+    "features": [
+      {
+        "index": "retaliation",
+        "name": "Retaliation"
+      }
+    ],
+    "class": {
+      "index": "barbarian",
+      "name": "Barbarian"
+    },
+    "subclass": {
+      "index": "berserker",
+      "name": "Berserker"
+    },
+    "index": "berserker-14"
+  }
+}

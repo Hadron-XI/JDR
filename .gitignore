@@ -3,3 +3,4 @@
 *.key
 config/secrets.*
 data/*
+docs/*

@@ -15,6 +15,9 @@
     <!-- Les cartes joueurs sont générées dynamiquement par game.js -->
     <section class="players" id="players-section"></section>
 
+    <!-- Ordre d'initiative et tour actif (dnd5e uniquement, généré par game.js) -->
+    <section id="combat-status" class="combat-status" hidden></section>
+
     <main class="log" id="log" aria-live="polite"></main>
 
     <p id="gm-thinking" class="gm-thinking" hidden aria-live="polite">
@@ -41,11 +44,31 @@
         autocomplete="off"
         maxlength="500"
       />
+      <select id="spell-select" title="Lancer un sort connu (optionnel)">
+        <option value="">— Aucun sort —</option>
+      </select>
+      <select id="spell-slot-select" title="Niveau d'emplacement" disabled></select>
+      <select id="smite-select" title="Châtiment Divin (Paladin — dépense un emplacement sur une attaque à l'arme)" hidden>
+        <option value="">— Châtiment Divin —</option>
+      </select>
+      <select id="loh-target-select" title="Apposition des mains — cible" hidden>
+        <option value="">— Apposition des mains —</option>
+      </select>
+      <input id="loh-amount-input" type="number" min="1" title="Apposition des mains — PV à restaurer" hidden style="width: 4em" />
+      <label id="channel-divinity-label" hidden>
+        <input type="checkbox" id="channel-divinity-check" /> Conduit Divin
+      </label>
+      <label id="hide-bonus-action-label" title="Action rusée — Se cacher (action bonus, phase 21)" hidden>
+        <input type="checkbox" id="hide-bonus-action-check" /> Se cacher (bonus)
+      </label>
       <button type="submit">Envoyer</button>
     </form>
 
     <footer class="footer">
       <span id="who"></span>
+      <button id="rest-short" class="log-toggle" type="button" hidden>🏕️ Repos court</button>
+      <button id="rest-long" class="log-toggle" type="button" hidden>🌙 Repos long</button>
+      <button id="sheet-toggle" class="log-toggle" type="button" hidden>📋 Fiche</button>
       <button id="inventory-toggle" class="log-toggle" type="button">🎒 Inventaire</button>
       <button id="log-toggle" class="log-toggle" type="button">📜 Log</button>
       <button id="reset" class="reset" type="button">Reset</button>
@@ -67,16 +90,20 @@
         <span>🎒 Inventaire</span>
         <button id="inventory-close" class="history-close" type="button" aria-label="Fermer">✕</button>
       </div>
-      <nav class="inventory-tabs" id="inventory-tabs">
-        <button class="inventory-tab active" data-cat="arme" type="button">Armes</button>
-        <button class="inventory-tab" data-cat="armure" type="button">Armures</button>
-        <button class="inventory-tab" data-cat="anneau" type="button">Anneaux/Amulettes</button>
-        <button class="inventory-tab" data-cat="potion-nourriture" type="button">Potions/Nourriture</button>
-        <button class="inventory-tab" data-cat="parchemin" type="button">Parchemins</button>
-      </nav>
+      <nav class="inventory-tabs" id="inventory-tabs"><!-- construits dynamiquement par game.js selon le système actif --></nav>
       <div id="inventory-content" class="inventory-content"></div>
     </aside>
     <div id="inventory-overlay" class="inventory-overlay"></div>
+
+    <!-- Panneau latéral : fiche de personnage (dnd5e uniquement) -->
+    <aside id="sheet-panel" class="history-panel" aria-label="Fiche de personnage">
+      <div class="history-header">
+        <span>📋 Fiche de personnage</span>
+        <button id="sheet-close" class="history-close" type="button" aria-label="Fermer">✕</button>
+      </div>
+      <div id="sheet-content" class="history-content sheet-content"></div>
+    </aside>
+    <div id="sheet-overlay" class="history-overlay"></div>
 
     <!-- Modale de confirmation : offre d'objet ("Utiliser sur") -->
     <div id="item-offer-modal" class="item-offer-modal" hidden>
@@ -86,6 +113,20 @@
           <button id="item-offer-accept" class="item-offer-accept" type="button">Accepter</button>
           <button id="item-offer-decline" class="item-offer-decline" type="button">Refuser</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Modale de résolution de montée de niveau (dnd5e, phase 10) — le
+         contenu (§PV/sous-classe/sorts/échange/ASI) est construit
+         dynamiquement en JS selon le pending reçu, comme #sheet-content. -->
+    <div id="level-up-modal" class="level-up-modal" hidden>
+      <div class="level-up-box">
+        <h3 id="level-up-title">Montée de niveau</h3>
+        <form id="level-up-form">
+          <div id="level-up-content"></div>
+          <p id="level-up-error" class="level-up-error"></p>
+          <button type="submit">Valider</button>
+        </form>
       </div>
     </div>
 

@@ -1,10 +1,30 @@
 // État du jeu en mémoire RAM.
 // Stubs de persistance prêts pour MongoDB / fichier JSON ultérieurement.
 
-const { SCENARIOS, CLASSES } = require("./scenario");
+const path = require("path");
+const legerSystem = require("./systems/leger");
+const db = require("./db");
+const dnd5eRules = require("./systems/dnd5e/rules-engine");
+const dnd5eData = require("./systems/dnd5e/data");
+
+const CLASSES = legerSystem.getClasses();
 
 // Palette de couleurs assignées aux joueurs dans l'ordre de création.
 const PLAYER_COLORS = ["#b94a3a", "#4a6db9", "#4ab94a", "#c8a020", "#9b4ab9", "#4ab9b9"];
+
+// Combat inactif par défaut — voir docs/adr/systemes_jeu_multiples/04-phase-4-combat.md.
+function freshCombat() {
+  return {
+    active: false,
+    round: 0,
+    participants: [],
+    order: [],
+    currentIndex: 0,
+    sneakAttackUsedThisTurn: false,
+    savageAttackerUsedThisTour: false,
+    bonusActionUsedThisTurn: false, // fondation économie d'action bonus (phase 21)
+  };
+}
 
 function freshState() {
   return {
@@ -19,6 +39,19 @@ function freshState() {
     pendingRollFor: null, // { player } si le MJ a demandé un jet
     pendingItemOffer: null, // { fromPlayer, toPlayer, instanceId, itemId } si une potion attend confirmation de la cible
     lastEvent: null,
+    systemId: null,     // "dnd5e" une fois une campagne chargée via loadCampaign(), sinon null (système léger)
+    campaignId: null,   // id de la campagne active (table `campaigns`), ou null
+    pendingLevelUp: {},  // { [playerSlug]: {...} } — voir checkLevelUp()
+    combat: freshCombat(), // machine à états de combat (dnd5e uniquement) — voir startCombat()
+    // Compteur de repos courts restants avant un repos long — compteur de
+    // partie, pas par personnage, donc jamais persisté en base (voir
+    // docs/adr/systemes_jeu_multiples/09-phase-9-repos.md) : repart à 2 à
+    // chaque resetState()/loadCampaign() via freshState(), sans code dédié.
+    shortRestsRemaining: 2,
+    pendingTarget: null, // { playerId } — cible désignée par [CIBLE:...] pendant un tour de monstre, consommée par resolveMonsterTurn (gm.js)
+    pendingPlayerAttack: null, // { targetId } — monstre désigné par [CIBLE:...] pendant le tour d'un joueur, consommé par resolvePlayerAttack (gm.js)
+    pendingPlayerSpellTargets: null, // [monsterId, ...] — monstres désignés par [CIBLES:...] (sort à jet de sauvegarde) pendant le tour d'un joueur, consommé par resolvePlayerSpellSave (gm.js)
+    freeAction: false, // dnd5e uniquement — le MJ a tagué [TOUR LIBRE] : l'action en cours (question/observation) ne termine pas le tour de combat
   };
 }
 
@@ -51,18 +84,44 @@ function nextInstanceId(player, itemId) {
 function resetState() {
   const next = freshState();
   next.configured = gameState.configured;
+  // systemId/campaignId doivent survivre au reset — freshState() les remet à
+  // null par défaut (système léger), ce qui routait un reset dnd5e vers le
+  // prompt système léger et faisait planter buildLegerSystemPrompt() sur des
+  // joueurs sans `.stats` (les joueurs dnd5e ont `.abilityScores`).
+  next.systemId = gameState.systemId;
+  next.campaignId = gameState.campaignId;
   // Cloner les joueurs et remettre PV + alive à leur valeur initiale.
   next.players = structuredClone(gameState.players);
   for (const p of Object.values(next.players)) {
     p.hp = p.maxHp;
     p.alive = true;
+    p.dying = false;
+    p.stable = false;
+    p.deathSaves = { successes: 0, failures: 0 };
     // Remettre l'inventaire au kit de départ de la classe (le butin ramassé
-    // en jeu ne doit pas survivre à un reset).
-    const kit = CLASSES[p.classId]?.startingKit || [];
-    const { inventory, inventorySeq } = buildStartingInventory(kit);
-    p.inventory = inventory;
-    p.inventorySeq = inventorySeq;
+    // en jeu ne doit pas survivre à un reset) — système léger uniquement :
+    // CLASSES ici est le catalogue léger (legerSystem.getClasses()), les
+    // classes dnd5e n'y figurent pas et n'ont pas de notion de startingKit
+    // (leur équipement initial vient du fichier de campagne, pas d'un
+    // catalogue de classes) — un reset dnd5e laisse donc l'inventaire intact.
+    if (gameState.systemId !== "dnd5e") {
+      const kit = CLASSES[p.classId]?.startingKit || [];
+      const { inventory, inventorySeq } = buildStartingInventory(kit);
+      p.inventory = inventory;
+      p.inventorySeq = inventorySeq;
+    }
   }
+  Object.keys(gameState).forEach((key) => delete gameState[key]);
+  Object.assign(gameState, next);
+}
+
+// Réinitialisation complète (contrairement à resetState(), qui garde la
+// config/joueurs) — utilisée quand la campagne active est supprimée
+// (DELETE /admin/campaigns/:id) pour retomber sur un état "non configuré"
+// plutôt que de laisser gameState pointer vers une campagne qui n'existe
+// plus en base.
+function clearState() {
+  const next = freshState();
   Object.keys(gameState).forEach((key) => delete gameState[key]);
   Object.assign(gameState, next);
 }
@@ -78,7 +137,7 @@ function setupPlayers(configs, scenario) {
   for (const c of configs) {
     const kit = CLASSES[c.classId]?.startingKit || [];
     const { inventory, inventorySeq } = buildStartingInventory(kit);
-    next.players[c.id] = { ...c, alive: true, inventory, inventorySeq };
+    next.players[c.id] = { ...c, alive: true, inventory, inventorySeq, concentration: null };
   }
   Object.keys(gameState).forEach((key) => delete gameState[key]);
   Object.assign(gameState, next);
@@ -106,9 +165,627 @@ function restoreState(savedState) {
   Object.assign(gameState, next);
 }
 
+// --- Campagnes D&D 5E persistantes ------------------------------------------
+// Voir docs/adr/systemes_jeu_multiples/03-phase-3-persistance-campagne.md.
+// Le serveur reste limité à une seule partie active à la fois (gameState
+// demeure un singleton RAM) — charger une campagne recharge simplement ce
+// singleton depuis les tables `campaigns`/`campaign_characters` plutôt que
+// depuis un fichier de sauvegarde brut (`saves`, qui reste le filet
+// anti-crash du système léger, inchangé).
+
+// Recalcule inventorySeq à partir d'un inventaire persisté (les instanceId
+// suivent la convention `${itemId}-${n}` posée par buildStartingInventory/nextInstanceId).
+function seqFromInventory(inventory) {
+  let max = 0;
+  for (const item of inventory) {
+    const match = /-(\d+)$/.exec(item.instanceId || "");
+    if (match) max = Math.max(max, parseInt(match[1], 10));
+  }
+  return max + 1;
+}
+
+function isInCombat() {
+  return gameState.combat.active;
+}
+
+// Détecte un franchissement de seuil d'XP et, hors combat, ouvre le choix de
+// montée de niveau (gameState.pendingLevelUp[playerSlug]). Idempotente : ne
+// fait rien si le système actif n'est pas dnd5e, si aucun seuil n'est
+// franchi, ou si un choix est déjà en attente pour ce joueur. Un seul palier
+// à la fois même en cas de saut multi-niveaux (voir POST /level-up qui la
+// rappelle après résolution).
+function checkLevelUp(playerSlug) {
+  const player = gameState.players[playerSlug];
+  if (!player || gameState.systemId !== "dnd5e") return false;
+  if (gameState.pendingLevelUp[playerSlug]) return false;
+
+  const eligibleLevel = dnd5eRules.levelForXp(player.xp);
+  if (eligibleLevel <= player.level) return false;
+  if (isInCombat()) return false; // reproposé une fois le combat terminé, voir endCombat()
+
+  const toLevel = player.level + 1;
+  const classInfo = dnd5eData.get("classes")[player.classId];
+  const subclasses = classInfo.subclasses || [];
+  const spellsToLearn = dnd5eRules.spellsLearnedAtLevel(player.classId, player.level, toLevel);
+
+  // Arcanums mystiques (Occultiste, phase 18) : classSpecific.mysticArcanumLevelN
+  // (N=6-9) est un booléen 0/1, pas un compteur — non couvert par
+  // spellsLearnedAtLevel (spellcasting.spellsKnown n'inclut pas les
+  // arcanums). Un palier qui passe de 0 à 1 entre fromLevel et toLevel
+  // débloque le choix d'un sort de ce niveau exact, en plus des sorts
+  // normalement appris.
+  const arcanumLevelsToChoose = [];
+  if (player.classId === "warlock") {
+    const fromEntry = dnd5eData.get("levels")[`warlock-${player.level}`];
+    const toEntry = dnd5eData.get("levels")[`warlock-${toLevel}`];
+    for (const tier of [6, 7, 8, 9]) {
+      const before = fromEntry?.classSpecific?.[`mysticArcanumLevel${tier}`] || 0;
+      const after = toEntry?.classSpecific?.[`mysticArcanumLevel${tier}`] || 0;
+      if (before === 0 && after === 1) arcanumLevelsToChoose.push(tier);
+    }
+  }
+
+  // Invocations occultes (Occultiste, phase 19) : classSpecific.invocationsKnown
+  // est un compteur simple (comme spellcasting.spellsKnown), pas un booléen
+  // 0/1 comme les arcanums ci-dessus — delta direct entre fromLevel et toLevel.
+  let invocationsToChoose = 0;
+  if (player.classId === "warlock") {
+    const fromKnown = dnd5eData.get("levels")[`warlock-${player.level}`]?.classSpecific?.invocationsKnown || 0;
+    const toKnown = dnd5eData.get("levels")[`warlock-${toLevel}`]?.classSpecific?.invocationsKnown || 0;
+    invocationsToChoose = Math.max(0, toKnown - fromKnown);
+  }
+
+  const pending = {
+    playerId: playerSlug,
+    fromLevel: player.level,
+    toLevel,
+    hitDie: classInfo.hitDie,
+    fixedHpGain: Math.floor(classInfo.hitDie / 2) + 1,
+    spellChoiceRequired: spellsToLearn > 0,
+    spellsToLearn,
+    // Arcanums mystiques (Occultiste, phase 18) — distinct de spellsToLearn
+    // ci-dessus, voir le calcul juste avant la construction de cet objet.
+    arcanumChoiceRequired: arcanumLevelsToChoose.length > 0,
+    arcanumLevelsToChoose,
+    // Invocations occultes (Occultiste, phase 19) — distinct des deux
+    // mécanismes ci-dessus.
+    invocationChoiceRequired: invocationsToChoose > 0,
+    invocationsToChoose,
+    // RAW : Barde/Ensorceleur/Occultiste/Rôdeur peuvent échanger un sort
+    // connu à chaque montée de niveau, indépendamment du nombre appris ce
+    // niveau-là (jamais pour le Magicien, dont le grimoire ne fonctionne pas
+    // ainsi, ni pour Clerc/Druide/Paladin, qui préparent au lieu d'apprendre).
+    spellSwapAvailable: dnd5eRules.hasFixedSpellsKnown(player.classId),
+    // Seuil réel lu depuis data/levels.json (ex. Clerc/Ensorceleur/Occultiste
+    // dès le niveau 1, Magicien/Druide au niveau 2) — plus une approximation
+    // "niveau 3" pour tout le monde.
+    subclassChoiceRequired:
+      !player.subclass && subclasses.length > 0 && toLevel >= dnd5eRules.subclassUnlockLevel(player.classId),
+    availableSubclasses: subclasses.length > 0 ? subclasses : null,
+    asiChoiceRequired: dnd5eRules.asiGrantedAtLevel(player.classId, player.level, toLevel) > 0,
+  };
+  gameState.pendingLevelUp[playerSlug] = pending;
+
+  // Persistance immédiate — survit à un crash en plein choix.
+  if (player.campaignCharacterId) {
+    db.upsertCampaignCharacter({
+      id: player.campaignCharacterId,
+      campaignId: gameState.campaignId,
+      playerSlug,
+      name: player.name,
+      class: player.classId,
+      level: player.level,
+      xp: player.xp,
+      hpMax: player.maxHp,
+      hpCurrent: player.hp,
+      inventory: player.inventory,
+      knownSpells: player.knownSpells,
+      subclass: player.subclass,
+      resources: player.resources,
+      abilityScores: player.abilityScores,
+      feats: player.feats || [],
+      invocations: player.invocations || [],
+      // Convention de balise MJ IA anticipée pour le câblage réel en phase 4/5 :
+      // [QUETE_PERSO:id_joueur:terminee] mettra à jour personalQuestStatus.
+      personalQuestStatus: player.personalQuestStatus,
+      source: player.source,
+      pendingLevelUp: pending,
+      ...campaignDeathFields(player),
+    });
+  }
+
+  return true;
+}
+
+// --- Combat (dnd5e) ----------------------------------------------------------
+// Voir docs/adr/systemes_jeu_multiples/04-phase-4-combat.md.
+
+// Classe d'armure d'un joueur à partir de son équipement porté (résolu dans
+// le catalogue dnd5e, pas le catalogue léger) et de son modificateur de DEX.
+function computePlayerArmorClass(player) {
+  const dexScore = player.abilityScores?.dex ?? 10;
+  const equipment = dnd5eData.get("equipment");
+  let armor = null;
+  let hasShield = false;
+  for (const inst of player.inventory || []) {
+    if (!inst.equipped) continue;
+    const item = equipment[inst.itemId];
+    if (!item || item.equipmentCategory?.index !== "armor") continue;
+    if (item.armorCategory === "Shield") hasShield = true;
+    else armor = item;
+  }
+  const ac = dnd5eRules.armorClass({ dexterityScore: dexScore, armor, hasShield });
+  // Défense (style de combat, talent, phase 20) : +1 CA en portant une
+  // armure — RAW ne s'applique jamais à mains nues/sans armure (un bouclier
+  // seul ne suffit pas).
+  const defenseBonus = armor !== null && (player.feats || []).includes("defense") ? 1 : 0;
+  return ac + defenseBonus;
+}
+
+// Arme actuellement équipée par un joueur (résolue dans le catalogue dnd5e),
+// ou null s'il n'a aucune arme équipée (attaque à mains nues). S'il a
+// plusieurs armes équipées (versatile/double manche), la première trouvée
+// dans l'inventaire fait foi — cas rare non modélisé plus finement.
+function getEquippedWeapon(player) {
+  const equipment = dnd5eData.get("equipment");
+  for (const inst of player.inventory || []) {
+    if (!inst.equipped) continue;
+    const item = equipment[inst.itemId];
+    if (item?.equipmentCategory?.index === "weapon") return item;
+  }
+  return null;
+}
+
+// Démarre un combat à partir de la partie droite de la balise
+// [COMBAT DEBUT:id_monstre:quantite,...] (ex: "goblin:2,skeleton:1"). Calcule
+// l'initiative en code (1d20 + modificateur de DEX) pour joueurs et monstres,
+// jamais par le MJ IA.
+function startCombat(rawSpec) {
+  const monsters = dnd5eData.get("monsters");
+  const entries = String(rawSpec)
+    .split(",")
+    .map((part) => {
+      const [monsterId, qtyStr] = part.split(":").map((s) => s.trim());
+      return { monsterId, quantity: Math.max(1, parseInt(qtyStr, 10) || 1) };
+    });
+
+  const participants = [];
+  let seq = 1;
+  for (const { monsterId, quantity } of entries) {
+    const monster = monsters[monsterId];
+    if (!monster) continue; // id inconnu — entrée ignorée silencieusement, comme pour [OBJET:...]
+    for (let i = 1; i <= quantity; i++) {
+      participants.push({
+        id: `${monsterId}-${seq++}`,
+        kind: "monster",
+        name: quantity > 1 ? `${monster.name} ${i}` : monster.name,
+        monsterId,
+        initiative: dnd5eRules.rollInitiative(monster.dexterity),
+        hp: monster.hitPoints,
+        hpMax: monster.hitPoints,
+        ac: monster.armorClass?.[0]?.value ?? 10,
+        activeEffects: [], // états/conditions/buffs actifs (phase 16)
+      });
+    }
+  }
+
+  for (const [slug, player] of Object.entries(gameState.players)) {
+    if (!player.alive) continue;
+    participants.push({
+      id: slug,
+      kind: "player",
+      name: player.name,
+      // Alert (talent, phase 20) : ajoute le bonus de maîtrise au jet d'initiative.
+      initiative: dnd5eRules.rollInitiative(player.abilityScores?.dex ?? 10, {
+        alertBonus: (player.feats || []).includes("alert") ? dnd5eRules.proficiencyBonus(player.level) : 0,
+      }),
+      hp: player.hp,
+      hpMax: player.maxHp,
+      ac: computePlayerArmorClass(player),
+      activeEffects: [], // états/conditions/buffs actifs (phase 16)
+    });
+  }
+
+  const order = [...participants].sort((a, b) => b.initiative - a.initiative).map((p) => p.id);
+  gameState.combat = {
+    active: true,
+    round: 1,
+    participants,
+    order,
+    currentIndex: 0,
+    sneakAttackUsedThisTurn: false,
+    savageAttackerUsedThisTour: false,
+    bonusActionUsedThisTurn: false, // fondation économie d'action bonus (phase 21)
+  };
+}
+
+// Retire tous les effets actifs référencés par la concentration d'un joueur
+// (phase 17) de leurs cibles respectives, puis efface l'état de concentration
+// lui-même. Utilisé à la fois quand une nouvelle concentration en remplace une
+// autre (gm.js#parseTags) et quand un jet de sauvegarde de Constitution
+// échoue sur un coup encaissé (applyCombatDamage ci-dessous).
+function breakConcentration(caster) {
+  if (!caster.concentration) return;
+  for (const ref of caster.concentration.effectRefs) {
+    const participant = gameState.combat.participants.find((p) => p.id === ref.participantId);
+    if (participant) {
+      participant.activeEffects = (participant.activeEffects || []).filter((e) => e.id !== ref.effectId);
+    }
+  }
+  caster.concentration = null;
+}
+
+// Applique des dégâts à un participant (joueur ou monstre) et répercute le
+// changement sur gameState.players pour les participants joueurs (seule
+// source persistée/affichée hors du combat). Un joueur déjà à 0 PV (agonisant
+// ou stabilisé) qui encaisse un coup échoue un jet de sauvegarde contre la
+// mort (2 si le coup est critique) au lieu de redescendre sous 0 — voir
+// resolveDeathSave pour l'autre voie d'échec/succès (son propre tour).
+function applyCombatDamage(participantId, amount, { critical = false } = {}) {
+  const participant = gameState.combat.participants.find((p) => p.id === participantId);
+  if (!participant) return null;
+  const player = participant.kind === "player" ? gameState.players[participantId] : null;
+
+  if (player && participant.hp === 0 && (player.dying || player.stable)) {
+    if (player.stable) enterDyingState(player); // un coup ramène un joueur stabilisé à l'agonie
+    registerDeathSaveFailures(player, critical ? 2 : 1);
+    return { downedHit: true, failures: player.deathSaves.failures, dead: !player.alive };
+  }
+
+  participant.hp = Math.max(0, participant.hp - amount);
+  if (player) {
+    player.hp = participant.hp;
+    if (participant.hp === 0) enterDyingState(player);
+  }
+
+  // Concentration (phase 17) : un coup encaissé peut la rompre — jet de
+  // sauvegarde de Constitution résolu en code, jamais par le MJ. DC = moitié
+  // des dégâts encaissés (minimum 10, RAW). Résolu même si le coup rend le
+  // joueur inconscient (simplification assumée : pas de rupture automatique
+  // sur inconscience indépendamment du jet, non demandée par l'ADR).
+  let concentrationCheck = null;
+  if (player && player.concentration && amount > 0) {
+    const dc = Math.max(10, Math.floor(amount / 2));
+    const conMod = dnd5eRules.abilityModifier(player.abilityScores?.con ?? 10);
+    const isProficient = dnd5eData.get("classes")[player.classId]?.savingThrows?.some((s) => s.index === "con");
+    const modifier = conMod + (isProficient ? dnd5eRules.proficiencyBonus(player.level) : 0);
+    const save = dnd5eRules.resolveSavingThrow({ modifier, dc });
+    if (!save.success) breakConcentration(player);
+    concentrationCheck = { dc, modifier, ...save };
+  }
+
+  return { downedHit: false, hp: participant.hp, concentrationCheck };
+}
+
+function getActiveCombatParticipant() {
+  if (!gameState.combat.active) return null;
+  const id = gameState.combat.order[gameState.combat.currentIndex];
+  return gameState.combat.participants.find((p) => p.id === id) || null;
+}
+
+// Un participant à 0 PV ne peut pas jouer son tour : un monstre mort est
+// définitivement hors combat, un joueur mort de même — mais un joueur stable
+// (3 succès aux jets de sauvegarde, voir resolveDeathSave) n'a rien à faire
+// non plus tant qu'il n'est pas soigné, son tour est donc aussi sauté. Un
+// joueur "agonisant" (dying) reste en revanche actionnable : c'est justement
+// son tour qui doit déclencher le jet de sauvegarde contre la mort.
+function isParticipantActionable(participant) {
+  if (!participant) return false;
+  // Un effet actif portant preventsAction (ex. paralyzed, phase 16) empêche
+  // de jouer son tour, quel que soit le type de participant.
+  if (participant.activeEffects?.some((e) => e.mods?.preventsAction)) return false;
+  if (participant.kind === "monster") return participant.hp > 0;
+  const player = gameState.players[participant.id];
+  if (!player || !player.alive) return false;
+  if (player.stable) return false;
+  return true;
+}
+
+// Décompte la durée des effets actifs (phase 16) d'un participant qui
+// redevient actif — un effet à 0 round restant est retiré. Appelé uniquement
+// au début du propre tour d'un participant (pas à chaque avancée
+// intermédiaire), cohérent avec la façon dont 5E décompte réellement
+// ("jusqu'au début de votre prochain tour").
+function decrementActiveEffects(participant) {
+  if (!participant) return;
+  participant.activeEffects = (participant.activeEffects || [])
+    // Un effet consumedOnNextAttack (ex. "caché", phase 21) n'est pas
+    // borné dans le temps — il est retiré à l'usage (voir resolvePlayerAttack),
+    // pas par décompte de rounds, donc jamais décrémenté ici.
+    .map((effect) => (effect.mods?.consumedOnNextAttack ? effect : { ...effect, roundsRemaining: effect.roundsRemaining - 1 }))
+    .filter((effect) => effect.mods?.consumedOnNextAttack || effect.roundsRemaining > 0);
+}
+
+// Nettoie player.concentration (phase 17) si tous les effets qu'elle
+// référence ont naturellement expiré (roundsRemaining à 0, déjà retirés par
+// decrementActiveEffects ci-dessus) — sans quoi player.concentration
+// resterait à pointer vers des effectRefs obsolètes. Vérifie tous les joueurs
+// à chaque appel (pas seulement le participant qui vient de redevenir actif),
+// car les effectRefs d'une même concentration peuvent porter sur plusieurs
+// cibles à des cadences de décompte différentes (ex. Bless sur deux alliés
+// n'ayant pas leur tour au même rythme).
+function clearExpiredConcentrationRefs() {
+  for (const player of Object.values(gameState.players)) {
+    if (!player.concentration) continue;
+    const stillActive = player.concentration.effectRefs.some((ref) => {
+      const participant = gameState.combat.participants.find((p) => p.id === ref.participantId);
+      return participant?.activeEffects?.some((e) => e.id === ref.effectId);
+    });
+    if (!stillActive) player.concentration = null;
+  }
+}
+
+// Passe au participant suivant dans l'ordre d'initiative (boucle et
+// incrémente le round en revenant au début de l'ordre), en sautant les
+// participants qui ne peuvent pas jouer leur tour (voir isParticipantActionable).
+// Si personne n'est actionnable (cas extrême, tout le monde mort/stable), on
+// s'arrête après un tour complet plutôt que de boucler indéfiniment.
+function advanceTurn() {
+  if (!gameState.combat.active || gameState.combat.order.length === 0) return null;
+  gameState.combat.sneakAttackUsedThisTurn = false; // une seule fois par tour (RAW)
+  gameState.combat.savageAttackerUsedThisTour = false; // Savage Attacker (talent, phase 20), même principe
+  gameState.combat.bonusActionUsedThisTurn = false; // fondation économie d'action bonus (phase 21)
+  const steps = gameState.combat.order.length;
+  let next = null;
+  for (let i = 0; i < steps; i++) {
+    gameState.combat.currentIndex += 1;
+    if (gameState.combat.currentIndex >= gameState.combat.order.length) {
+      gameState.combat.currentIndex = 0;
+      gameState.combat.round += 1;
+    }
+    const participant = getActiveCombatParticipant();
+    if (isParticipantActionable(participant)) {
+      next = participant;
+      break;
+    }
+  }
+  if (!next) next = getActiveCombatParticipant();
+  decrementActiveEffects(next);
+  clearExpiredConcentrationRefs();
+  return next;
+}
+
+// --- Mort et agonie (dnd5e) ---------------------------------------------
+// Voir CLAUDE.md / demande utilisateur : un monstre à 0 PV est mort et ne
+// joue plus jamais son tour (isParticipantActionable ci-dessus). Un joueur à
+// 0 PV tombe inconscient et suit le jet de sauvegarde contre la mort D&D 5E :
+// à chaque tour, 1d20 — 10+ = succès, <10 = échec, 1 naturel = 2 échecs, 20
+// naturel = se relève immédiatement avec 1 PV. 3 échecs = mort, 3 succès =
+// stabilisé (inconscient, hors de danger, ne relance plus). Un coup encaissé
+// à 0 PV compte comme un échec automatique (2 si critique) au lieu de
+// redescendre les PV, déjà planchers à 0 — voir applyCombatDamage.
+// Simplification assumée : pas d'avantage aux jets d'attaque contre une
+// cible inconsciente, ni de critique automatique au corps-à-corps (règle 5E
+// omise pour rester dans le scope de la demande).
+
+function enterDyingState(player) {
+  player.dying = true;
+  player.stable = false;
+  player.deathSaves = { successes: 0, failures: 0 };
+}
+
+function clearDeathSaveState(player) {
+  player.dying = false;
+  player.stable = false;
+  player.deathSaves = { successes: 0, failures: 0 };
+}
+
+function registerDeathSaveFailures(player, count) {
+  player.deathSaves.failures += count;
+  if (player.deathSaves.failures >= 3) {
+    player.alive = false;
+    player.dying = false;
+    player.stable = false;
+  }
+}
+
+// Répercute un PV changé côté joueur (hors dégâts de combat, ex. jet de
+// sauvegarde réussi au max) sur son participant de combat, si un combat est en cours.
+function syncCombatParticipantHp(playerId, hp) {
+  if (!gameState.combat.active) return;
+  const participant = gameState.combat.participants.find((p) => p.id === playerId);
+  if (participant) participant.hp = hp;
+}
+
+// Applique un soin à un joueur : plafonne au PV max, lève un éventuel état
+// d'agonie/stabilisation et répercute le changement sur le participant de
+// combat actif. Utilitaire partagé entre l'Apposition des mains (phase 14) et
+// les soins de sort (phase 15) — un seul point de vérité pour ces trois effets.
+function applyHeal(target, amount) {
+  target.hp = Math.min(target.maxHp, target.hp + amount);
+  if (target.dying || target.stable) clearDeathSaveState(target);
+  syncCombatParticipantHp(target.id, target.hp);
+}
+
+// Construit les champs alive/deathState à passer à db.upsertCampaignCharacter
+// (voir game-state.js#loadCampaign pour la lecture symétrique) — factorisé
+// car appelé aux trois points d'écriture de campaign_characters (checkLevelUp
+// ci-dessus, POST /level-up et performAutosave dans server.js).
+function campaignDeathFields(player) {
+  return {
+    alive: player.alive,
+    deathState: { dying: !!player.dying, stable: !!player.stable, deathSaves: player.deathSaves || { successes: 0, failures: 0 } },
+  };
+}
+
+// Résout un jet de sauvegarde contre la mort pour un joueur agonisant
+// (gameState.players[playerId].dying === true), appelé depuis /roll côté
+// serveur avec la valeur du d20 lancé par le joueur — jamais arbitré par le
+// MJ IA. Renvoie null si le joueur n'est pas (ou plus) en train d'agoniser.
+function resolveDeathSave(playerId, rollValue) {
+  const player = gameState.players[playerId];
+  if (!player || !player.dying) return null;
+
+  if (rollValue === 20) {
+    player.hp = 1;
+    player.dying = false;
+    player.stable = false;
+    player.deathSaves = { successes: 0, failures: 0 };
+    syncCombatParticipantHp(playerId, 1);
+    return { outcome: "revive" };
+  }
+
+  if (rollValue < 10) {
+    registerDeathSaveFailures(player, rollValue === 1 ? 2 : 1);
+  } else {
+    player.deathSaves.successes += 1;
+  }
+
+  if (!player.alive) return { outcome: "death" };
+  if (player.deathSaves.successes >= 3) {
+    player.dying = false;
+    player.stable = true;
+    return { outcome: "stabilized" };
+  }
+  return {
+    outcome: rollValue < 10 ? "failure" : "success",
+    successes: player.deathSaves.successes,
+    failures: player.deathSaves.failures,
+  };
+}
+
+// Termine le combat : répartit l'XP des monstres vaincus entre les joueurs
+// survivants (comptabilisée immédiatement), réinitialise gameState.combat,
+// PUIS seulement propose la montée de niveau — jamais en plein round (voir
+// l'articulation avec la phase 3 dans 04-phase-4-combat.md).
+function endCombat() {
+  if (!gameState.combat.active) return;
+  const monsters = dnd5eData.get("monsters");
+  const defeatedXp = gameState.combat.participants
+    .filter((p) => p.kind === "monster" && p.hp <= 0)
+    .reduce((sum, p) => sum + (monsters[p.monsterId]?.xp || 0), 0);
+  const survivingPlayerSlugs = gameState.combat.participants
+    .filter((p) => p.kind === "player" && p.hp > 0)
+    .map((p) => p.id);
+
+  // Un joueur encore agonisant (jets de sauvegarde contre la mort non
+  // résolus) quand le combat se termine narrativement se stabilise
+  // automatiquement — plus aucun tour de combat n'existera ensuite pour
+  // relancer ses jets (voir promptDeathSaveIfNeeded côté serveur), il
+  // resterait sinon bloqué indéfiniment hors de /action. Simplification
+  // assumée : pas de RAW D&D pour ce cas précis, mais évite un blocage.
+  for (const player of Object.values(gameState.players)) {
+    if (player.dying) {
+      player.dying = false;
+      player.stable = true;
+    }
+  }
+
+  if (defeatedXp > 0 && survivingPlayerSlugs.length > 0 && gameState.systemId === "dnd5e") {
+    const share = Math.floor(defeatedXp / survivingPlayerSlugs.length);
+    for (const slug of survivingPlayerSlugs) {
+      if (gameState.players[slug]) gameState.players[slug].xp = (gameState.players[slug].xp || 0) + share;
+    }
+  }
+
+  gameState.combat = freshCombat();
+
+  for (const slug of survivingPlayerSlugs) {
+    checkLevelUp(slug);
+  }
+}
+
+// Troisième voie d'initialisation de gameState, aux côtés de setupPlayers()
+// (nouvelle partie légère) et restoreState() (restauration de secours) :
+// reprise d'une campagne dnd5e persistée en base.
+function loadCampaign(campaignId) {
+  const campaignRow = db.getCampaign(campaignId);
+  if (!campaignRow) {
+    throw new Error(`Campagne introuvable en base : "${campaignId}"`);
+  }
+  const characterRows = db.listCampaignCharacters(campaignId);
+  if (characterRows.length === 0) {
+    throw new Error(`Aucun personnage enregistré pour la campagne "${campaignId}".`);
+  }
+
+  // Contenu narratif toujours relu depuis le fichier, jamais dupliqué en base.
+  const campaignFilePath = path.join(__dirname, "campaigns", `${campaignId}.js`);
+  let campaignFile;
+  try {
+    delete require.cache[require.resolve(campaignFilePath)];
+    campaignFile = require(campaignFilePath);
+  } catch (err) {
+    throw new Error(`Fichier de campagne introuvable ou invalide : ${campaignFilePath} (${err.message})`);
+  }
+
+  const next = freshState();
+  next.configured = true;
+  next.started = false; // comme restoreState() : maybeStartGame() gère la reconnexion
+  next.systemId = "dnd5e";
+  next.campaignId = campaignId;
+  next.objective = campaignFile.objective || "";
+  next.scenario = {
+    title: campaignFile.title,
+    intro: campaignFile.intro,
+    synopsis: campaignFile.synopsis,
+    objective: campaignFile.objective,
+    gmPrompt: campaignFile.gmPrompt,
+  };
+
+  characterRows.forEach((row, index) => {
+    // row.player_slug est un slug du nom ("grondin"), pas l'id du pregen dans
+    // le fichier de campagne ("fighter-test") — voir POST /admin/campaigns
+    // dans server.js, qui slugifie pregen.name pour obtenir playerSlug. Le nom
+    // est donc la seule clé commune fiable entre les deux pour retrouver le
+    // pregen d'origine (abilityScores/personalQuest, non persistés en base).
+    const pregen = (campaignFile.pregens || []).find((pg) => pg.name === row.name);
+    next.players[row.player_slug] = {
+      id: row.player_slug,
+      campaignCharacterId: row.id,
+      name: row.name,
+      classId: row.class,
+      level: row.level,
+      xp: row.xp,
+      hp: row.hp_current,
+      maxHp: row.hp_max,
+      // `alive` est persisté explicitement (colonne dédiée) depuis l'ajout du
+      // jet de sauvegarde contre la mort — un joueur à 0 PV peut être
+      // agonisant ou stabilisé sans être mort. Repli sur l'ancienne déduction
+      // hp>0 pour des lignes créées avant cette colonne (row.alive absent).
+      alive: row.alive !== undefined && row.alive !== null ? !!row.alive : row.hp_current > 0,
+      dying: !!row.deathState?.dying,
+      stable: !!row.deathState?.stable,
+      deathSaves: row.deathState?.deathSaves || { successes: 0, failures: 0 },
+      inventory: row.inventory,
+      inventorySeq: seqFromInventory(row.inventory),
+      knownSpells: row.knownSpells,
+      resources: row.resources || {},
+      subclass: row.subclass || null,
+      // Persisté dans campaign_characters (ability_scores) — repli sur le
+      // pregen du fichier de campagne seulement pour les lignes créées avant
+      // l'ajout de cette colonne. Peut changer après coup depuis la phase 10
+      // (choix d'amélioration de caractéristiques à la montée de niveau).
+      abilityScores: row.abilityScores || pregen?.abilityScores || null,
+      feats: row.feats || [],
+      invocations: row.invocations || [],
+      personalQuest: pregen?.personalQuest || null,
+      personalQuestStatus: row.personal_quest_status,
+      source: row.source,
+      color: PLAYER_COLORS[index % PLAYER_COLORS.length],
+      concentration: null, // état éphémère de combat (phase 17) — jamais persisté en base
+    };
+    if (row.pendingLevelUp) {
+      next.pendingLevelUp[row.player_slug] = row.pendingLevelUp;
+    }
+  });
+
+  Object.keys(gameState).forEach((key) => delete gameState[key]);
+  Object.assign(gameState, next);
+
+  // Couvre le cas où de l'XP a été accordée juste avant un crash, sans que le
+  // seuil ait encore été détecté.
+  for (const playerSlug of Object.keys(gameState.players)) {
+    if (!gameState.pendingLevelUp[playerSlug]) checkLevelUp(playerSlug);
+  }
+
+  db.touchCampaign(campaignId);
+  return gameState;
+}
+
 module.exports = {
   gameState,
   resetState,
+  clearState,
   setupPlayers,
   restoreState,
   saveState,
@@ -116,4 +793,21 @@ module.exports = {
   PLAYER_COLORS,
   buildStartingInventory,
   nextInstanceId,
+  loadCampaign,
+  checkLevelUp,
+  isInCombat,
+  startCombat,
+  endCombat,
+  advanceTurn,
+  applyCombatDamage,
+  getActiveCombatParticipant,
+  computePlayerArmorClass,
+  getEquippedWeapon,
+  enterDyingState,
+  clearDeathSaveState,
+  syncCombatParticipantHp,
+  applyHeal,
+  resolveDeathSave,
+  campaignDeathFields,
+  breakConcentration,
 };

@@ -30,13 +30,26 @@ body {
 
 body {
   display: grid;
-  grid-template-rows: auto auto 1fr auto auto auto;
+  grid-template-rows: auto auto auto 1fr auto auto auto;
   max-width: 960px;
   margin: 0 auto;
   padding: 16px;
   gap: 12px;
   min-height: 100vh;
 }
+
+/* Placement explicite plutôt que le flux implicite de la grille — le panneau
+   de combat (.combat-status) n'est présent dans la grille que lorsqu'il est
+   visible (l'attribut `hidden` l'en retire entièrement) ; sans ces
+   affectations explicites, sa présence/absence décalerait les lignes
+   suivantes, en particulier .log qui doit garder 1fr. */
+.topbar { grid-row: 1; }
+.players { grid-row: 2; }
+.combat-status { grid-row: 3; }
+.log { grid-row: 4; }
+.gm-thinking { grid-row: 5; }
+.dice { grid-row: 6; }
+.action { grid-row: 7; }
 
 .topbar {
   text-align: center;
@@ -132,6 +145,32 @@ body {
   background: var(--hp-low);
 }
 
+.status-badge {
+  display: inline-block;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+}
+
+.status-badge.dying {
+  background: rgba(204, 68, 68, 0.15);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+
+.status-badge.stable {
+  background: rgba(217, 164, 65, 0.15);
+  color: var(--gold);
+  border: 1px solid var(--gold-dim);
+}
+
+.status-badge.dead {
+  background: rgba(0, 0, 0, 0.2);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+}
+
 .stats {
   list-style: none;
   margin: 0;
@@ -145,6 +184,49 @@ body {
 
 .stats b {
   color: var(--text);
+}
+
+/* --- Combat (dnd5e) --- */
+
+.combat-status {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.combat-round {
+  margin: 0 0 6px;
+  font-weight: bold;
+  color: var(--gold);
+}
+
+.combat-order {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.combat-participant {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text-dim);
+}
+
+.combat-participant.active {
+  border-color: var(--gold);
+  color: var(--gold);
+  font-weight: bold;
+}
+
+.combat-participant.down {
+  text-decoration: line-through;
+  opacity: 0.5;
 }
 
 /* --- Log --- */
@@ -215,6 +297,11 @@ body {
   color: var(--gold);
   text-align: center;
   margin: 8px 0;
+}
+
+.roll-prompt.death-save {
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 /* --- Indicateur "le MJ réfléchit" --- */
@@ -324,6 +411,27 @@ body {
   border-color: var(--gold);
 }
 
+.action select {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 10px 8px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.9rem;
+  max-width: 40%;
+}
+
+.action select:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+.action select:disabled {
+  color: var(--text-dim);
+  cursor: not-allowed;
+}
+
 .action button {
   background: var(--gold);
   color: var(--bg);
@@ -385,6 +493,13 @@ body {
 .log-toggle:hover {
   color: var(--gold);
   border-color: var(--gold);
+}
+
+.log-toggle:disabled {
+  color: var(--text-dim);
+  border-color: var(--border);
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 /* --- Panneau historique (drawer latéral) --- */
@@ -617,6 +732,106 @@ body {
   color: var(--text-dim);
 }
 
+/* --- Panneau fiche de personnage (dnd5e) — réutilise .history-panel/-overlay/-header/-close/-content --- */
+
+.sheet-block {
+  margin-bottom: 18px;
+}
+
+.sheet-block h3 {
+  margin: 0 0 2px;
+  color: var(--gold);
+}
+
+.sheet-block h4 {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sheet-sub {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+.sheet-empty {
+  color: var(--text-dim);
+  font-style: italic;
+  text-align: center;
+  margin-top: 24px;
+}
+
+.sheet-abilities,
+.sheet-skills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.sheet-abilities {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.sheet-abilities li,
+.sheet-skills li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--border);
+}
+
+.sheet-skills i {
+  color: var(--text-dim);
+  font-style: normal;
+  font-size: 0.75rem;
+}
+
+.sheet-resources,
+.sheet-spells {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.85rem;
+}
+
+.resource-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.resource-bar {
+  height: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.resource-fill {
+  height: 100%;
+  background: var(--gold-dim);
+  transition: width 0.4s ease;
+}
+
+.sheet-spell-names {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  font-style: italic;
+  margin-top: -4px;
+}
+
 /* Menu contextuel flottant par objet */
 
 .item-context-menu {
@@ -757,6 +972,112 @@ body {
 .item-offer-decline:hover {
   color: var(--text);
   border-color: var(--danger);
+}
+
+/* Modale de résolution de montée de niveau (phase 10) — même fond/overlay que
+   .item-offer-modal, boîte plus large pour un formulaire multi-sections. */
+
+.level-up-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.level-up-modal[hidden] {
+  display: none;
+}
+
+.level-up-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--gold-dim);
+  border-radius: 6px;
+  padding: 20px;
+  width: 90%;
+  max-width: 480px;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.level-up-box h3 {
+  margin: 0 0 14px;
+  color: var(--gold);
+  text-align: center;
+}
+
+.level-up-section {
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.level-up-section:last-of-type {
+  border-bottom: none;
+}
+
+.level-up-section h4 {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.level-up-section label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+
+.level-up-section select {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 6px 8px;
+  color: var(--text);
+  font-family: inherit;
+}
+
+.level-up-section select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.level-up-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+  font-size: 0.9rem;
+}
+
+.level-up-error {
+  color: var(--danger);
+  min-height: 1.2em;
+  margin: 8px 0;
+  font-size: 0.85rem;
+}
+
+#level-up-form > button[type="submit"] {
+  width: 100%;
+  background: var(--gold);
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  padding: 10px;
+  font-family: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+#level-up-form > button[type="submit"]:hover {
+  background: #e8b54c;
 }
 
 @media (max-width: 600px) {

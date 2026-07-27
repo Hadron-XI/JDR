@@ -419,6 +419,83 @@
         text-align: center;
       }
       .interval-row input:focus { outline: none; border-color: var(--gold); }
+
+      /* --- Campagnes dnd5e --- */
+
+      .campaign-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+
+      .campaign-tab {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 7px 14px;
+        color: var(--text-dim);
+        font-family: inherit;
+        font-size: 0.9rem;
+        cursor: pointer;
+      }
+      .campaign-tab.active { border-color: var(--gold); color: var(--gold); background: var(--bg-panel); }
+
+      .roster-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 0;
+        border-bottom: 1px dashed var(--border);
+      }
+      .roster-row:last-child { border-bottom: none; }
+      .roster-name { font-weight: bold; }
+      .roster-meta { color: var(--text-dim); font-size: 0.85rem; }
+
+      .import-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 0;
+        border-top: 1px solid var(--border);
+        margin-top: 10px;
+      }
+      .import-row input[type="file"] {
+        flex: 1;
+        color: var(--text-dim);
+        font-size: 0.85rem;
+      }
+
+      .imported-character {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 0;
+        font-size: 0.9rem;
+      }
+      .imported-character.valid { color: #4ab94a; }
+      .imported-character.invalid { color: var(--danger); }
+
+      .import-errors {
+        color: var(--danger);
+        font-size: 0.82rem;
+        margin: 4px 0 8px;
+        padding-left: 20px;
+      }
+      .import-errors li { margin-bottom: 2px; }
+
+      #campaign-error-msg {
+        color: var(--danger);
+        font-size: 0.9rem;
+        margin-top: 10px;
+        display: none;
+      }
+
+      .resume-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 0;
+        border-bottom: 1px dashed var(--border);
+      }
+      .resume-row:last-child { border-bottom: none; }
+      .resume-name { font-weight: bold; flex: 1; }
+      .resume-meta { color: var(--text-dim); font-size: 0.82rem; }
     </style>
   </head>
   <body>
@@ -438,21 +515,58 @@
     <section class="admin-section" id="setup-section">
       <h2>Nouvelle partie</h2>
 
-      <!-- Sélecteur de scénario -->
-      <div class="scenario-picker" id="scenario-picker">
-        <ul class="scenario-list" id="scenario-list"></ul>
-        <div class="scenario-synopsis" id="scenario-synopsis">
-          <span class="synopsis-placeholder">← Choisissez un scénario</span>
-        </div>
+      <!-- Sélecteur de système -->
+      <div class="field">
+        <label for="system-select">Système</label>
+        <select id="system-select"></select>
       </div>
 
-      <div class="field">
-        <label for="player-count">Nombre de joueurs</label>
-        <input type="number" id="player-count" min="1" max="6" value="2" />
+      <!-- Système léger (flux existant, inchangé) -->
+      <div id="leger-setup">
+        <!-- Sélecteur de scénario -->
+        <div class="scenario-picker" id="scenario-picker">
+          <ul class="scenario-list" id="scenario-list"></ul>
+          <div class="scenario-synopsis" id="scenario-synopsis">
+            <span class="synopsis-placeholder">← Choisissez un scénario</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="player-count">Nombre de joueurs</label>
+          <input type="number" id="player-count" min="1" max="6" value="2" />
+        </div>
+        <div id="player-inputs"></div>
+        <button class="btn-primary" id="setup-btn">Configurer la partie</button>
+        <div id="error-msg"></div>
       </div>
-      <div id="player-inputs"></div>
-      <button class="btn-primary" id="setup-btn">Configurer la partie</button>
-      <div id="error-msg"></div>
+
+      <!-- Système dnd5e : nouvelle campagne ou reprise -->
+      <div id="dnd5e-setup" hidden>
+        <div class="campaign-tabs">
+          <button type="button" class="campaign-tab active" id="campaign-tab-new">Nouvelle campagne</button>
+          <button type="button" class="campaign-tab" id="campaign-tab-resume">Reprendre</button>
+        </div>
+
+        <!-- Nouvelle campagne -->
+        <div id="campaign-new">
+          <div class="scenario-picker" id="campaign-picker">
+            <ul class="scenario-list" id="campaign-list"></ul>
+            <div class="scenario-synopsis" id="campaign-synopsis">
+              <span class="synopsis-placeholder">← Choisissez une campagne</span>
+            </div>
+          </div>
+
+          <div id="campaign-roster"></div>
+          <button class="btn-primary" id="campaign-start-btn">Démarrer la campagne</button>
+          <div id="campaign-error-msg"></div>
+        </div>
+
+        <!-- Reprise de campagne -->
+        <div id="campaign-resume" hidden>
+          <div id="campaign-resume-list"></div>
+          <div id="campaign-resume-empty" class="synopsis-placeholder">Aucune campagne en cours.</div>
+        </div>
+      </div>
     </section>
 
     <!-- Liens joueurs (affiché après configuration) -->

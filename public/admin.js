@@ -8,12 +8,14 @@ let selectedScenarioId = null;
 
 async function init() {
   // Charger les classes, le statut, les sauvegardes et la config autosave en parallèle.
-  const [classesData, scenariosData, status, saves, autosaveConfig] = await Promise.all([
+  const [classesData, scenariosData, status, saves, autosaveConfig, systemsData, campaignsData] = await Promise.all([
     fetch("/api/classes").then((r) => r.json()),
     fetch("/api/scenarios").then((r) => r.json()),
     fetch("/admin/status").then((r) => r.json()),
     fetch("/admin/saves").then((r) => r.json()),
     fetch("/admin/autosave").then((r) => r.json()),
+    fetch("/api/systems").then((r) => r.json()),
+    fetch("/api/campaigns").then((r) => r.json()),
   ]);
 
   classes = classesData;
@@ -23,6 +25,10 @@ async function init() {
   renderStatus(status);
   renderSaves(saves);
   renderAutosaveConfig(autosaveConfig);
+
+  renderSystemSelect(systemsData);
+  renderCampaignList(campaignsData.available || []);
+  renderResumeList(campaignsData.inProgress || []);
 }
 
 // --- Statut ----------------------------------------------------------------
@@ -48,12 +54,17 @@ function renderStatus(status) {
 
   if (status.configured && Object.keys(status.players).length > 0) {
     statusPlayers.innerHTML = Object.values(status.players)
-      .map(
-        (p) =>
-          `<span style="margin-right:12px;">${p.emoji} <strong style="color:${p.color}">${p.name}</strong> (${p.character})</span>`,
-      )
+      .map((p) => `<span style="margin-right:12px;">${statusPlayerLabel(p)}</span>`)
       .join("");
   }
+}
+
+// Libellé d'un joueur pour le statut admin — léger (emoji + nom de classe) ou
+// dnd5e (classe/niveau, ni emoji ni nom de classe humain disponible ici).
+function statusPlayerLabel(p) {
+  const emojiPart = p.emoji ? `${p.emoji} ` : "";
+  const classPart = p.character || (p.classId ? `${p.classId.charAt(0).toUpperCase()}${p.classId.slice(1)} niv. ${p.level ?? 1}` : "");
+  return `${emojiPart}<strong style="color:${p.color}">${p.name}</strong>${classPart ? ` (${classPart})` : ""}`;
 }
 
 // --- Sélecteur de scénario -------------------------------------------------
@@ -225,7 +236,7 @@ function renderUrls(players) {
     const name = document.createElement("span");
     name.className = "player-url-name";
     name.style.color = p.color;
-    name.textContent = `${p.emoji} ${p.name}`;
+    name.textContent = p.emoji ? `${p.emoji} ${p.name}` : p.name;
 
     const link = document.createElement("span");
     link.className = "player-url-link";
@@ -326,6 +337,12 @@ async function refreshSaves() {
   renderSaves(saves);
 }
 
+async function refreshCampaigns() {
+  const data = await fetch("/api/campaigns").then((r) => r.json());
+  renderCampaignList(data.available || []);
+  renderResumeList(data.inProgress || []);
+}
+
 document.getElementById("save-btn").addEventListener("click", async () => {
   const input = document.getElementById("save-name");
   const name = input.value.trim();
@@ -418,6 +435,305 @@ document.getElementById("autosave-apply").addEventListener("click", async () => 
 document.getElementById("autosave-toggle").addEventListener("change", () => {
   document.getElementById("autosave-apply").click();
 });
+
+// --- Sélecteur de système ----------------------------------------------------
+
+function renderSystemSelect(list) {
+  const select = document.getElementById("system-select");
+  select.innerHTML = "";
+  for (const s of list) {
+    const opt = document.createElement("option");
+    opt.value = s.id;
+    opt.textContent = s.label;
+    select.appendChild(opt);
+  }
+}
+
+document.getElementById("system-select").addEventListener("change", (e) => {
+  const isDnd5e = e.target.value === "dnd5e";
+  document.getElementById("leger-setup").hidden = isDnd5e;
+  document.getElementById("dnd5e-setup").hidden = !isDnd5e;
+});
+
+// --- Campagnes dnd5e : onglets ----------------------------------------------
+
+document.getElementById("campaign-tab-new").addEventListener("click", () => switchCampaignTab("new"));
+document.getElementById("campaign-tab-resume").addEventListener("click", () => switchCampaignTab("resume"));
+
+function switchCampaignTab(which) {
+  document.getElementById("campaign-tab-new").classList.toggle("active", which === "new");
+  document.getElementById("campaign-tab-resume").classList.toggle("active", which === "resume");
+  document.getElementById("campaign-new").hidden = which !== "new";
+  document.getElementById("campaign-resume").hidden = which !== "resume";
+}
+
+// --- Campagnes dnd5e : nouvelle campagne ------------------------------------
+
+let selectedCampaign = null;
+// Slugs des personnages déjà importés et enregistrés côté serveur pour la
+// campagne en cours de préparation (voir POST /admin/campaigns/:id/characters/import).
+let importedPlayerSlugs = [];
+
+function renderCampaignList(list) {
+  const ul = document.getElementById("campaign-list");
+  ul.innerHTML = "";
+  for (const c of list) {
+    const li = document.createElement("li");
+    li.className = "scenario-item";
+    li.textContent = c.title;
+    li.dataset.id = c.id;
+    li.addEventListener("click", () => selectCampaign(c));
+    ul.appendChild(li);
+  }
+  if (list.length > 0) {
+    selectCampaign(list[0]);
+  } else {
+    selectedCampaign = null;
+    document.getElementById("campaign-synopsis").innerHTML =
+      '<span class="synopsis-placeholder">Aucune campagne disponible — écrivez un fichier campaigns/&lt;id&gt;.js pour en ajouter une (voir README.md, rubrique "Outils d\'auteur").</span>';
+    document.getElementById("campaign-roster").innerHTML = "";
+  }
+}
+
+function selectCampaign(c) {
+  selectedCampaign = c;
+  document.querySelectorAll("#campaign-list .scenario-item").forEach((el) => {
+    el.classList.toggle("selected", el.dataset.id === c.id);
+  });
+
+  const box = document.getElementById("campaign-synopsis");
+  box.innerHTML = "";
+  const text = document.createElement("span");
+  text.className = "synopsis-text";
+  text.textContent = c.synopsis || "(pas de synopsis)";
+  box.appendChild(text);
+
+  renderCampaignRoster(c);
+}
+
+function renderCampaignRoster(campaign) {
+  importedPlayerSlugs = [];
+  const container = document.getElementById("campaign-roster");
+  container.innerHTML = "";
+
+  const pregenTitle = document.createElement("p");
+  pregenTitle.className = "roster-meta";
+  pregenTitle.textContent = "Personnages préconstruits :";
+  container.appendChild(pregenTitle);
+
+  for (const pg of campaign.pregens || []) {
+    const row = document.createElement("label");
+    row.className = "roster-row";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = pg.id;
+    checkbox.className = "pregen-checkbox";
+
+    const name = document.createElement("span");
+    name.className = "roster-name";
+    name.textContent = pg.name;
+
+    const meta = document.createElement("span");
+    meta.className = "roster-meta";
+    meta.textContent = `${pg.class} niveau ${pg.level}`;
+
+    row.appendChild(checkbox);
+    row.appendChild(name);
+    row.appendChild(meta);
+    container.appendChild(row);
+  }
+
+  const importSection = document.createElement("div");
+  importSection.className = "import-row";
+
+  const fileInput = document.createElement("input");
+  fileInput.type = "file";
+  fileInput.accept = ".json";
+
+  const importBtn = document.createElement("button");
+  importBtn.type = "button";
+  importBtn.className = "btn-small";
+  importBtn.textContent = "Importer un personnage";
+  importBtn.addEventListener("click", () => importCharacterFile(campaign.id, fileInput));
+
+  importSection.appendChild(fileInput);
+  importSection.appendChild(importBtn);
+  container.appendChild(importSection);
+
+  const importedList = document.createElement("div");
+  importedList.id = "imported-list";
+  container.appendChild(importedList);
+}
+
+async function importCharacterFile(campaignId, fileInput) {
+  const file = fileInput.files[0];
+  if (!file) return;
+
+  let character;
+  try {
+    character = JSON.parse(await file.text());
+  } catch {
+    renderImportResult({ name: file.name, valid: false, errors: ["Le fichier n'est pas un JSON valide."] });
+    return;
+  }
+
+  try {
+    const res = await fetch(`/admin/campaigns/${campaignId}/characters/import`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ character }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      renderImportResult({ name: character.name || file.name, valid: false, errors: data.errors || [data.error] });
+      return;
+    }
+    importedPlayerSlugs.push(data.playerSlug);
+    renderImportResult({ name: character.name, valid: true, errors: [] });
+    fileInput.value = "";
+  } catch {
+    renderImportResult({ name: character.name || file.name, valid: false, errors: ["Impossible de contacter le serveur."] });
+  }
+}
+
+function renderImportResult({ name, valid, errors }) {
+  const list = document.getElementById("imported-list");
+
+  const row = document.createElement("div");
+  row.className = "imported-character " + (valid ? "valid" : "invalid");
+  row.textContent = valid ? `✓ ${name} importé.` : `✗ ${name || "Personnage"} — invalide.`;
+  list.appendChild(row);
+
+  if (!valid && errors && errors.length) {
+    const ul = document.createElement("ul");
+    ul.className = "import-errors";
+    for (const e of errors) {
+      const li = document.createElement("li");
+      li.textContent = e;
+      ul.appendChild(li);
+    }
+    list.appendChild(ul);
+  }
+}
+
+function showCampaignError(msg) {
+  const el = document.getElementById("campaign-error-msg");
+  el.textContent = msg;
+  el.style.display = "block";
+}
+
+document.getElementById("campaign-start-btn").addEventListener("click", async () => {
+  const errorEl = document.getElementById("campaign-error-msg");
+  errorEl.style.display = "none";
+
+  if (!selectedCampaign) {
+    showCampaignError("Veuillez choisir une campagne.");
+    return;
+  }
+  const pregenIds = Array.from(document.querySelectorAll(".pregen-checkbox:checked")).map((el) => el.value);
+  if (pregenIds.length === 0 && importedPlayerSlugs.length === 0) {
+    showCampaignError("Choisissez au moins un personnage (préconstruit ou importé).");
+    return;
+  }
+
+  const btn = document.getElementById("campaign-start-btn");
+  btn.disabled = true;
+  btn.textContent = "Démarrage…";
+
+  try {
+    const res = await fetch("/admin/campaigns", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ campaignId: selectedCampaign.id, pregenIds }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showCampaignError(data.error || "Erreur lors du démarrage.");
+      return;
+    }
+    renderUrls(data.players);
+    const status = await fetch("/admin/status").then((r) => r.json());
+    renderStatus(status);
+  } catch {
+    showCampaignError("Impossible de contacter le serveur.");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Démarrer la campagne";
+  }
+});
+
+// --- Campagnes dnd5e : reprise -----------------------------------------------
+
+function renderResumeList(list) {
+  const container = document.getElementById("campaign-resume-list");
+  const empty = document.getElementById("campaign-resume-empty");
+  container.innerHTML = "";
+
+  if (!list || list.length === 0) {
+    empty.style.display = "block";
+    return;
+  }
+  empty.style.display = "none";
+
+  for (const c of list) {
+    const row = document.createElement("div");
+    row.className = "resume-row";
+
+    const name = document.createElement("span");
+    name.className = "resume-name";
+    name.textContent = c.name;
+
+    const meta = document.createElement("span");
+    meta.className = "resume-meta";
+    meta.textContent = `${c.characters.length} personnage(s) — ${c.status}`;
+
+    const btn = document.createElement("button");
+    btn.className = "btn-small";
+    btn.textContent = "Reprendre";
+    btn.addEventListener("click", () => resumeCampaign(c.id, c.name));
+
+    const delBtn = document.createElement("button");
+    delBtn.className = "btn-small danger";
+    delBtn.textContent = "Supprimer";
+    delBtn.addEventListener("click", () => deleteCampaign(c.id, c.name));
+
+    row.appendChild(name);
+    row.appendChild(meta);
+    row.appendChild(btn);
+    row.appendChild(delBtn);
+    container.appendChild(row);
+  }
+}
+
+async function resumeCampaign(id, name) {
+  if (!confirm(`Reprendre la campagne "${name}" ? La partie en cours sera remplacée.`)) return;
+  const res = await fetch(`/admin/campaigns/${id}/resume`, { method: "POST" });
+  const data = await res.json();
+  if (!res.ok) {
+    alert(data.error || "Erreur lors de la reprise.");
+    return;
+  }
+  renderUrls(data.players);
+  const status = await fetch("/admin/status").then((r) => r.json());
+  renderStatus(status);
+}
+
+async function deleteCampaign(id, name) {
+  if (!confirm(`Supprimer la campagne "${name}" ? Les personnages et la progression seront définitivement perdus.`)) return;
+  const res = await fetch(`/admin/campaigns/${id}`, { method: "DELETE" });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    alert(data.error || "Erreur lors de la suppression.");
+    return;
+  }
+  await refreshCampaigns();
+  const status = await fetch("/admin/status").then((r) => r.json());
+  renderStatus(status);
+  if (!status.configured) {
+    document.getElementById("urls-section").style.display = "none";
+  }
+}
 
 // --- Lancement -------------------------------------------------------------
 

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "name": "Fulgor Tremblotant",
+  "class": "wizard",
+  "level": 1,
+  "abilityScores": { "str": 8, "dex": 13, "con": 14, "int": 15, "wis": 12, "cha": 10 },
+  "hitPoints": { "max": 8 },
+  "equipment": [
+    { "itemId": "quarterstaff", "quantity": 1, "equipped": true },
+    { "itemId": "dagger", "quantity": 2, "equipped": false },
+    { "itemId": "component-pouch", "quantity": 1, "equipped": false },
+    { "itemId": "spellbook", "quantity": 1, "equipped": false },
+    { "itemId": "scholars-pack", "quantity": 1, "equipped": false },
+    { "itemId": "potion-of-healing", "quantity": 2, "equipped": false },
+    { "itemId": "spell-scroll-1st", "quantity": 1, "equipped": false }
+  ],
+  "spellsKnown": [
+    "fire-bolt",
+    "ray-of-frost",
+    "mage-hand",
+    "magic-missile",
+    "shield",
+    "mage-armor",
+    "sleep",
+    "burning-hands",
+    "grease"
+  ]
+}

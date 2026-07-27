@@ -1,0 +1,520 @@
+{
+  "fighter-1": {
+    "level": 1,
+    "abilityScoreBonuses": 0,
+    "profBonus": 2,
+    "features": [
+      {
+        "index": "fighter-fighting-style",
+        "name": "Fighting Style"
+      },
+      {
+        "index": "second-wind",
+        "name": "Second Wind"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 0,
+      "indomitableUses": 0,
+      "extraAttacks": 0
+    },
+    "index": "fighter-1",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-2": {
+    "level": 2,
+    "abilityScoreBonuses": 0,
+    "profBonus": 2,
+    "features": [
+      {
+        "index": "action-surge-1-use",
+        "name": "Action Surge (1 use)"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 1,
+      "indomitableUses": 0,
+      "extraAttacks": 0
+    },
+    "index": "fighter-2",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-3": {
+    "level": 3,
+    "abilityScoreBonuses": 0,
+    "profBonus": 2,
+    "features": [
+      {
+        "index": "martial-archetype",
+        "name": "Martial Archetype"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 1,
+      "indomitableUses": 0,
+      "extraAttacks": 0
+    },
+    "index": "fighter-3",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-4": {
+    "level": 4,
+    "abilityScoreBonuses": 1,
+    "profBonus": 2,
+    "features": [
+      {
+        "index": "fighter-ability-score-improvement-1",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 1,
+      "indomitableUses": 0,
+      "extraAttacks": 0
+    },
+    "index": "fighter-4",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-5": {
+    "level": 5,
+    "abilityScoreBonuses": 1,
+    "profBonus": 3,
+    "features": [
+      {
+        "index": "extra-attack-1",
+        "name": "Extra Attack"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 1,
+      "indomitableUses": 0,
+      "extraAttacks": 1
+    },
+    "index": "fighter-5",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-6": {
+    "level": 6,
+    "abilityScoreBonuses": 2,
+    "profBonus": 3,
+    "features": [
+      {
+        "index": "fighter-ability-score-improvement-2",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 1,
+      "indomitableUses": 0,
+      "extraAttacks": 1
+    },
+    "index": "fighter-6",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-7": {
+    "level": 7,
+    "abilityScoreBonuses": 2,
+    "profBonus": 3,
+    "features": [
+      {
+        "index": "martial-archetype-improvement-1",
+        "name": "Martial Archetype feature"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 1,
+      "indomitableUses": 0,
+      "extraAttacks": 1
+    },
+    "index": "fighter-7",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-8": {
+    "level": 8,
+    "abilityScoreBonuses": 3,
+    "profBonus": 3,
+    "features": [
+      {
+        "index": "fighter-ability-score-improvement-3",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 1,
+      "indomitableUses": 0,
+      "extraAttacks": 1
+    },
+    "index": "fighter-8",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-9": {
+    "level": 9,
+    "abilityScoreBonuses": 3,
+    "profBonus": 4,
+    "features": [
+      {
+        "index": "indomitable-1-use",
+        "name": "Indomitable (1 use)"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 1,
+      "indomitableUses": 1,
+      "extraAttacks": 1
+    },
+    "index": "fighter-9",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-10": {
+    "level": 10,
+    "abilityScoreBonuses": 3,
+    "profBonus": 4,
+    "features": [
+      {
+        "index": "martial-archetype-improvement-2",
+        "name": "Martial Archetype feature"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 1,
+      "indomitableUses": 1,
+      "extraAttacks": 1
+    },
+    "index": "fighter-10",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-11": {
+    "level": 11,
+    "abilityScoreBonuses": 3,
+    "profBonus": 4,
+    "features": [
+      {
+        "index": "extra-attack-2",
+        "name": "Extra Attack (2)"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 1,
+      "indomitableUses": 1,
+      "extraAttacks": 2
+    },
+    "index": "fighter-11",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-12": {
+    "level": 12,
+    "abilityScoreBonuses": 4,
+    "profBonus": 4,
+    "features": [
+      {
+        "index": "fighter-ability-score-improvement-4",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 1,
+      "indomitableUses": 1,
+      "extraAttacks": 2
+    },
+    "index": "fighter-12",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-13": {
+    "level": 13,
+    "abilityScoreBonuses": 4,
+    "profBonus": 5,
+    "features": [
+      {
+        "index": "indomitable-2-uses",
+        "name": "Indomitable (2 uses)"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 1,
+      "indomitableUses": 2,
+      "extraAttacks": 2
+    },
+    "index": "fighter-13",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-14": {
+    "level": 14,
+    "abilityScoreBonuses": 5,
+    "profBonus": 5,
+    "features": [
+      {
+        "index": "fighter-ability-score-improvement-5",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 1,
+      "indomitableUses": 2,
+      "extraAttacks": 2
+    },
+    "index": "fighter-14",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-15": {
+    "level": 15,
+    "abilityScoreBonuses": 5,
+    "profBonus": 5,
+    "features": [
+      {
+        "index": "martial-archetype-improvement-3",
+        "name": "Martial Archetype feature"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 1,
+      "indomitableUses": 2,
+      "extraAttacks": 2
+    },
+    "index": "fighter-15",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-16": {
+    "level": 16,
+    "abilityScoreBonuses": 6,
+    "profBonus": 5,
+    "features": [
+      {
+        "index": "fighter-ability-score-improvement-6",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 1,
+      "indomitableUses": 2,
+      "extraAttacks": 2
+    },
+    "index": "fighter-16",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-17": {
+    "level": 17,
+    "abilityScoreBonuses": 6,
+    "profBonus": 6,
+    "features": [
+      {
+        "index": "action-surge-2-uses",
+        "name": "Action Surge (2 uses)"
+      },
+      {
+        "index": "indomitable-3-uses",
+        "name": "Indomitable (3 uses)"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 2,
+      "indomitableUses": 3,
+      "extraAttacks": 2
+    },
+    "index": "fighter-17",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-18": {
+    "level": 18,
+    "abilityScoreBonuses": 6,
+    "profBonus": 6,
+    "features": [
+      {
+        "index": "martial-archetype-improvement-4",
+        "name": "Martial Archetype feature"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 2,
+      "indomitableUses": 3,
+      "extraAttacks": 2
+    },
+    "index": "fighter-18",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-19": {
+    "level": 19,
+    "abilityScoreBonuses": 7,
+    "profBonus": 6,
+    "features": [
+      {
+        "index": "fighter-ability-score-improvement-7",
+        "name": "Ability Score Improvement"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 2,
+      "indomitableUses": 3,
+      "extraAttacks": 2
+    },
+    "index": "fighter-19",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "fighter-20": {
+    "level": 20,
+    "abilityScoreBonuses": 7,
+    "profBonus": 6,
+    "features": [
+      {
+        "index": "extra-attack-3",
+        "name": "Extra Attack (3)"
+      }
+    ],
+    "classSpecific": {
+      "actionSurges": 2,
+      "indomitableUses": 3,
+      "extraAttacks": 3
+    },
+    "index": "fighter-20",
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    }
+  },
+  "champion-3": {
+    "level": 3,
+    "features": [
+      {
+        "index": "improved-critical",
+        "name": "Improved Critical"
+      }
+    ],
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    },
+    "subclass": {
+      "index": "champion",
+      "name": "Champion"
+    },
+    "index": "champion-3"
+  },
+  "champion-7": {
+    "level": 7,
+    "features": [
+      {
+        "index": "remarkable-athlete",
+        "name": "Remarkable Athlete"
+      }
+    ],
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    },
+    "subclass": {
+      "index": "champion",
+      "name": "Champion"
+    },
+    "index": "champion-7"
+  },
+  "champion-10": {
+    "level": 10,
+    "features": [
+      {
+        "index": "additional-fighting-style",
+        "name": "Additional Fighting Style"
+      }
+    ],
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    },
+    "subclass": {
+      "index": "champion",
+      "name": "Champion"
+    },
+    "index": "champion-10"
+  },
+  "champion-15": {
+    "level": 15,
+    "features": [
+      {
+        "index": "superior-critical",
+        "name": "Superior Critical"
+      }
+    ],
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    },
+    "subclass": {
+      "index": "champion",
+      "name": "Champion"
+    },
+    "index": "champion-15"
+  },
+  "champion-18": {
+    "level": 18,
+    "features": [
+      {
+        "index": "survivor",
+        "name": "Survivor"
+      }
+    ],
+    "class": {
+      "index": "fighter",
+      "name": "Fighter"
+    },
+    "subclass": {
+      "index": "champion",
+      "name": "Champion"
+    },
+    "index": "champion-18"
+  }
+}

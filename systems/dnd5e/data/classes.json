@@ -1,0 +1,4222 @@
+{
+  "barbarian": {
+    "index": "barbarian",
+    "name": "Barbarian",
+    "hitDie": 12,
+    "proficiencyChoices": [
+      {
+        "desc": "Choose two from Animal Handling, Athletics, Intimidation, Nature, Perception, and Survival",
+        "choose": 2,
+        "type": "proficiencies",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-animal-handling",
+                "name": "Skill: Animal Handling"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-athletics",
+                "name": "Skill: Athletics"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-intimidation",
+                "name": "Skill: Intimidation"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-nature",
+                "name": "Skill: Nature"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-perception",
+                "name": "Skill: Perception"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-survival",
+                "name": "Skill: Survival"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "proficiencies": [
+      {
+        "index": "light-armor",
+        "name": "Light Armor"
+      },
+      {
+        "index": "medium-armor",
+        "name": "Medium Armor"
+      },
+      {
+        "index": "shields",
+        "name": "Shields"
+      },
+      {
+        "index": "simple-weapons",
+        "name": "Simple Weapons"
+      },
+      {
+        "index": "martial-weapons",
+        "name": "Martial Weapons"
+      },
+      {
+        "index": "saving-throw-str",
+        "name": "Saving Throw: STR"
+      },
+      {
+        "index": "saving-throw-con",
+        "name": "Saving Throw: CON"
+      }
+    ],
+    "savingThrows": [
+      {
+        "index": "str",
+        "name": "STR"
+      },
+      {
+        "index": "con",
+        "name": "CON"
+      }
+    ],
+    "startingEquipment": [
+      {
+        "equipment": {
+          "index": "explorers-pack",
+          "name": "Explorer's Pack"
+        },
+        "quantity": 1
+      },
+      {
+        "equipment": {
+          "index": "javelin",
+          "name": "Javelin"
+        },
+        "quantity": 4
+      }
+    ],
+    "startingEquipmentOptions": [
+      {
+        "desc": "(a) a greataxe or (b) any martial melee weapon",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "greataxe",
+                "name": "Greataxe"
+              }
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "any martial melee weapon",
+                "choose": 1,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "martial-melee-weapons",
+                    "name": "Martial Melee Weapons"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) two handaxes or (b) any simple weapon",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 2,
+              "of": {
+                "index": "handaxe",
+                "name": "Handaxe"
+              }
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "any simple weapon",
+                "choose": 1,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "simple-weapons",
+                    "name": "Simple Weapons"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "classLevels": "/api/2014/classes/barbarian/levels",
+    "multiClassing": {
+      "prerequisites": [
+        {
+          "abilityScore": {
+            "index": "str",
+            "name": "STR"
+          },
+          "minimumScore": 13
+        }
+      ],
+      "proficiencies": [
+        {
+          "index": "shields",
+          "name": "Shields"
+        },
+        {
+          "index": "simple-weapons",
+          "name": "Simple Weapons"
+        },
+        {
+          "index": "martial-weapons",
+          "name": "Martial Weapons"
+        }
+      ]
+    },
+    "subclasses": [
+      {
+        "index": "berserker",
+        "name": "Berserker"
+      }
+    ]
+  },
+  "bard": {
+    "index": "bard",
+    "name": "Bard",
+    "hitDie": 8,
+    "proficiencyChoices": [
+      {
+        "desc": "Choose any three",
+        "choose": 3,
+        "type": "proficiencies",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-acrobatics",
+                "name": "Skill: Acrobatics"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-animal-handling",
+                "name": "Skill: Animal Handling"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-arcana",
+                "name": "Skill: Arcana"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-athletics",
+                "name": "Skill: Athletics"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-deception",
+                "name": "Skill: Deception"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-history",
+                "name": "Skill: History"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-insight",
+                "name": "Skill: Insight"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-intimidation",
+                "name": "Skill: Intimidation"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-investigation",
+                "name": "Skill: Investigation"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-medicine",
+                "name": "Skill: Medicine"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-nature",
+                "name": "Skill: Nature"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-perception",
+                "name": "Skill: Perception"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-performance",
+                "name": "Skill: Performance"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-persuasion",
+                "name": "Skill: Persuasion"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-religion",
+                "name": "Skill: Religion"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-sleight-of-hand",
+                "name": "Skill: Sleight of Hand"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-stealth",
+                "name": "Skill: Stealth"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-survival",
+                "name": "Skill: Survival"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "Three musical instruments of your choice",
+        "choose": 3,
+        "type": "proficiencies",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "bagpipes",
+                "name": "Bagpipes"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "drum",
+                "name": "Drum"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "dulcimer",
+                "name": "Dulcimer"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "flute",
+                "name": "Flute"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "lute",
+                "name": "Lute"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "lyre",
+                "name": "Lyre"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "horn",
+                "name": "Horn"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "pan-flute",
+                "name": "Pan flute"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "shawm",
+                "name": "Shawm"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "viol",
+                "name": "Viol"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "proficiencies": [
+      {
+        "index": "light-armor",
+        "name": "Light Armor"
+      },
+      {
+        "index": "simple-weapons",
+        "name": "Simple Weapons"
+      },
+      {
+        "index": "longswords",
+        "name": "Longswords"
+      },
+      {
+        "index": "rapiers",
+        "name": "Rapiers"
+      },
+      {
+        "index": "shortswords",
+        "name": "Shortswords"
+      },
+      {
+        "index": "hand-crossbows",
+        "name": "Hand crossbows"
+      },
+      {
+        "index": "saving-throw-dex",
+        "name": "Saving Throw: DEX"
+      },
+      {
+        "index": "saving-throw-cha",
+        "name": "Saving Throw: CHA"
+      }
+    ],
+    "savingThrows": [
+      {
+        "index": "dex",
+        "name": "DEX"
+      },
+      {
+        "index": "cha",
+        "name": "CHA"
+      }
+    ],
+    "startingEquipment": [
+      {
+        "equipment": {
+          "index": "leather-armor",
+          "name": "Leather Armor"
+        },
+        "quantity": 1
+      },
+      {
+        "equipment": {
+          "index": "dagger",
+          "name": "Dagger"
+        },
+        "quantity": 1
+      }
+    ],
+    "startingEquipmentOptions": [
+      {
+        "desc": "(a) a rapier, (b) a longsword, or (c) any simple weapon",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "rapier",
+                "name": "Rapier"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "longsword",
+                "name": "Longsword"
+              }
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "any simple weapon",
+                "choose": 1,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "simple-weapons",
+                    "name": "Simple Weapons"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a diplomat’s pack or (b) an entertainer’s pack",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "diplomats-pack",
+                "name": "Diplomat's Pack"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "entertainers-pack",
+                "name": "Entertainer's Pack"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a lute or (b) any other musical instrument",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "lute",
+                "name": "Lute"
+              }
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "any other musical instrument",
+                "choose": 1,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "musical-instruments",
+                    "name": "Musical Instruments"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "classLevels": "/api/2014/classes/bard/levels",
+    "multiClassing": {
+      "prerequisites": [
+        {
+          "abilityScore": {
+            "index": "cha",
+            "name": "CHA"
+          },
+          "minimumScore": 13
+        }
+      ],
+      "proficiencies": [
+        {
+          "index": "light-armor",
+          "name": "Light Armor"
+        }
+      ],
+      "proficiencyChoices": [
+        {
+          "desc": "skill",
+          "choose": 1,
+          "type": "proficiencies",
+          "from": {
+            "optionSetType": "options_array",
+            "options": [
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-acrobatics",
+                  "name": "Skill: Acrobatics"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-animal-handling",
+                  "name": "Skill: Animal Handling"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-arcana",
+                  "name": "Skill: Arcana"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-athletics",
+                  "name": "Skill: Athletics"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-deception",
+                  "name": "Skill: Deception"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-history",
+                  "name": "Skill: History"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-insight",
+                  "name": "Skill: Insight"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-intimidation",
+                  "name": "Skill: Intimidation"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-investigation",
+                  "name": "Skill: Investigation"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-medicine",
+                  "name": "Skill: Medicine"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-nature",
+                  "name": "Skill: Nature"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-perception",
+                  "name": "Skill: Perception"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-performance",
+                  "name": "Skill: Performance"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-persuasion",
+                  "name": "Skill: Persuasion"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-religion",
+                  "name": "Skill: Religion"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-sleight-of-hand",
+                  "name": "Skill: Sleight of Hand"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-stealth",
+                  "name": "Skill: Stealth"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-survival",
+                  "name": "Skill: Survival"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "desc": "musical instrument",
+          "choose": 1,
+          "type": "proficiencies",
+          "from": {
+            "optionSetType": "options_array",
+            "options": [
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "bagpipes",
+                  "name": "Bagpipes"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "drum",
+                  "name": "Drum"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "dulcimer",
+                  "name": "Dulcimer"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "flute",
+                  "name": "Flute"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "lute",
+                  "name": "Lute"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "lyre",
+                  "name": "Lyre"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "horn",
+                  "name": "Horn"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "pan-flute",
+                  "name": "Pan flute"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "shawm",
+                  "name": "Shawm"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "viol",
+                  "name": "Viol"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "subclasses": [
+      {
+        "index": "lore",
+        "name": "Lore"
+      }
+    ],
+    "spellcasting": {
+      "level": 1,
+      "spellcastingAbility": {
+        "index": "cha",
+        "name": "CHA"
+      },
+      "info": [
+        {
+          "name": "Cantrips",
+          "desc": [
+            "You know two cantrips of your choice from the bard spell list. You learn additional bard cantrips of your choice at higher levels, as shown in the Cantrips Known column of the Bard table."
+          ]
+        },
+        {
+          "name": "Spell Slots",
+          "desc": [
+            "The Bard table shows how many spell slots you have to cast your spells of 1st level and higher. To cast one of these spells, you must expend a slot of the spell's level or higher. You regain all expended spell slots when you finish a long rest.",
+            "For example, if you know the 1st-level spell cure wounds and have a 1st-level and a 2nd-level spell slot available, you can cast cure wounds using either slot."
+          ]
+        },
+        {
+          "name": "Spells Known of 1st Level and Higher",
+          "desc": [
+            "You know four 1st-level spells of your choice from the bard spell list.",
+            "The Spells Known column of the Bard table shows when you learn more bard spells of your choice.",
+            "Each of these spells must be of a level for which you have spell slots, as shown on the table. For instance, when you reach 3rd level in this class, you can learn one new spell of 1st or 2nd level.",
+            "Additionally, when you gain a level in this class, you can choose one of the bard spells you know and replace it with another spell from the bard spell list, which also must be of a level for which you have spell slots."
+          ]
+        },
+        {
+          "name": "Spellcasting Ability",
+          "desc": [
+            "Charisma is your spellcasting ability for your bard spells. Your magic comes from the heart and soul you pour into the performance of your music or oration. You use your Charisma whenever a spell refers to your spellcasting ability. In addition, you use your Charisma modifier when setting the saving throw DC for a bard spell you cast and when making an attack roll with one.",
+            "Spell save DC = 8 + your proficiency bonus + your Charisma modifier.",
+            "Spell attack modifier = your proficiency bonus + your Charisma modifier."
+          ]
+        },
+        {
+          "name": "Ritual Casting",
+          "desc": [
+            "You can cast any bard spell you know as a ritual if that spell has the ritual tag."
+          ]
+        },
+        {
+          "name": "Spellcasting Focus",
+          "desc": [
+            "You can use a musical instrument (see Equipment) as a spellcasting focus for your bard spells."
+          ]
+        }
+      ]
+    },
+    "spells": "/api/2014/classes/bard/spells"
+  },
+  "cleric": {
+    "index": "cleric",
+    "name": "Cleric",
+    "hitDie": 8,
+    "proficiencyChoices": [
+      {
+        "desc": "Choose two from History, Insight, Medicine, Persuasion, and Religion",
+        "choose": 2,
+        "type": "proficiencies",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-history",
+                "name": "Skill: History"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-insight",
+                "name": "Skill: Insight"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-medicine",
+                "name": "Skill: Medicine"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-persuasion",
+                "name": "Skill: Persuasion"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-religion",
+                "name": "Skill: Religion"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "proficiencies": [
+      {
+        "index": "light-armor",
+        "name": "Light Armor"
+      },
+      {
+        "index": "medium-armor",
+        "name": "Medium Armor"
+      },
+      {
+        "index": "shields",
+        "name": "Shields"
+      },
+      {
+        "index": "simple-weapons",
+        "name": "Simple Weapons"
+      },
+      {
+        "index": "saving-throw-wis",
+        "name": "Saving Throw: WIS"
+      },
+      {
+        "index": "saving-throw-cha",
+        "name": "Saving Throw: CHA"
+      }
+    ],
+    "savingThrows": [
+      {
+        "index": "wis",
+        "name": "WIS"
+      },
+      {
+        "index": "cha",
+        "name": "CHA"
+      }
+    ],
+    "startingEquipment": [
+      {
+        "equipment": {
+          "index": "shield",
+          "name": "Shield"
+        },
+        "quantity": 1
+      }
+    ],
+    "startingEquipmentOptions": [
+      {
+        "desc": "(a) a mace or (b) a warhammer (if proficient)",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "mace",
+                "name": "Mace"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "warhammer",
+                "name": "Warhammer"
+              },
+              "prerequisites": [
+                {
+                  "type": "proficiency",
+                  "proficiency": {
+                    "index": "warhammers",
+                    "name": "Warhammers"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) scale mail, (b) leather armor, or (c) chain mail (if proficient)",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "scale-mail",
+                "name": "Scale Mail"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "leather-armor",
+                "name": "Leather Armor"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "chain-mail",
+                "name": "Chain Mail"
+              },
+              "prerequisites": [
+                {
+                  "type": "proficiency",
+                  "proficiency": {
+                    "index": "chain-mail",
+                    "name": "Chain Mail"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a light crossbow and 20 bolts or (b) any simple weapon",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "multiple",
+              "items": [
+                {
+                  "optionType": "counted_reference",
+                  "count": 1,
+                  "of": {
+                    "index": "crossbow-light",
+                    "name": "Crossbow, light"
+                  }
+                },
+                {
+                  "optionType": "counted_reference",
+                  "count": 20,
+                  "of": {
+                    "index": "crossbow-bolt",
+                    "name": "Crossbow bolt"
+                  }
+                }
+              ]
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "any simple weapon",
+                "choose": 1,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "simple-weapons",
+                    "name": "Simple Weapons"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a priest’s pack or (b) an explorer’s pack",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "priests-pack",
+                "name": "Priest's Pack"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "explorers-pack",
+                "name": "Explorer's Pack"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "holy symbol",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "equipment_category",
+          "equipmentCategory": {
+            "index": "holy-symbols",
+            "name": "Holy Symbols"
+          }
+        }
+      }
+    ],
+    "classLevels": "/api/2014/classes/cleric/levels",
+    "multiClassing": {
+      "prerequisites": [
+        {
+          "abilityScore": {
+            "index": "wis",
+            "name": "WIS"
+          },
+          "minimumScore": 13
+        }
+      ],
+      "proficiencies": [
+        {
+          "index": "light-armor",
+          "name": "Light Armor"
+        },
+        {
+          "index": "medium-armor",
+          "name": "Medium Armor"
+        },
+        {
+          "index": "shields",
+          "name": "Shields"
+        }
+      ]
+    },
+    "subclasses": [
+      {
+        "index": "life",
+        "name": "Life"
+      }
+    ],
+    "spellcasting": {
+      "level": 1,
+      "spellcastingAbility": {
+        "index": "wis",
+        "name": "WIS"
+      },
+      "info": [
+        {
+          "name": "Cantrips",
+          "desc": [
+            "At 1st level, you know three cantrips of your choice from the cleric spell list. You learn additional cleric cantrips of your choice at higher levels, as shown in the Cantrips Known column of the Cleric table."
+          ]
+        },
+        {
+          "name": "Preparing and Casting Spells",
+          "desc": [
+            "The Cleric table shows how many spell slots you have to cast your spells of 1st level and higher. To cast one of these spells, you must expend a slot of the spell's level or higher. You regain all expended spell slots when you finish a long rest.",
+            "You prepare the list of cleric spells that are available for you to cast, choosing from the cleric spell list. When you do so, choose a number of cleric spells equal to your Wisdom modifier + your cleric level (minimum of one spell). The spells must be of a level for which you have spell slots.",
+            "For example, if you are a 3rd-level cleric, you have four 1st-level and two 2nd-level spell slots. With a Wisdom of 16, your list of prepared spells can include six spells of 1st or 2nd level, in any combination. If you prepare the 1st-level spell cure wounds, you can cast it using a 1st-level or 2nd-level slot. Casting the spell doesn't remove it from your list of prepared spells.",
+            "You can change your list of prepared spells when you finish a long rest. Preparing a new list of cleric spells requires time spent in prayer and meditation: at least 1 minute per spell level for each spell on your list."
+          ]
+        },
+        {
+          "name": "Spellcasting Ability",
+          "desc": [
+            "Wisdom is your spellcasting ability for your cleric spells. The power of your spells comes from your devotion to your deity. You use your Wisdom whenever a cleric spell refers to your spellcasting ability. In addition, you use your Wisdom modifier when setting the saving throw DC for a cleric spell you cast and when making an attack roll with one.",
+            "Spell save DC = 8 + your proficiency bonus + your Wisdom modifier",
+            "Spell attack modifier = your proficiency bonus + your Wisdom modifier"
+          ]
+        },
+        {
+          "name": "Ritual Casting",
+          "desc": [
+            "You can cast a cleric spell as a ritual if that spell has the ritual tag and you have the spell prepared."
+          ]
+        },
+        {
+          "name": "Spellcasting Focus",
+          "desc": [
+            "You can use a holy symbol (see Equipment) as a spellcasting focus for your cleric spells."
+          ]
+        }
+      ]
+    },
+    "spells": "/api/2014/classes/cleric/spells"
+  },
+  "druid": {
+    "index": "druid",
+    "name": "Druid",
+    "hitDie": 8,
+    "proficiencyChoices": [
+      {
+        "desc": "Choose two from Arcana, Animal Handling, Insight, Medicine, Nature, Perception, Religion, and Survival",
+        "choose": 2,
+        "type": "proficiencies",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-arcana",
+                "name": "Skill: Arcana"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-animal-handling",
+                "name": "Skill: Animal Handling"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-insight",
+                "name": "Skill: Insight"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-medicine",
+                "name": "Skill: Medicine"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-nature",
+                "name": "Skill: Nature"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-perception",
+                "name": "Skill: Perception"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-religion",
+                "name": "Skill: Religion"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-survival",
+                "name": "Skill: Survival"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "proficiencies": [
+      {
+        "index": "light-armor",
+        "name": "Light Armor"
+      },
+      {
+        "index": "medium-armor",
+        "name": "Medium Armor"
+      },
+      {
+        "index": "shields",
+        "name": "Shields"
+      },
+      {
+        "index": "clubs",
+        "name": "Clubs"
+      },
+      {
+        "index": "daggers",
+        "name": "Daggers"
+      },
+      {
+        "index": "javelins",
+        "name": "Javelins"
+      },
+      {
+        "index": "maces",
+        "name": "Maces"
+      },
+      {
+        "index": "quarterstaffs",
+        "name": "Quarterstaffs"
+      },
+      {
+        "index": "sickles",
+        "name": "Sickles"
+      },
+      {
+        "index": "spears",
+        "name": "Spears"
+      },
+      {
+        "index": "darts",
+        "name": "Darts"
+      },
+      {
+        "index": "slings",
+        "name": "Slings"
+      },
+      {
+        "index": "scimitars",
+        "name": "Scimitars"
+      },
+      {
+        "index": "herbalism-kit",
+        "name": "Herbalism Kit"
+      },
+      {
+        "index": "saving-throw-int",
+        "name": "Saving Throw: INT"
+      },
+      {
+        "index": "saving-throw-wis",
+        "name": "Saving Throw: WIS"
+      }
+    ],
+    "savingThrows": [
+      {
+        "index": "int",
+        "name": "INT"
+      },
+      {
+        "index": "wis",
+        "name": "WIS"
+      }
+    ],
+    "startingEquipment": [
+      {
+        "equipment": {
+          "index": "leather-armor",
+          "name": "Leather Armor"
+        },
+        "quantity": 1
+      },
+      {
+        "equipment": {
+          "index": "explorers-pack",
+          "name": "Explorer's Pack"
+        },
+        "quantity": 1
+      }
+    ],
+    "startingEquipmentOptions": [
+      {
+        "desc": "(a) a wooden shield or (b) any simple weapon",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "shield",
+                "name": "Shield"
+              }
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "any simple weapon",
+                "choose": 1,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "simple-weapons",
+                    "name": "Simple Weapons"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a scimitar or (b) any simple melee weapon",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "scimitar",
+                "name": "Scimitar"
+              }
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "any simple melee weapon",
+                "choose": 1,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "simple-melee-weapons",
+                    "name": "Simple Melee Weapons"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "druidic focus",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "equipment_category",
+          "equipmentCategory": {
+            "index": "druidic-foci",
+            "name": "Druidic Foci"
+          }
+        }
+      }
+    ],
+    "classLevels": "/api/2014/classes/druid/levels",
+    "multiClassing": {
+      "prerequisites": [
+        {
+          "abilityScore": {
+            "index": "wis",
+            "name": "WIS"
+          },
+          "minimumScore": 13
+        }
+      ],
+      "proficiencies": [
+        {
+          "index": "light-armor",
+          "name": "Light Armor"
+        },
+        {
+          "index": "medium-armor",
+          "name": "Medium Armor"
+        },
+        {
+          "index": "shields",
+          "name": "Shields"
+        }
+      ]
+    },
+    "subclasses": [
+      {
+        "index": "land",
+        "name": "Land"
+      }
+    ],
+    "spellcasting": {
+      "level": 1,
+      "spellcastingAbility": {
+        "index": "wis",
+        "name": "WIS"
+      },
+      "info": [
+        {
+          "name": "Cantrips",
+          "desc": [
+            "At 1st level, you know two cantrips of your choice from the druid spell list. You learn additional druid cantrips of your choice at higher levels, as shown in the Cantrips Known column of the Druid table."
+          ]
+        },
+        {
+          "name": "Preparing and Casting Spells",
+          "desc": [
+            "The Druid table shows how many spell slots you have to cast your spells of 1st level and higher. To cast one of these druid spells, you must expend a slot of the spell's level or higher. You regain all expended spell slots when you finish a long rest.",
+            "You prepare the list of druid spells that are available for you to cast, choosing from the druid spell list. When you do so, choose a number of druid spells equal to your Wisdom modifier + your druid level (minimum of one spell). The spells must be of a level for which you have spell slots.",
+            "For example, if you are a 3rd-level druid, you have four 1st-level and two 2nd-level spell slots. With a Wisdom of 16, your list of prepared spells can include six spells of 1st or 2nd level, in any combination. If you prepare the 1st-level spell cure wounds, you can cast it using a 1st-level or 2nd-level slot. Casting the spell doesn't remove it from your list of prepared spells.",
+            "You can also change your list of prepared spells when you finish a long rest. Preparing a new list of druid spells requires time spent in prayer and meditation: at least 1 minute per spell level for each spell on your list."
+          ]
+        },
+        {
+          "name": "Spellcasting Ability",
+          "desc": [
+            "Wisdom is your spellcasting ability for your druid spells, since your magic draws upon your devotion and attunement to nature. You use your Wisdom whenever a spell refers to your spellcasting ability. In addition, you use your Wisdom modifier when setting the saving throw DC for a druid spell you cast and when making an attack roll with one.",
+            "Spell save DC = 8 + your proficiency bonus + your Wisdom modifier.",
+            "Spell attack modifier = your proficiency bonus + your Wisdom modifier."
+          ]
+        },
+        {
+          "name": "Ritual Casting",
+          "desc": [
+            "You can cast a druid spell as a ritual if that spell has the ritual tag and you have the spell prepared."
+          ]
+        },
+        {
+          "name": "Spellcasting Focus",
+          "desc": [
+            "You can use a druidic focus (see chapter 5, \"Equipment\") as a spellcasting focus for your druid spells."
+          ]
+        }
+      ]
+    },
+    "spells": "/api/2014/classes/druid/spells"
+  },
+  "fighter": {
+    "index": "fighter",
+    "name": "Fighter",
+    "hitDie": 10,
+    "proficiencyChoices": [
+      {
+        "desc": "Choose two skills from Acrobatics, Animal Handling, Athletics, History, Insight, Intimidation, Perception, and Survival",
+        "choose": 2,
+        "type": "proficiencies",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-acrobatics",
+                "name": "Skill: Acrobatics"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-animal-handling",
+                "name": "Skill: Animal Handling"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-athletics",
+                "name": "Skill: Athletics"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-history",
+                "name": "Skill: History"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-insight",
+                "name": "Skill: Insight"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-intimidation",
+                "name": "Skill: Intimidation"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-perception",
+                "name": "Skill: Perception"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-survival",
+                "name": "Skill: Survival"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "proficiencies": [
+      {
+        "index": "all-armor",
+        "name": "All armor"
+      },
+      {
+        "index": "shields",
+        "name": "Shields"
+      },
+      {
+        "index": "simple-weapons",
+        "name": "Simple Weapons"
+      },
+      {
+        "index": "martial-weapons",
+        "name": "Martial Weapons"
+      },
+      {
+        "index": "saving-throw-str",
+        "name": "Saving Throw: STR"
+      },
+      {
+        "index": "saving-throw-con",
+        "name": "Saving Throw: CON"
+      }
+    ],
+    "savingThrows": [
+      {
+        "index": "str",
+        "name": "STR"
+      },
+      {
+        "index": "con",
+        "name": "CON"
+      }
+    ],
+    "startingEquipment": [],
+    "startingEquipmentOptions": [
+      {
+        "desc": "(a) chain mail or (b) leather armor, longbow, and 20 arrows",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "chain-mail",
+                "name": "Chain Mail"
+              }
+            },
+            {
+              "optionType": "multiple",
+              "items": [
+                {
+                  "optionType": "counted_reference",
+                  "count": 1,
+                  "of": {
+                    "index": "leather-armor",
+                    "name": "Leather Armor"
+                  }
+                },
+                {
+                  "optionType": "counted_reference",
+                  "count": 1,
+                  "of": {
+                    "index": "longbow",
+                    "name": "Longbow"
+                  }
+                },
+                {
+                  "optionType": "counted_reference",
+                  "count": 20,
+                  "of": {
+                    "index": "arrow",
+                    "name": "Arrow"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a martial weapon and a shield or (b) two martial weapons",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "multiple",
+              "items": [
+                {
+                  "optionType": "choice",
+                  "choice": {
+                    "desc": "a martial weapon",
+                    "choose": 1,
+                    "type": "equipment",
+                    "from": {
+                      "optionSetType": "equipment_category",
+                      "equipmentCategory": {
+                        "index": "martial-weapons",
+                        "name": "Martial Weapons"
+                      }
+                    }
+                  }
+                },
+                {
+                  "optionType": "counted_reference",
+                  "count": 1,
+                  "of": {
+                    "index": "shield",
+                    "name": "Shield"
+                  }
+                }
+              ]
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "two martial weapons",
+                "choose": 2,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "martial-weapons",
+                    "name": "Martial Weapons"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a light crossbow and 20 bolts or (b) two handaxes",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "multiple",
+              "items": [
+                {
+                  "optionType": "counted_reference",
+                  "count": 1,
+                  "of": {
+                    "index": "crossbow-light",
+                    "name": "Crossbow, light"
+                  }
+                },
+                {
+                  "optionType": "counted_reference",
+                  "count": 20,
+                  "of": {
+                    "index": "crossbow-bolt",
+                    "name": "Crossbow bolt"
+                  }
+                }
+              ]
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 2,
+              "of": {
+                "index": "handaxe",
+                "name": "Handaxe"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a dungeoneer’s pack or (b) an explorer’s pack",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "dungeoneers-pack",
+                "name": "Dungeoneer's Pack"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "explorers-pack",
+                "name": "Explorer's Pack"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "classLevels": "/api/2014/classes/fighter/levels",
+    "multiClassing": {
+      "prerequisiteOptions": {
+        "type": "ability-scores",
+        "choose": 1,
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "score_prerequisite",
+              "abilityScore": {
+                "index": "str",
+                "name": "STR"
+              },
+              "minimumScore": 13
+            },
+            {
+              "optionType": "score_prerequisite",
+              "abilityScore": {
+                "index": "dex",
+                "name": "DEX"
+              },
+              "minimumScore": 13
+            }
+          ]
+        }
+      },
+      "proficiencies": [
+        {
+          "index": "light-armor",
+          "name": "Light Armor"
+        },
+        {
+          "index": "medium-armor",
+          "name": "Medium Armor"
+        },
+        {
+          "index": "shields",
+          "name": "Shields"
+        },
+        {
+          "index": "simple-weapons",
+          "name": "Simple Weapons"
+        },
+        {
+          "index": "martial-weapons",
+          "name": "Martial Weapons"
+        }
+      ]
+    },
+    "subclasses": [
+      {
+        "index": "champion",
+        "name": "Champion"
+      }
+    ]
+  },
+  "monk": {
+    "index": "monk",
+    "name": "Monk",
+    "hitDie": 8,
+    "proficiencyChoices": [
+      {
+        "desc": "Choose two from Acrobatics, Athletics, History, Insight, Religion, and Stealth",
+        "choose": 2,
+        "type": "proficiencies",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-acrobatics",
+                "name": "Skill: Acrobatics"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-athletics",
+                "name": "Skill: Athletics"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-history",
+                "name": "Skill: History"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-insight",
+                "name": "Skill: Insight"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-religion",
+                "name": "Skill: Religion"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-stealth",
+                "name": "Skill: Stealth"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "Choose one type of artisan’s tools or one musical instrument",
+        "type": "proficiencies",
+        "choose": 1,
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "artisan's tools",
+                "type": "proficiencies",
+                "choose": 1,
+                "from": {
+                  "optionSetType": "options_array",
+                  "options": [
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "alchemists-supplies",
+                        "name": "Alchemist's Supplies"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "brewers-supplies",
+                        "name": "Brewer's Supplies"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "calligraphers-supplies",
+                        "name": "Calligrapher's Supplies"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "carpenters-tools",
+                        "name": "Carpenter's Tools"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "cartographers-tools",
+                        "name": "Cartographer's Tools"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "cobblers-tools",
+                        "name": "Cobbler's Tools"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "cooks-utensils",
+                        "name": "Cook's utensils"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "glassblowers-tools",
+                        "name": "Glassblower's Tools"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "jewelers-tools",
+                        "name": "Jeweler's Tools"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "leatherworkers-tools",
+                        "name": "Leatherworker's Tools"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "masons-tools",
+                        "name": "Mason's Tools"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "painters-supplies",
+                        "name": "Painter's Supplies"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "potters-tools",
+                        "name": "Potter's Tools"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "smiths-tools",
+                        "name": "Smith's Tools"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "tinkers-tools",
+                        "name": "Tinker's Tools"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "weavers-tools",
+                        "name": "Weaver's Tools"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "woodcarvers-tools",
+                        "name": "Woodcarver's Tools"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "disguise-kit",
+                        "name": "Disguise Kit"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "forgery-kit",
+                        "name": "Forgery Kit"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "musical instrument",
+                "type": "proficiencies",
+                "choose": 1,
+                "from": {
+                  "optionSetType": "options_array",
+                  "options": [
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "bagpipes",
+                        "name": "Bagpipes"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "drum",
+                        "name": "Drum"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "dulcimer",
+                        "name": "Dulcimer"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "flute",
+                        "name": "Flute"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "lute",
+                        "name": "Lute"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "lyre",
+                        "name": "Lyre"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "horn",
+                        "name": "Horn"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "pan-flute",
+                        "name": "Pan flute"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "shawm",
+                        "name": "Shawm"
+                      }
+                    },
+                    {
+                      "optionType": "reference",
+                      "item": {
+                        "index": "viol",
+                        "name": "Viol"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "proficiencies": [
+      {
+        "index": "simple-weapons",
+        "name": "Simple Weapons"
+      },
+      {
+        "index": "shortswords",
+        "name": "Shortswords"
+      },
+      {
+        "index": "saving-throw-dex",
+        "name": "Saving Throw: DEX"
+      },
+      {
+        "index": "saving-throw-str",
+        "name": "Saving Throw: STR"
+      }
+    ],
+    "savingThrows": [
+      {
+        "index": "str",
+        "name": "STR"
+      },
+      {
+        "index": "dex",
+        "name": "DEX"
+      }
+    ],
+    "startingEquipment": [
+      {
+        "equipment": {
+          "index": "dart",
+          "name": "Dart"
+        },
+        "quantity": 10
+      }
+    ],
+    "startingEquipmentOptions": [
+      {
+        "desc": "(a) a shortsword or (b) any simple weapon",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "shortsword",
+                "name": "Shortsword"
+              }
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "any simple weapon",
+                "choose": 1,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "simple-weapons",
+                    "name": "Simple Weapons"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a dungeoneer’s pack or (b) an explorer’s pack",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "dungeoneers-pack",
+                "name": "Dungeoneer's Pack"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "explorers-pack",
+                "name": "Explorer's Pack"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "classLevels": "/api/2014/classes/monk/levels",
+    "multiClassing": {
+      "prerequisites": [
+        {
+          "abilityScore": {
+            "index": "dex",
+            "name": "DEX"
+          },
+          "minimumScore": 13
+        },
+        {
+          "abilityScore": {
+            "index": "wis",
+            "name": "WIS"
+          },
+          "minimumScore": 13
+        }
+      ],
+      "proficiencies": [
+        {
+          "index": "simple-weapons",
+          "name": "Simple Weapons"
+        },
+        {
+          "index": "shortswords",
+          "name": "Shortswords"
+        }
+      ]
+    },
+    "subclasses": [
+      {
+        "index": "open-hand",
+        "name": "Open Hand"
+      }
+    ]
+  },
+  "paladin": {
+    "index": "paladin",
+    "name": "Paladin",
+    "hitDie": 10,
+    "proficiencyChoices": [
+      {
+        "desc": "Choose two from Athletics, Insight, Intimidation, Medicine, Persuasion, and Religion",
+        "choose": 2,
+        "type": "proficiencies",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-athletics",
+                "name": "Skill: Athletics"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-insight",
+                "name": "Skill: Insight"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-intimidation",
+                "name": "Skill: Intimidation"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-medicine",
+                "name": "Skill: Medicine"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-persuasion",
+                "name": "Skill: Persuasion"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-religion",
+                "name": "Skill: Religion"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "proficiencies": [
+      {
+        "index": "all-armor",
+        "name": "All armor"
+      },
+      {
+        "index": "shields",
+        "name": "Shields"
+      },
+      {
+        "index": "simple-weapons",
+        "name": "Simple Weapons"
+      },
+      {
+        "index": "martial-weapons",
+        "name": "Martial Weapons"
+      },
+      {
+        "index": "saving-throw-wis",
+        "name": "Saving Throw: WIS"
+      },
+      {
+        "index": "saving-throw-cha",
+        "name": "Saving Throw: CHA"
+      }
+    ],
+    "savingThrows": [
+      {
+        "index": "wis",
+        "name": "WIS"
+      },
+      {
+        "index": "cha",
+        "name": "CHA"
+      }
+    ],
+    "startingEquipment": [
+      {
+        "equipment": {
+          "index": "chain-mail",
+          "name": "Chain Mail"
+        },
+        "quantity": 1
+      }
+    ],
+    "startingEquipmentOptions": [
+      {
+        "desc": "(a) a martial weapon and a shield or (b) two martial weapons",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "multiple",
+              "items": [
+                {
+                  "optionType": "choice",
+                  "choice": {
+                    "desc": "a martial weapon",
+                    "choose": 1,
+                    "type": "equipment",
+                    "from": {
+                      "optionSetType": "equipment_category",
+                      "equipmentCategory": {
+                        "name": "Martial Weapons",
+                        "index": "martial-weapons"
+                      }
+                    }
+                  }
+                },
+                {
+                  "optionType": "counted_reference",
+                  "count": 1,
+                  "of": {
+                    "index": "shield",
+                    "name": "Shield"
+                  }
+                }
+              ]
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "two martial weapons",
+                "choose": 2,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "martial-weapons",
+                    "name": "Martial Weapons"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) five javelins or (b) any simple melee weapon",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 5,
+              "of": {
+                "index": "javelin",
+                "name": "Javelin"
+              }
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "any simple weapon",
+                "choose": 1,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "simple-weapons",
+                    "name": "Simple Weapons"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a priest’s pack or (b) an explorer’s pack",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "priests-pack",
+                "name": "Priest's Pack"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "explorers-pack",
+                "name": "Explorer's Pack"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "holy symbol",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "equipment_category",
+          "equipmentCategory": {
+            "index": "holy-symbols",
+            "name": "Holy Symbols"
+          }
+        }
+      }
+    ],
+    "classLevels": "/api/2014/classes/paladin/levels",
+    "multiClassing": {
+      "prerequisites": [
+        {
+          "abilityScore": {
+            "index": "str",
+            "name": "STR"
+          },
+          "minimumScore": 13
+        },
+        {
+          "abilityScore": {
+            "index": "cha",
+            "name": "CHA"
+          },
+          "minimumScore": 13
+        }
+      ],
+      "proficiencies": [
+        {
+          "index": "light-armor",
+          "name": "Light Armor"
+        },
+        {
+          "index": "medium-armor",
+          "name": "Medium Armor"
+        },
+        {
+          "index": "shields",
+          "name": "Shields"
+        },
+        {
+          "index": "simple-weapons",
+          "name": "Simple Weapons"
+        },
+        {
+          "index": "martial-weapons",
+          "name": "Martial Weapons"
+        }
+      ]
+    },
+    "subclasses": [
+      {
+        "index": "devotion",
+        "name": "Devotion"
+      }
+    ],
+    "spellcasting": {
+      "level": 2,
+      "spellcastingAbility": {
+        "index": "cha",
+        "name": "CHA"
+      },
+      "info": [
+        {
+          "name": "Preparing and Casting Spells",
+          "desc": [
+            "The Paladin table shows how many spell slots you have to cast your spells. To cast one of your paladin spells of 1st level or higher, you must expend a slot of the spell's level or higher. You regain all expended spell slots when you finish a long rest.",
+            "You prepare the list of paladin spells that are available for you to cast, choosing from the paladin spell list. When you do so, choose a number of paladin spells equal to your Charisma modifier + half your paladin level, rounded down (minimum of one spell). The spells must be of a level for which you have spell slots.",
+            "For example, if you are a 5th-level paladin, you have four 1st-level and two 2nd-level spell slots. With a Charisma of 14, your list of prepared spells can include four spells of 1st or 2nd level, in any combination. If you prepare the 1st-level spell cure wounds, you can cast it using a 1st-level or a 2nd- level slot. Casting the spell doesn't remove it from your list of prepared spells.",
+            "You can change your list of prepared spells when you finish a long rest. Preparing a new list of paladin spells requires time spent in prayer and meditation: at least 1 minute per spell level for each spell on your list."
+          ]
+        },
+        {
+          "name": "Spellcasting Ability",
+          "desc": [
+            "Charisma is your spellcasting ability for your paladin spells, since their power derives from the strength of your convictions. You use your Charisma whenever a spell refers to your spellcasting ability. In addition, you use your Charisma modifier when setting the saving throw DC for a paladin spell you cast and when making an attack roll with one.",
+            "Spell save DC = 8 + your proficiency bonus + your Charisma modifier.",
+            "Spell attack modifier = your proficiency bonus + your Charisma modifier."
+          ]
+        },
+        {
+          "name": "Spellcasting Focus",
+          "desc": [
+            "You can use a holy symbol as a spellcasting focus for your paladin spells."
+          ]
+        }
+      ]
+    },
+    "spells": "/api/2014/classes/paladin/spells"
+  },
+  "ranger": {
+    "index": "ranger",
+    "name": "Ranger",
+    "hitDie": 10,
+    "proficiencyChoices": [
+      {
+        "desc": "Choose three from Animal Handling, Athletics, Insight, Investigation, Nature, Perception, Stealth, and Survival",
+        "choose": 3,
+        "type": "proficiencies",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-animal-handling",
+                "name": "Skill: Animal Handling"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-athletics",
+                "name": "Skill: Athletics"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-insight",
+                "name": "Skill: Insight"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-investigation",
+                "name": "Skill: Investigation"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-nature",
+                "name": "Skill: Nature"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-perception",
+                "name": "Skill: Perception"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-stealth",
+                "name": "Skill: Stealth"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-survival",
+                "name": "Skill: Survival"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "proficiencies": [
+      {
+        "index": "light-armor",
+        "name": "Light Armor"
+      },
+      {
+        "index": "medium-armor",
+        "name": "Medium Armor"
+      },
+      {
+        "index": "shields",
+        "name": "Shields"
+      },
+      {
+        "index": "simple-weapons",
+        "name": "Simple Weapons"
+      },
+      {
+        "index": "martial-weapons",
+        "name": "Martial Weapons"
+      },
+      {
+        "index": "saving-throw-dex",
+        "name": "Saving Throw: DEX"
+      },
+      {
+        "index": "saving-throw-str",
+        "name": "Saving Throw: STR"
+      }
+    ],
+    "savingThrows": [
+      {
+        "index": "str",
+        "name": "STR"
+      },
+      {
+        "index": "dex",
+        "name": "DEX"
+      }
+    ],
+    "startingEquipment": [
+      {
+        "equipment": {
+          "index": "longbow",
+          "name": "Longbow"
+        },
+        "quantity": 1
+      },
+      {
+        "equipment": {
+          "index": "arrow",
+          "name": "Arrow"
+        },
+        "quantity": 20
+      }
+    ],
+    "startingEquipmentOptions": [
+      {
+        "desc": "(a) scale mail or (b) leather armor",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "scale-mail",
+                "name": "Scale Mail"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "leather-armor",
+                "name": "Leather Armor"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) two shortswords or (b) two simple melee weapons",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 2,
+              "of": {
+                "index": "shortsword",
+                "name": "Shortsword"
+              }
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "two simple melee weapons",
+                "choose": 2,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "simple-melee-weapons",
+                    "name": "Simple Melee Weapons"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a dungeoneer’s pack or (b) an explorer’s pack",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "dungeoneers-pack",
+                "name": "Dungeoneer's Pack"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "explorers-pack",
+                "name": "Explorer's Pack"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "classLevels": "/api/2014/classes/ranger/levels",
+    "multiClassing": {
+      "prerequisites": [
+        {
+          "abilityScore": {
+            "index": "dex",
+            "name": "DEX"
+          },
+          "minimumScore": 13
+        },
+        {
+          "abilityScore": {
+            "index": "wis",
+            "name": "WIS"
+          },
+          "minimumScore": 13
+        }
+      ],
+      "proficiencies": [
+        {
+          "index": "light-armor",
+          "name": "Light Armor"
+        },
+        {
+          "index": "medium-armor",
+          "name": "Medium Armor"
+        },
+        {
+          "index": "shields",
+          "name": "Shields"
+        },
+        {
+          "index": "simple-weapons",
+          "name": "Simple Weapons"
+        },
+        {
+          "index": "martial-weapons",
+          "name": "Martial Weapons"
+        }
+      ],
+      "proficiencyChoices": [
+        {
+          "choose": 1,
+          "type": "proficiencies",
+          "from": {
+            "optionSetType": "options_array",
+            "options": [
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-animal-handling",
+                  "name": "Skill: Animal Handling"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-athletics",
+                  "name": "Skill: Athletics"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-insight",
+                  "name": "Skill: Insight"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-investigation",
+                  "name": "Skill: Investigation"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-nature",
+                  "name": "Skill: Nature"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-perception",
+                  "name": "Skill: Perception"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-stealth",
+                  "name": "Skill: Stealth"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-survival",
+                  "name": "Skill: Survival"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "subclasses": [
+      {
+        "index": "hunter",
+        "name": "Hunter"
+      }
+    ],
+    "spellcasting": {
+      "level": 2,
+      "spellcastingAbility": {
+        "index": "wis",
+        "name": "WIS"
+      },
+      "info": [
+        {
+          "name": "Spell Slots",
+          "desc": [
+            "The Ranger table shows how many spell slots you have to cast your spells of 1st level and higher. To cast one of these spells, you must expend a slot of the spell's level or higher. You regain all expended spell slots when you finish a long rest.",
+            "For example, if you know the 1st-level spell animal friendship and have a 1st-level and a 2nd-level spell slot available, you can cast animal friendship using either slot."
+          ]
+        },
+        {
+          "name": "Spells Known of 1st Level and Higher",
+          "desc": [
+            "You know two 1st-level spells of your choice from the ranger spell list.",
+            "The Spells Known column of the Ranger table shows when you learn more ranger spells of your choice. Each of these spells must be of a level for which you have spell slots. For instance, when you reach 5th level in this class, you can learn one new spell of 1st or 2nd level.",
+            "Additionally, when you gain a level in this class, you can choose one of the ranger spells you know and replace it with another spell from the ranger spell list, which also must be of a level for which you have spell slots."
+          ]
+        },
+        {
+          "name": "Spellcasting Ability",
+          "desc": [
+            "Wisdom is your spellcasting ability for your ranger spells, since your magic draws on your attunement to nature. You use your Wisdom whenever a spell refers to your spellcasting ability. In addition, you use your Wisdom modifier when setting the saving throw DC for a ranger spell you cast and when making an attack roll with one.",
+            "Spell save DC = 8 + your proficiency bonus + your Wisdom modifier.",
+            "Spell attack modifier = your proficiency bonus + your Wisdom modifier."
+          ]
+        }
+      ]
+    },
+    "spells": "/api/2014/classes/ranger/spells"
+  },
+  "rogue": {
+    "index": "rogue",
+    "name": "Rogue",
+    "hitDie": 8,
+    "proficiencyChoices": [
+      {
+        "desc": "Choose four from Acrobatics, Athletics, Deception, Insight, Intimidation, Investigation, Perception, Performance, Persuasion, Sleight of Hand, and Stealth",
+        "choose": 4,
+        "type": "proficiencies",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-acrobatics",
+                "name": "Skill: Acrobatics"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-athletics",
+                "name": "Skill: Athletics"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-deception",
+                "name": "Skill: Deception"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-insight",
+                "name": "Skill: Insight"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-intimidation",
+                "name": "Skill: Intimidation"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-investigation",
+                "name": "Skill: Investigation"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-perception",
+                "name": "Skill: Perception"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-performance",
+                "name": "Skill: Performance"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-persuasion",
+                "name": "Skill: Persuasion"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-sleight-of-hand",
+                "name": "Skill: Sleight of Hand"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-stealth",
+                "name": "Skill: Stealth"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "proficiencies": [
+      {
+        "index": "light-armor",
+        "name": "Light Armor"
+      },
+      {
+        "index": "simple-weapons",
+        "name": "Simple Weapons"
+      },
+      {
+        "index": "longswords",
+        "name": "Longswords"
+      },
+      {
+        "index": "rapiers",
+        "name": "Rapiers"
+      },
+      {
+        "index": "shortswords",
+        "name": "Shortswords"
+      },
+      {
+        "index": "hand-crossbows",
+        "name": "Hand crossbows"
+      },
+      {
+        "index": "thieves-tools",
+        "name": "Thieves' Tools"
+      },
+      {
+        "index": "saving-throw-dex",
+        "name": "Saving Throw: DEX"
+      },
+      {
+        "index": "saving-throw-int",
+        "name": "Saving Throw: INT"
+      }
+    ],
+    "savingThrows": [
+      {
+        "index": "dex",
+        "name": "DEX"
+      },
+      {
+        "index": "int",
+        "name": "INT"
+      }
+    ],
+    "startingEquipment": [
+      {
+        "equipment": {
+          "index": "leather-armor",
+          "name": "Leather Armor"
+        },
+        "quantity": 1
+      },
+      {
+        "equipment": {
+          "index": "dagger",
+          "name": "Dagger"
+        },
+        "quantity": 2
+      },
+      {
+        "equipment": {
+          "index": "thieves-tools",
+          "name": "Thieves' Tools"
+        },
+        "quantity": 1
+      }
+    ],
+    "startingEquipmentOptions": [
+      {
+        "desc": "(a) a rapier or (b) a shortsword",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "rapier",
+                "name": "Rapier"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "shortsword",
+                "name": "Shortsword"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a shortbow and quiver of 20 arrows or (b) a shortsword",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "multiple",
+              "items": [
+                {
+                  "optionType": "counted_reference",
+                  "count": 1,
+                  "of": {
+                    "index": "shortbow",
+                    "name": "Shortbow"
+                  }
+                },
+                {
+                  "optionType": "counted_reference",
+                  "count": 20,
+                  "of": {
+                    "index": "arrow",
+                    "name": "Arrow"
+                  }
+                }
+              ]
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "shortsword",
+                "name": "Shortsword"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a burglar’s pack, (b) a dungeoneer’s pack, or (c) an explorer’s pack",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "burglars-pack",
+                "name": "Burglar's Pack"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "dungeoneers-pack",
+                "name": "Dungeoneer's Pack"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "explorers-pack",
+                "name": "Explorer's Pack"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "classLevels": "/api/2014/classes/rogue/levels",
+    "multiClassing": {
+      "prerequisites": [
+        {
+          "abilityScore": {
+            "index": "dex",
+            "name": "DEX"
+          },
+          "minimumScore": 13
+        }
+      ],
+      "proficiencies": [
+        {
+          "index": "light-armor",
+          "name": "Light Armor"
+        },
+        {
+          "index": "thieves-tools",
+          "name": "Thieves' Tools"
+        }
+      ],
+      "proficiencyChoices": [
+        {
+          "choose": 1,
+          "type": "proficiencies",
+          "from": {
+            "optionSetType": "options_array",
+            "options": [
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-acrobatics",
+                  "name": "Skill: Acrobatics"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-athletics",
+                  "name": "Skill: Athletics"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-deception",
+                  "name": "Skill: Deception"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-insight",
+                  "name": "Skill: Insight"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-intimidation",
+                  "name": "Skill: Intimidation"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-investigation",
+                  "name": "Skill: Investigation"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-perception",
+                  "name": "Skill: Perception"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-performance",
+                  "name": "Skill: Performance"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-persuasion",
+                  "name": "Skill: Persuasion"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-sleight-of-hand",
+                  "name": "Skill: Sleight of Hand"
+                }
+              },
+              {
+                "optionType": "reference",
+                "item": {
+                  "index": "skill-stealth",
+                  "name": "Skill: Stealth"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "subclasses": [
+      {
+        "index": "thief",
+        "name": "Thief"
+      }
+    ]
+  },
+  "sorcerer": {
+    "index": "sorcerer",
+    "name": "Sorcerer",
+    "hitDie": 6,
+    "proficiencyChoices": [
+      {
+        "desc": "Choose two from Arcana, Deception, Insight, Intimidation, Persuasion, and Religion",
+        "choose": 2,
+        "type": "proficiencies",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-arcana",
+                "name": "Skill: Arcana"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-deception",
+                "name": "Skill: Deception"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-insight",
+                "name": "Skill: Insight"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-intimidation",
+                "name": "Skill: Intimidation"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-persuasion",
+                "name": "Skill: Persuasion"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-religion",
+                "name": "Skill: Religion"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "proficiencies": [
+      {
+        "index": "daggers",
+        "name": "Daggers"
+      },
+      {
+        "index": "darts",
+        "name": "Darts"
+      },
+      {
+        "index": "slings",
+        "name": "Slings"
+      },
+      {
+        "index": "quarterstaffs",
+        "name": "Quarterstaffs"
+      },
+      {
+        "index": "crossbows-light",
+        "name": "Crossbows, light"
+      },
+      {
+        "index": "saving-throw-con",
+        "name": "Saving Throw: CON"
+      },
+      {
+        "index": "saving-throw-cha",
+        "name": "Saving Throw: CHA"
+      }
+    ],
+    "savingThrows": [
+      {
+        "index": "con",
+        "name": "CON"
+      },
+      {
+        "index": "cha",
+        "name": "CHA"
+      }
+    ],
+    "startingEquipment": [
+      {
+        "equipment": {
+          "index": "dagger",
+          "name": "Dagger"
+        },
+        "quantity": 2
+      }
+    ],
+    "startingEquipmentOptions": [
+      {
+        "desc": "(a) a light crossbow and 20 bolts or (b) any simple weapon",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "multiple",
+              "items": [
+                {
+                  "optionType": "counted_reference",
+                  "count": 1,
+                  "of": {
+                    "index": "crossbow-light",
+                    "name": "Crossbow, light"
+                  }
+                },
+                {
+                  "optionType": "counted_reference",
+                  "count": 20,
+                  "of": {
+                    "index": "crossbow-bolt",
+                    "name": "Crossbow bolt"
+                  }
+                }
+              ]
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "any simple weapon",
+                "choose": 1,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "simple-weapons",
+                    "name": "Simple Weapons"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a component pouch or (b) an arcane focus",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "component-pouch",
+                "name": "Component pouch"
+              }
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "arcane focus",
+                "choose": 1,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "arcane-foci",
+                    "name": "Arcane Foci"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a dungeoneer’s pack or (b) an explorer’s pack",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "dungeoneers-pack",
+                "name": "Dungeoneer's Pack"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "explorers-pack",
+                "name": "Explorer's Pack"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "classLevels": "/api/2014/classes/sorcerer/levels",
+    "multiClassing": {
+      "prerequisites": [
+        {
+          "abilityScore": {
+            "index": "cha",
+            "name": "CHA"
+          },
+          "minimumScore": 13
+        }
+      ],
+      "proficiencies": []
+    },
+    "subclasses": [
+      {
+        "index": "draconic",
+        "name": "Draconic"
+      }
+    ],
+    "spellcasting": {
+      "level": 1,
+      "spellcastingAbility": {
+        "index": "cha",
+        "name": "CHA"
+      },
+      "info": [
+        {
+          "name": "Cantrips",
+          "desc": [
+            "At 1st level, you know four cantrips of your choice from the sorcerer spell list. You learn additional sorcerer cantrips of your choice at higher levels, as shown in the Cantrips Known column of the Sorcerer table."
+          ]
+        },
+        {
+          "name": "Spell Slots",
+          "desc": [
+            "The Sorcerer table shows how many spell slots you have to cast your spells of 1st level and higher. To cast one of these sorcerer spells, you must expend a slot of the spell's level or higher. You regain all expended spell slots when you finish a long rest.",
+            "For example, if you know the 1st-level spell burning hands and have a 1st-level and a 2nd-level spell slot available, you can cast burning hands using either slot."
+          ]
+        },
+        {
+          "name": "Spells Known of 1st Level and Higher",
+          "desc": [
+            "You know two 1st-level spells of your choice from the sorcerer spell list.",
+            "The Spells Known column of the Sorcerer table shows when you learn more sorcerer spells of your choice. Each of these spells must be of a level for which you have spell slots. For instance, when you reach 3rd level in this class, you can learn one new spell of 1st or 2nd level. ",
+            "Additionally, when you gain a level in this class, you can choose one of the sorcerer spells you know and replace it with another spell from the sorcerer spell list, which also must be of a level for which you have spell slots."
+          ]
+        },
+        {
+          "name": "Spellcasting Ability",
+          "desc": [
+            "Charisma is your spellcasting ability for your sorcerer spells, since the power of your magic relies on your ability to project your will into the world. You use your Charisma whenever a spell refers to your spellcasting ability. In addition, you use your Charisma modifier when setting the saving throw DC for a sorcerer spell you cast and when making an attack roll with one.",
+            "Spell save DC = 8 + your proficiency bonus + your Charisma modifier.",
+            "Spell attack modifier = your proficiency bonus + your Charisma modifier."
+          ]
+        },
+        {
+          "name": "Spellcasting Focus",
+          "desc": [
+            "You can use an arcane focus as a spellcasting focus for your sorcerer spells."
+          ]
+        }
+      ]
+    },
+    "spells": "/api/2014/classes/sorcerer/spells"
+  },
+  "warlock": {
+    "index": "warlock",
+    "name": "Warlock",
+    "hitDie": 8,
+    "proficiencyChoices": [
+      {
+        "desc": "Choose two skills from Arcana, Deception, History, Intimidation, Investigation, Nature, and Religion",
+        "choose": 2,
+        "type": "proficiencies",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-arcana",
+                "name": "Skill: Arcana"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-deception",
+                "name": "Skill: Deception"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-history",
+                "name": "Skill: History"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-intimidation",
+                "name": "Skill: Intimidation"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-investigation",
+                "name": "Skill: Investigation"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-nature",
+                "name": "Skill: Nature"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-religion",
+                "name": "Skill: Religion"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "proficiencies": [
+      {
+        "index": "light-armor",
+        "name": "Light Armor"
+      },
+      {
+        "index": "simple-weapons",
+        "name": "Simple Weapons"
+      },
+      {
+        "index": "saving-throw-wis",
+        "name": "Saving Throw: WIS"
+      },
+      {
+        "index": "saving-throw-cha",
+        "name": "Saving Throw: CHA"
+      }
+    ],
+    "savingThrows": [
+      {
+        "index": "wis",
+        "name": "WIS"
+      },
+      {
+        "index": "cha",
+        "name": "CHA"
+      }
+    ],
+    "startingEquipment": [
+      {
+        "equipment": {
+          "index": "dagger",
+          "name": "Dagger"
+        },
+        "quantity": 2
+      },
+      {
+        "equipment": {
+          "index": "leather-armor",
+          "name": "Leather Armor"
+        },
+        "quantity": 1
+      }
+    ],
+    "startingEquipmentOptions": [
+      {
+        "desc": "(a) a light crossbow and 20 bolts or (b) any simple weapon",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "multiple",
+              "items": [
+                {
+                  "optionType": "counted_reference",
+                  "count": 1,
+                  "of": {
+                    "index": "crossbow-light",
+                    "name": "Crossbow, light"
+                  }
+                },
+                {
+                  "optionType": "counted_reference",
+                  "count": 20,
+                  "of": {
+                    "index": "crossbow-bolt",
+                    "name": "Crossbow bolt"
+                  }
+                }
+              ]
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "any simple weapon",
+                "choose": 1,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "simple-weapons",
+                    "name": "Simple Weapons"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a component pouch or (b) an arcane focus",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "component-pouch",
+                "name": "Component pouch"
+              }
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "arcane focus",
+                "choose": 1,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "arcane-foci",
+                    "name": "Arcane Foci"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a scholar’s pack or (b) a dungeoneer’s pack",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "scholars-pack",
+                "name": "Scholar's Pack"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "dungeoneers-pack",
+                "name": "Dungeoneer's Pack"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "any simple weapon",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "equipment_category",
+          "equipmentCategory": {
+            "index": "simple-weapons",
+            "name": "Simple Weapons"
+          }
+        }
+      }
+    ],
+    "classLevels": "/api/2014/classes/warlock/levels",
+    "multiClassing": {
+      "prerequisites": [
+        {
+          "abilityScore": {
+            "index": "cha",
+            "name": "CHA"
+          },
+          "minimumScore": 13
+        }
+      ],
+      "proficiencies": [
+        {
+          "index": "light-armor",
+          "name": "Light Armor"
+        },
+        {
+          "index": "simple-weapons",
+          "name": "Simple Weapons"
+        }
+      ]
+    },
+    "subclasses": [
+      {
+        "index": "fiend",
+        "name": "Fiend"
+      }
+    ],
+    "spellcasting": {
+      "level": 1,
+      "spellcastingAbility": {
+        "index": "cha",
+        "name": "CHA"
+      },
+      "info": [
+        {
+          "name": "Cantrips",
+          "desc": [
+            "You know two cantrips of your choice from the warlock spell list. You learn additional warlock cantrips of your choice at higher levels, as shown in the Cantrips Known column of the Warlock table."
+          ]
+        },
+        {
+          "name": "Spell Slots",
+          "desc": [
+            "The Warlock table shows how many spell slots you have. The table also shows what the level of those slots is; all of your spell slots are the same level. To cast one of your warlock spells of 1st level or higher, you must expend a spell slot. You regain all expended spell slots when you finish a short or long rest.",
+            "For example, when you are 5th level, you have two 3rd-level spell slots. To cast the 1st-level spell thunderwave, you must spend one of those slots, and you cast it as a 3rd-level spell."
+          ]
+        },
+        {
+          "name": "Spells Known of 1st Level and Higher",
+          "desc": [
+            "At 1st level, you know two 1st-level spells of your choice from the warlock spell list.",
+            "The Spells Known column of the Warlock table shows when you learn more warlock spells of your choice of 1st level and higher. ",
+            "A spell you choose must be of a level no higher than what's shown in the table's Slot Level column for your level. When you reach 6th level, for example, you learn a new warlock spell, which can be 1st, 2nd, or 3rd level.",
+            "Additionally, when you gain a level in this class, you can choose one of the warlock spells you know and replace it with another spell from the warlock spell list, which also must be of a level for which you have spell slots."
+          ]
+        },
+        {
+          "name": "Spellcasting Ability",
+          "desc": [
+            "Charisma is your spellcasting ability for your warlock spells, so you use your Charisma whenever a spell refers to your spellcasting ability. In addition, you use your Charisma modifier when setting the saving throw DC for a warlock spell you cast and when making an attack roll with one.",
+            "Spell save DC = 8 + your proficiency bonus + your Charisma modifier.",
+            "Spell attack modifier = your proficiency bonus + your Charisma modifier."
+          ]
+        },
+        {
+          "name": "Spellcasting Focus",
+          "desc": [
+            "You can use an arcane focus as a spellcasting focus for your warlock spells."
+          ]
+        }
+      ]
+    },
+    "spells": "/api/2014/classes/warlock/spells"
+  },
+  "wizard": {
+    "index": "wizard",
+    "name": "Wizard",
+    "hitDie": 6,
+    "proficiencyChoices": [
+      {
+        "desc": "Choose two from Arcana, History, Insight, Investigation, Medicine, and Religion",
+        "choose": 2,
+        "type": "proficiencies",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-arcana",
+                "name": "Skill: Arcana"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-history",
+                "name": "Skill: History"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-insight",
+                "name": "Skill: Insight"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-investigation",
+                "name": "Skill: Investigation"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-medicine",
+                "name": "Skill: Medicine"
+              }
+            },
+            {
+              "optionType": "reference",
+              "item": {
+                "index": "skill-religion",
+                "name": "Skill: Religion"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "proficiencies": [
+      {
+        "index": "daggers",
+        "name": "Daggers"
+      },
+      {
+        "index": "darts",
+        "name": "Darts"
+      },
+      {
+        "index": "slings",
+        "name": "Slings"
+      },
+      {
+        "index": "quarterstaffs",
+        "name": "Quarterstaffs"
+      },
+      {
+        "index": "crossbows-light",
+        "name": "Crossbows, light"
+      },
+      {
+        "index": "saving-throw-int",
+        "name": "Saving Throw: INT"
+      },
+      {
+        "index": "saving-throw-wis",
+        "name": "Saving Throw: WIS"
+      }
+    ],
+    "savingThrows": [
+      {
+        "index": "int",
+        "name": "INT"
+      },
+      {
+        "index": "wis",
+        "name": "WIS"
+      }
+    ],
+    "startingEquipment": [
+      {
+        "equipment": {
+          "index": "spellbook",
+          "name": "Spellbook"
+        },
+        "quantity": 1
+      }
+    ],
+    "startingEquipmentOptions": [
+      {
+        "desc": "(a) a quarterstaff or (b) a dagger",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "quarterstaff",
+                "name": "Quarterstaff"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "dagger",
+                "name": "Dagger"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a component pouch or (b) an arcane focus",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "component-pouch",
+                "name": "Component pouch"
+              }
+            },
+            {
+              "optionType": "choice",
+              "choice": {
+                "desc": "arcane focus",
+                "choose": 1,
+                "type": "equipment",
+                "from": {
+                  "optionSetType": "equipment_category",
+                  "equipmentCategory": {
+                    "index": "arcane-foci",
+                    "name": "Arcane Foci"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "desc": "(a) a scholar’s pack or (b) an explorer’s pack",
+        "choose": 1,
+        "type": "equipment",
+        "from": {
+          "optionSetType": "options_array",
+          "options": [
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "scholars-pack",
+                "name": "Scholar's Pack"
+              }
+            },
+            {
+              "optionType": "counted_reference",
+              "count": 1,
+              "of": {
+                "index": "explorers-pack",
+                "name": "Explorer's Pack"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "classLevels": "/api/2014/classes/wizard/levels",
+    "multiClassing": {
+      "prerequisites": [
+        {
+          "abilityScore": {
+            "index": "int",
+            "name": "INT"
+          },
+          "minimumScore": 13
+        }
+      ],
+      "proficiencies": []
+    },
+    "subclasses": [
+      {
+        "index": "evocation",
+        "name": "Evocation"
+      }
+    ],
+    "spellcasting": {
+      "level": 1,
+      "spellcastingAbility": {
+        "index": "int",
+        "name": "INT"
+      },
+      "info": [
+        {
+          "name": "Cantrips",
+          "desc": [
+            "At 1st level, you know three cantrips of your choice from the wizard spell list. You learn additional wizard cantrips of your choice at higher levels, as shown in the Cantrips Known column of the Wizard table."
+          ]
+        },
+        {
+          "name": "Spellbook",
+          "desc": [
+            "At 1st level, you have a spellbook containing six 1st- level wizard spells of your choice. Your spellbook is the repository of the wizard spells you know, except your cantrips, which are fixed in your mind."
+          ]
+        },
+        {
+          "name": "Preparing and Casting Spells",
+          "desc": [
+            "The Wizard table shows how many spell slots you have to cast your spells of 1st level and higher. To cast one of these spells, you must expend a slot of the spell's level or higher. You regain all expended spell slots when you finish a long rest.",
+            "You prepare the list of wizard spells that are available for you to cast. To do so, choose a number of wizard spells from your spellbook equal to your Intelligence modifier + your wizard level (minimum of one spell). The spells must be of a level for which you have spell slots.",
+            "For example, if you're a 3rd-level wizard, you have four 1st-level and two 2nd-level spell slots. With an Intelligence of 16, your list of prepared spells can include six spells of 1st or 2nd level, in any combination, chosen from your spellbook. If you prepare the 1st-level spell magic missile, you can cast it using a 1st-level or a 2nd-level slot. Casting the spell doesn't remove it from your list of prepared spells.",
+            "You can change your list of prepared spells when you finish a long rest. Preparing a new list of wizard spells requires time spent studying your spellbook and memorizing the incantations and gestures you must make to cast the spell: at least 1 minute per spell level for each spell on your list."
+          ]
+        },
+        {
+          "name": "Spellcasting Ability",
+          "desc": [
+            "Intelligence is your spellcasting ability for your wizard spells, since you learn your spells through dedicated study and memorization. You use your Intelligence whenever a spell refers to your spellcasting ability. In addition, you use your Intelligence modifier when setting the saving throw DC for a wizard spell you cast and when making an attack roll with one.",
+            "Spell save DC = 8 + your proficiency bonus + your Intelligence modifier.",
+            "Spell attack modifier = your proficiency bonus + your Intelligence modifier."
+          ]
+        },
+        {
+          "name": "Ritual Casting",
+          "desc": [
+            "You can cast a wizard spell as a ritual if that spell has the ritual tag and you have the spell in your spellbook. You don't need to have the spell prepared."
+          ]
+        },
+        {
+          "name": "Spellcasting Focus",
+          "desc": [
+            "You can use an arcane focus as a spellcasting focus for your wizard spells."
+          ]
+        }
+      ]
+    },
+    "spells": "/api/2014/classes/wizard/spells"
+  }
+}
