@@ -158,7 +158,15 @@ function appendRollPrompt(player, deathSave) {
 }
 
 // Construit ou reconstruit les cartes joueurs à partir des données serveur.
+// `players` vient toujours d'un broadcast sanitizePlayersForBroadcast côté
+// serveur (jamais d'inventaire dedans, privé — voir server.js) : on reporte
+// l'inventaire déjà connu localement pour ne pas l'effacer à chaque
+// snapshot/hp_update, sans quoi le panneau Inventaire se viderait dès le
+// premier échange en combat.
 function renderPlayers(players) {
+  for (const [id, p] of Object.entries(players)) {
+    if (allPlayers[id]?.inventory) p.inventory = allPlayers[id].inventory;
+  }
   allPlayers = players;
   playersSection.innerHTML = "";
   for (const [id, p] of Object.entries(players)) {
@@ -193,9 +201,13 @@ function buildPlayerCard(id, p) {
       </ul>`
     : "";
 
+  const avatar = p.portraitUrl
+    ? `<img class="player-portrait" src="${p.portraitUrl}" alt="">`
+    : `<span class="emoji">${p.emoji || ""}</span>`;
+
   card.innerHTML = `
     <header>
-      <span class="emoji">${p.emoji || ""}</span>
+      ${avatar}
       <div>
         <h2>${p.name}</h2>
         <p class="class">${playerSubtitle(p)}</p>
@@ -216,7 +228,10 @@ function updateHP(players) {
     // Remplace l'entrée complète (pas seulement hp/alive/dying/stable) —
     // resources/knownSpells/subclass/abilityScores/feats/pendingLevelUp
     // doivent aussi rester à jour après une action, un repos ou une montée
-    // de niveau, pas seulement au prochain snapshot complet.
+    // de niveau, pas seulement au prochain snapshot complet. `players` ne
+    // contient jamais l'inventaire (sanitizePlayersForBroadcast, privé côté
+    // serveur) — on le reporte pour ne pas l'effacer à chaque hp_update.
+    if (allPlayers[id]?.inventory) p.inventory = allPlayers[id].inventory;
     allPlayers[id] = p;
     const text = document.getElementById(`hp-text-${id}`);
     const fill = document.getElementById(`hp-fill-${id}`);
@@ -638,11 +653,18 @@ const DND5E_ABILITY_LABELS = {
   int: "Intelligence", wis: "Sagesse", cha: "Charisme",
 };
 
+// Bonus de maîtrise par niveau (table PHB), doublon d'affichage de
+// dnd5eRules.proficiencyBonus (systems/dnd5e/rules-engine.js) — inutile
+// d'exposer une route dédiée pour une simple table de paliers.
+function dnd5eProficiencyBonus(level) {
+  return 2 + Math.floor((Math.max(1, level) - 1) / 4);
+}
+
 // Liste des 18 compétences SRD et leur caractéristique associée (voir
-// systems/dnd5e/data/skills.json). Pas de bonus de maîtrise appliqué : les
-// compétences maîtrisées par un personnage ne sont pas suivies côté serveur
-// (aucun pregen/import n'enregistre ce choix à ce jour) — le modificateur
-// affiché est donc le modificateur de caractéristique brut, non maîtrisé.
+// systems/dnd5e/data/skills.json). Le bonus de maîtrise n'est ajouté que si
+// la compétence figure dans me.skillProficiencies (phase 4/5, éditeur de
+// création + moteur de jets de compétence) — un personnage préconstruit/importé
+// sans ce champ reste affiché avec le seul modificateur de caractéristique.
 const DND5E_SKILLS = [
   { id: "athletics", name: "Athlétisme", ability: "str" },
   { id: "acrobatics", name: "Acrobaties", ability: "dex" },
@@ -678,8 +700,23 @@ function renderSheet() {
 
   const head = document.createElement("div");
   head.className = "sheet-block";
-  head.innerHTML = `<h3>${me.name}</h3><p class="sheet-sub">${playerSubtitle(me)}</p>`;
+  const portrait = me.portraitUrl ? `<img class="sheet-portrait" src="${me.portraitUrl}" alt="">` : "";
+  head.innerHTML = `${portrait}<h3>${me.name}</h3><p class="sheet-sub">${playerSubtitle(me)}</p>`;
   sheetContent.appendChild(head);
+
+  // Montée de niveau (dnd5e) : point d'entrée manuel vers le modal déjà
+  // existant (openLevelUpModal), qui ne s'ouvrait jusqu'ici qu'au
+  // déclenchement automatique de l'évènement SSE level_up_available ou à la
+  // reconnexion (syncLevelUpModal) — jamais à la demande depuis la fiche.
+  const levelBlock = document.createElement("div");
+  levelBlock.className = "sheet-block";
+  if (me.pendingLevelUp) {
+    levelBlock.innerHTML = `<button type="button" class="sheet-levelup-btn">⬆️ Montée de niveau disponible (niveau ${me.pendingLevelUp.toLevel})</button>`;
+    levelBlock.querySelector("button").addEventListener("click", () => openLevelUpModal(me.pendingLevelUp));
+  } else if (me.level) {
+    levelBlock.innerHTML = `<p class="sheet-sub">Niveau ${me.level}</p>`;
+  }
+  if (levelBlock.innerHTML) sheetContent.appendChild(levelBlock);
 
   const hpBlock = document.createElement("div");
   hpBlock.className = "sheet-block";
@@ -707,8 +744,10 @@ function renderSheet() {
   skillList.className = "sheet-skills";
   for (const skill of DND5E_SKILLS) {
     const score = me.abilityScores[skill.ability];
+    const proficient = (me.skillProficiencies || []).includes(skill.id);
+    const modifier = abilityModifier(score) + (proficient ? dnd5eProficiencyBonus(me.level) : 0);
     const li = document.createElement("li");
-    li.innerHTML = `<span>${skill.name} <i>(${DND5E_ABILITY_LABELS[skill.ability]})</i></span><b>${fmtModifier(abilityModifier(score))}</b>`;
+    li.innerHTML = `<span>${proficient ? "● " : ""}${skill.name} <i>(${DND5E_ABILITY_LABELS[skill.ability]})</i></span><b>${fmtModifier(modifier)}</b>`;
     skillList.appendChild(li);
   }
   skillBlock.appendChild(skillList);
@@ -1560,7 +1599,11 @@ function renderInventoryTab(cat) {
   const categories = (tabs.find((t) => t.cat === cat) || {}).categories || [cat];
   const instances = (me?.inventory || []).filter((inst) => {
     const item = itemCatalog[inst.itemId];
-    return item && categories.includes(item.category);
+    if (!item) {
+      console.warn(`[inventaire] itemId inconnu du catalogue : "${inst.itemId}"`);
+      return false;
+    }
+    return categories.includes(item.category);
   });
 
   if (instances.length === 0) {

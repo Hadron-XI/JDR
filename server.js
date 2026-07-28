@@ -30,6 +30,9 @@ const dnd5eData = require("./systems/dnd5e/data");
 const dnd5eRules = require("./systems/dnd5e/rules-engine");
 const dnd5eResources = require("./systems/dnd5e/resources");
 const { validateCharacterImport } = require("./systems/dnd5e/validate-character-import");
+const startingGold = require("./systems/dnd5e/data/starting-gold.json");
+const characterBuilder = require("./systems/dnd5e/character-builder");
+const multer = require("multer");
 
 const CLASSES = legerSystem.getClasses();
 const db = require("./db");
@@ -106,21 +109,63 @@ app.get("/api/scenarios", (_req, res) => {
   res.json(list);
 });
 
-// Classes disponibles (pour le formulaire admin).
-app.get("/api/classes", (_req, res) => res.json(CLASSES));
+// L'éditeur de création de personnage (character-creator.js) a besoin des
+// catalogues dnd5e même quand aucune partie dnd5e n'est actuellement chargée
+// en mémoire (gameState.systemId) — c'est justement le cas pendant la
+// préparation d'une campagne pas encore démarrée/reprise. `?system=dnd5e`
+// force ce catalogue indépendamment de la partie en cours, sans changer le
+// comportement existant pour game.js (qui n'envoie jamais ce paramètre et
+// reste donc calé sur la partie réellement active).
+function wantsDnd5e(req) {
+  return req.query.system === "dnd5e" || gameState.systemId === "dnd5e";
+}
+
+// Classes disponibles (pour le formulaire admin). Enrichies (dnd5e
+// uniquement) de startingGold/startingSpellsKnown pour l'éditeur de création
+// de personnage (phase 3) — construit un nouvel objet à chaque requête,
+// jamais de mutation du catalogue mis en cache par systems/dnd5e/data/index.js.
+app.get("/api/classes", (req, res) => {
+  if (!wantsDnd5e(req)) return res.json(CLASSES);
+  const classes = dnd5eSystem.getClasses();
+  const enriched = Object.fromEntries(
+    Object.entries(classes).map(([id, cls]) => [
+      id,
+      {
+        ...cls,
+        startingGold: startingGold[id] ?? null,
+        startingSpellsKnown: dnd5eRules.startingSpellsKnown(id),
+      },
+    ]),
+  );
+  res.json(enriched);
+});
+
+// Équipement mondain SRD brut (phase 3, éditeur de création) — forme cost
+// {quantity, unit} exploitée par character-builder.js#normalizeCostToGp,
+// contrairement à /api/items qui combine equipment+magic-items avec un prix
+// déjà formaté en chaîne (affichage joueur, pas calcul de budget).
+app.get("/api/equipment", (req, res) => {
+  res.json(wantsDnd5e(req) ? dnd5eData.get("equipment") : {});
+});
 
 // Catalogue des objets (pour le panneau d'inventaire joueur).
 app.get("/api/items", (_req, res) => res.json(getItemCatalog()));
 
 // Catalogue des sorts SRD (sélecteur de sort du joueur, phase 7) — vide en
 // système léger, qui n'a pas de notion de sorts.
-app.get("/api/spells", (_req, res) => {
-  res.json(gameState.systemId === "dnd5e" ? dnd5eData.get("spells") : {});
+app.get("/api/spells", (req, res) => {
+  res.json(wantsDnd5e(req) ? dnd5eData.get("spells") : {});
 });
 
 // Catalogue des talents SRD (choix ASI/talent à la montée de niveau, phase 10).
-app.get("/api/feats", (_req, res) => {
-  res.json(gameState.systemId === "dnd5e" ? dnd5eData.get("feats") : {});
+app.get("/api/feats", (req, res) => {
+  res.json(wantsDnd5e(req) ? dnd5eData.get("feats") : {});
+});
+
+// Historiques de personnage (background), écrits à la main (voir data/backgrounds.json)
+// — utilisé par l'éditeur de création de personnage.
+app.get("/api/backgrounds", (req, res) => {
+  res.json(wantsDnd5e(req) ? dnd5eData.get("backgrounds") : {});
 });
 
 // Invocations occultes (Occultiste, phase 19) — catalogue écrit à la main,
@@ -146,17 +191,38 @@ app.get("/api/campaigns", (_req, res) => {
   const dbCampaigns = db.listCampaigns();
   const dbIds = new Set(dbCampaigns.map((c) => c.id));
 
+  // Une campagne gagne une ligne `campaigns` (ensureCampaignRow) dès le
+  // premier personnage importé/créé, bien avant que "Démarrer la campagne"
+  // ne soit cliqué — avoir une ligne en base ne veut donc pas dire que la
+  // partie a réellement commencé. `last_played_at` n'est renseigné que par
+  // loadCampaign() (démarrage ou reprise, voir game-state.js), c'est le
+  // signal fiable : une campagne encore en préparation (personnages ajoutés
+  // mais jamais démarrée/reprise) reste "available", avec ses personnages
+  // déjà enregistrés exposés pour que l'admin les retrouve en revenant sur
+  // cette page (voir public/admin.js#selectCampaign).
+  const dbCampaignsById = Object.fromEntries(dbCampaigns.map((c) => [c.id, c]));
+  const isDraft = (id) => !dbCampaignsById[id] || dbCampaignsById[id].last_played_at == null;
+
   const available = files
-    .filter((c) => !dbIds.has(c.id))
+    .filter((c) => isDraft(c.id))
     .map((c) => ({
       id: c.id,
       title: c.title,
       synopsis: c.synopsis,
       pregens: (c.pregens || []).map((pg) => ({ id: pg.id, name: pg.name, class: pg.class, level: pg.level })),
+      existingCharacters: dbIds.has(c.id)
+        ? db.listCampaignCharacters(c.id).map((ch) => ({
+            playerSlug: ch.player_slug,
+            name: ch.name,
+            class: ch.class,
+            level: ch.level,
+            source: ch.source,
+          }))
+        : [],
     }));
 
   const inProgress = dbCampaigns
-    .filter((c) => c.status !== "completed")
+    .filter((c) => c.status !== "completed" && c.last_played_at != null)
     .map((c) => ({
       id: c.id,
       name: c.name,
@@ -167,6 +233,7 @@ app.get("/api/campaigns", (_req, res) => {
         name: ch.name,
         class: ch.class,
         level: ch.level,
+        portraitUrl: ch.portraitUrl,
       })),
     }));
 
@@ -240,6 +307,24 @@ app.post("/admin/setup", (req, res) => {
 // la main (voir README.md, rubrique "Outils d'auteur").
 
 const CAMPAIGNS_DIR = path.join(__dirname, "campaigns");
+
+// Portraits de personnages créés via l'éditeur (docs/adr/creations-et-niveaux/
+// 04-phase-4-route-creation-et-persistance.md) — fichiers utilisateur, jamais
+// versionnés (voir .gitignore), comme data/saves.db.
+const CHARACTER_UPLOADS_DIR = path.join(__dirname, "public", "uploads", "characters");
+if (!fs.existsSync(CHARACTER_UPLOADS_DIR)) {
+  fs.mkdirSync(CHARACTER_UPLOADS_DIR, { recursive: true });
+}
+
+const characterPortraitUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, CHARACTER_UPLOADS_DIR),
+    filename: (req, file, cb) => {
+      const slugSource = (req.body?.name && toSlug(req.body.name)) || "personnage";
+      cb(null, `${slugSource}-${Date.now()}${path.extname(file.originalname)}`);
+    },
+  }),
+});
 
 // Fichiers campaigns/<id>.js disponibles, hors fichiers préfixés `_`
 // (réservés aux modèles non jouables — voir campaigns/_exemple.js).
@@ -354,6 +439,185 @@ app.post("/admin/campaigns/:id/characters/import", (req, res) => {
     invocations: [],
     personalQuestStatus: "ongoing",
     source: "import",
+  });
+
+  res.json({ ok: true, playerSlug });
+});
+
+// Valide les compétences de classe choisies (chosenProficiencies) contre les
+// blocs proficiencyChoices de classes.json ne portant que des compétences
+// (options préfixées "skill-" — les blocs d'outils/instruments de classe,
+// ex. Barde/Moine, sont hors périmètre du moteur de jets de compétence et
+// jamais proposés par le formulaire de la phase 3, voir 02-phase-2-*.md).
+function validateChosenProficiencies(chosenProficiencies, classId) {
+  if (!Array.isArray(chosenProficiencies)) {
+    return { valid: false, errors: ["Compétences de classe manquantes ou invalides."] };
+  }
+  const cls = dnd5eData.get("classes")[classId];
+  const skillBlocks = (cls?.proficiencyChoices || []).filter(
+    (ch) => ch.from?.options?.length > 0 && ch.from.options.every((o) => o.item?.index?.startsWith("skill-")),
+  );
+  const allowedIds = new Set();
+  let totalChoose = 0;
+  for (const block of skillBlocks) {
+    totalChoose += block.choose;
+    for (const opt of block.from.options) allowedIds.add(opt.item.index.replace(/^skill-/, ""));
+  }
+
+  const errors = [];
+  if (chosenProficiencies.length !== totalChoose) {
+    errors.push(`Nombre de compétences de classe invalide : ${chosenProficiencies.length} fournies, ${totalChoose} attendues.`);
+  }
+  if (new Set(chosenProficiencies).size !== chosenProficiencies.length) {
+    errors.push("Compétences de classe en doublon.");
+  }
+  for (const id of chosenProficiencies) {
+    if (!allowedIds.has(id)) errors.push(`Compétence de classe non proposée pour cette classe : "${id}".`);
+  }
+  return { valid: errors.length === 0, errors };
+}
+
+// Valide les sorts de départ choisis contre le catalogue et la limite
+// dnd5eRules.startingSpellsKnown(classId) (phase 2/3).
+function validateSpellsKnownChoice(spellsKnown, classId) {
+  if (!Array.isArray(spellsKnown)) {
+    return { valid: false, errors: ["Sorts de départ manquants ou invalides."] };
+  }
+  const spells = dnd5eData.get("spells");
+  const errors = [];
+  for (const spellId of spellsKnown) {
+    const spell = spells[spellId];
+    if (!spell) {
+      errors.push(`Sort inconnu : "${spellId}".`);
+      continue;
+    }
+    if (!(spell.classes || []).some((c) => c.index === classId)) {
+      errors.push(`Le sort "${spell.name}" n'appartient pas à la liste de cette classe.`);
+    }
+    if (spell.level > 1) {
+      errors.push(`Le sort "${spell.name}" est de niveau ${spell.level} — seuls les sorts de niveau 0 ou 1 sont autorisés à la création.`);
+    }
+  }
+  const maxAllowed = dnd5eRules.startingSpellsKnown(classId);
+  if (spellsKnown.length > maxAllowed) {
+    errors.push(`Trop de sorts choisis : ${spellsKnown.length} sur ${maxAllowed} autorisés.`);
+  }
+  return { valid: errors.length === 0, errors };
+}
+
+// Crée un personnage dnd5e via l'éditeur graphique (phase 4, distinct de
+// l'import JSON ci-dessus) — multipart/form-data : name, classId, backgroundId,
+// abilityScoreMethod, abilityScores/chosenProficiencies/spellsKnown/equipment
+// (JSON stringifiés), portrait (fichier image optionnel). Voir
+// docs/adr/creations-et-niveaux/04-phase-4-route-creation-et-persistance.md.
+app.post("/admin/campaigns/:id/characters/create", characterPortraitUpload.single("portrait"), (req, res) => {
+  const campaignId = req.params.id;
+  const cleanupUploadedFile = () => {
+    if (req.file) fs.unlink(req.file.path, () => {});
+  };
+
+  const campaignFile = getCampaignFile(campaignId);
+  if (!campaignFile) {
+    cleanupUploadedFile();
+    return res.status(404).json({ error: "Campagne introuvable." });
+  }
+
+  const { name, classId, backgroundId, abilityScoreMethod } = req.body || {};
+  let abilityScores, chosenProficiencies, spellsKnown, equipmentIds;
+  try {
+    abilityScores = JSON.parse(req.body.abilityScores || "{}");
+    chosenProficiencies = JSON.parse(req.body.chosenProficiencies || "[]");
+    spellsKnown = JSON.parse(req.body.spellsKnown || "[]");
+    equipmentIds = JSON.parse(req.body.equipment || "[]");
+  } catch {
+    cleanupUploadedFile();
+    return res.status(400).json({ error: "Champs JSON invalides.", errors: ["Un des champs stringifiés (stats/compétences/sorts/équipement) n'est pas un JSON valide."] });
+  }
+
+  const errors = [];
+  if (!name || typeof name !== "string" || !name.trim()) {
+    errors.push("Nom manquant.");
+  }
+  if (!dnd5eData.get("classes")[classId]) {
+    errors.push(`Classe inconnue : "${classId}".`);
+  }
+  if (!dnd5eData.get("backgrounds")[backgroundId]) {
+    errors.push(`Historique (background) inconnu : "${backgroundId}".`);
+  }
+  // Les validations qui suivent supposent classId/backgroundId valides.
+  if (errors.length === 0) {
+    errors.push(...characterBuilder.validateAbilityScores(abilityScores, abilityScoreMethod).errors);
+    errors.push(...validateChosenProficiencies(chosenProficiencies, classId).errors);
+    errors.push(...validateSpellsKnownChoice(spellsKnown, classId).errors);
+    errors.push(...characterBuilder.validateEquipmentBudget(equipmentIds, classId).errors);
+  }
+
+  if (errors.length > 0) {
+    cleanupUploadedFile();
+    return res.status(400).json({ error: "Personnage invalide.", errors });
+  }
+
+  ensureCampaignRow(campaignId, campaignFile);
+  const playerSlug = toSlug(name);
+  const background = dnd5eData.get("backgrounds")[backgroundId];
+  const skillProficiencies = [...new Set([...(background.skillProficiencies || []), ...chosenProficiencies])];
+  // Équipement gratuit de l'historique (background.equipment, ex. outils,
+  // pack, vêtements) — distinct du budget d'or dépensé sur equipmentIds
+  // ci-dessous. Sans ça, un personnage créé démarre sans les outils que son
+  // historique est censé lui offrir gratuitement (SRD), contrairement aux
+  // pregens de campagne où l'auteur les liste à la main dans pregen.equipment.
+  const backgroundEquipment = (background.equipment || []).map((itemId) => ({ itemId, equipped: false }));
+  // Équipe automatiquement le premier objet trouvé par emplacement (arme /
+  // armure / bouclier — même modèle d'emplacements que equipSlot() ci-dessus,
+  // mais appliqué à la forme brute d'equipment.json plutôt qu'au catalogue
+  // normalisé). Sans ça, un personnage créé démarre entièrement déséquipé :
+  // computePlayerArmorClass()/getEquippedWeapon() (game-state.js) ne lisent
+  // que les objets `equipped`, donc la CA achetée (armure/bouclier) et l'arme
+  // choisie n'auraient jamais le moindre effet en jeu. Un deuxième objet du
+  // même emplacement (ex. une arme de secours) reste dans l'inventaire, non
+  // équipé, comme une réserve.
+  const rawEquipmentCatalog = dnd5eData.get("equipment");
+  const equippedSlots = new Set();
+  const equipment = equipmentIds.map((itemId) => {
+    const item = rawEquipmentCatalog[itemId];
+    const category = item?.equipmentCategory?.index;
+    let equipped = false;
+    if (category === "weapon" || category === "armor") {
+      const slot = category === "armor" && item.armorCategory === "Shield" ? "shield" : category;
+      if (!equippedSlots.has(slot)) {
+        equipped = true;
+        equippedSlots.add(slot);
+      }
+    }
+    return { itemId, equipped };
+  });
+  // PV max au niveau 1 : dé de vie + modificateur de CON, même formule que
+  // POST /admin/campaigns pour les pregens (le terme de progression par
+  // niveau s'annule ici, level - 1 = 0).
+  const conMod = dnd5eRules.abilityModifier(abilityScores.con);
+  const hpMax = dnd5eData.get("classes")[classId].hitDie + conMod;
+  const portraitUrl = req.file ? `/uploads/characters/${req.file.filename}` : null;
+
+  db.upsertCampaignCharacter({
+    id: `${campaignId}::${playerSlug}`,
+    campaignId,
+    playerSlug,
+    name: name.trim(),
+    class: classId,
+    level: 1,
+    xp: 0,
+    hpMax,
+    hpCurrent: hpMax,
+    inventory: buildDnd5eInventory([...backgroundEquipment, ...equipment]),
+    knownSpells: spellsKnown,
+    resources: initialResources(classId, 1, abilityScores),
+    abilityScores,
+    feats: [],
+    invocations: [],
+    personalQuestStatus: "ongoing",
+    source: "created",
+    portraitUrl,
+    skillProficiencies,
   });
 
   res.json({ ok: true, playerSlug });
@@ -1062,6 +1326,14 @@ app.post("/action", async (req, res) => {
     if (bonusActionNarration) {
       narration += bonusActionNarration;
     }
+    // Jet de compétence (phase 5) : le vrai jet est déjà résolu dans askGM
+    // (rules-engine), ce d20 est purement cosmétique côté client (bouton de
+    // dé), voir docs/adr/creations-et-niveaux/05-phase-5-moteur-jets-competence.md.
+    if (gameState.lastSkillCheckRoll) {
+      const { player: skillPlayer, value } = gameState.lastSkillCheckRoll;
+      gameState.lastSkillCheckRoll = null;
+      broadcast({ type: "dice_roll", player: skillPlayer, die: "d20", value });
+    }
     broadcast({
       type: "gm_message",
       text: stripTags(narration),
@@ -1196,6 +1468,11 @@ app.post("/roll", async (req, res) => {
         gameState.players[player],
         { die, value },
       );
+      if (gameState.lastSkillCheckRoll) {
+        const { player: skillPlayer, value: cosmeticValue } = gameState.lastSkillCheckRoll;
+        gameState.lastSkillCheckRoll = null;
+        broadcast({ type: "dice_roll", player: skillPlayer, die: "d20", value: cosmeticValue });
+      }
       broadcast({
         type: "gm_message",
         text: stripTags(narration),

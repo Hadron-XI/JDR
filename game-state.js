@@ -52,6 +52,8 @@ function freshState() {
     pendingPlayerAttack: null, // { targetId } — monstre désigné par [CIBLE:...] pendant le tour d'un joueur, consommé par resolvePlayerAttack (gm.js)
     pendingPlayerSpellTargets: null, // [monsterId, ...] — monstres désignés par [CIBLES:...] (sort à jet de sauvegarde) pendant le tour d'un joueur, consommé par resolvePlayerSpellSave (gm.js)
     freeAction: false, // dnd5e uniquement — le MJ a tagué [TOUR LIBRE] : l'action en cours (question/observation) ne termine pas le tour de combat
+    pendingSkillCheck: null, // { player, skillId, dc } — jet de compétence désigné par [JET DE COMPÉTENCE...], consommé par askGM (gm.js), voir docs/adr/creations-et-niveaux/05-phase-5-moteur-jets-competence.md
+    lastSkillCheckRoll: null, // { player, value } — d20 cosmétique à rediffuser en dice_roll juste après askGM, consommé par server.js (POST /action, POST /roll)
   };
 }
 
@@ -763,6 +765,8 @@ function loadCampaign(campaignId) {
       source: row.source,
       color: PLAYER_COLORS[index % PLAYER_COLORS.length],
       concentration: null, // état éphémère de combat (phase 17) — jamais persisté en base
+      portraitUrl: row.portraitUrl || null,
+      skillProficiencies: row.skillProficiencies || [],
     };
     if (row.pendingLevelUp) {
       next.pendingLevelUp[row.player_slug] = row.pendingLevelUp;

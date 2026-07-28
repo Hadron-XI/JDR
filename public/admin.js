@@ -516,6 +516,15 @@ function renderCampaignRoster(campaign) {
   const container = document.getElementById("campaign-roster");
   container.innerHTML = "";
 
+  // Personnages déjà enregistrés pour cette campagne (import/création faits
+  // lors d'une visite précédente de cette page, avant même de cliquer
+  // "Démarrer la campagne" — voir GET /api/campaigns#available côté serveur,
+  // qui expose existingCharacters tant que la campagne n'a jamais été
+  // réellement chargée en jeu). Sert à la fois à précocher les pregens déjà
+  // ajoutés et à retrouver les personnages importés/créés dans la liste
+  // ci-dessous, sans quoi ils semblent avoir disparu en revenant sur cette page.
+  const existingByName = new Map((campaign.existingCharacters || []).map((ch) => [ch.name, ch]));
+
   const pregenTitle = document.createElement("p");
   pregenTitle.className = "roster-meta";
   pregenTitle.textContent = "Personnages préconstruits :";
@@ -529,6 +538,7 @@ function renderCampaignRoster(campaign) {
     checkbox.type = "checkbox";
     checkbox.value = pg.id;
     checkbox.className = "pregen-checkbox";
+    checkbox.checked = existingByName.has(pg.name);
 
     const name = document.createElement("span");
     name.className = "roster-name";
@@ -539,6 +549,27 @@ function renderCampaignRoster(campaign) {
     meta.textContent = `${pg.class} niveau ${pg.level}`;
 
     row.appendChild(checkbox);
+    row.appendChild(name);
+    row.appendChild(meta);
+    container.appendChild(row);
+  }
+
+  // Personnages importés/créés lors d'une visite précédente (source
+  // "import"/"created", par opposition aux pregens ci-dessus) — affichés
+  // comme déjà présents, et comptés dans importedPlayerSlugs pour que le
+  // bouton "Démarrer la campagne" les reconnaisse sans avoir à les
+  // ré-importer/recréer.
+  for (const ch of campaign.existingCharacters || []) {
+    if (ch.source === "pregen") continue;
+    importedPlayerSlugs.push(ch.playerSlug);
+    const row = document.createElement("label");
+    row.className = "roster-row";
+    const name = document.createElement("span");
+    name.className = "roster-name";
+    name.textContent = ch.name;
+    const meta = document.createElement("span");
+    meta.className = "roster-meta";
+    meta.textContent = `${ch.class} niveau ${ch.level} — déjà ${ch.source === "created" ? "créé" : "importé"}`;
     row.appendChild(name);
     row.appendChild(meta);
     container.appendChild(row);
@@ -557,8 +588,17 @@ function renderCampaignRoster(campaign) {
   importBtn.textContent = "Importer un personnage";
   importBtn.addEventListener("click", () => importCharacterFile(campaign.id, fileInput));
 
+  const createBtn = document.createElement("button");
+  createBtn.type = "button";
+  createBtn.className = "btn-small";
+  createBtn.textContent = "Créer un personnage";
+  createBtn.addEventListener("click", () => {
+    window.location.href = `/character-creator.html?campaignId=${encodeURIComponent(campaign.id)}`;
+  });
+
   importSection.appendChild(fileInput);
   importSection.appendChild(importBtn);
+  importSection.appendChild(createBtn);
   container.appendChild(importSection);
 
   const importedList = document.createElement("div");

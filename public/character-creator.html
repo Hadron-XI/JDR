@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>🧙 Créer un personnage — La Crypte du Comte Rigobert</title>
+    <link rel="stylesheet" href="/style.css" />
+    <style>
+      body {
+        display: block;
+        max-width: 760px;
+        padding: 24px 16px;
+      }
+
+      .cc-section {
+        background: var(--bg-panel);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 20px;
+        margin-bottom: 16px;
+      }
+
+      .cc-section h2 {
+        margin: 0 0 14px;
+        font-size: 1.05rem;
+        color: var(--gold);
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 8px;
+      }
+
+      .cc-field {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      .cc-field label {
+        color: var(--text-dim);
+        font-size: 0.9rem;
+        min-width: 110px;
+      }
+      .cc-field input[type="text"],
+      .cc-field select {
+        flex: 1;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 7px 10px;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.95rem;
+      }
+      .cc-field input:focus,
+      .cc-field select:focus {
+        outline: none;
+        border-color: var(--gold);
+      }
+
+      #portrait-preview {
+        width: 64px;
+        height: 64px;
+        object-fit: cover;
+        border-radius: 6px;
+        border: 1px solid var(--border);
+        background: var(--bg-elevated);
+        display: none;
+      }
+
+      .cc-choice-list {
+        list-style: none;
+        margin: 8px 0 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 4px 16px;
+      }
+      .cc-choice-list li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.88rem;
+      }
+      .cc-choice-list input:disabled + span {
+        color: var(--text-dim);
+      }
+
+      .cc-hint {
+        font-size: 0.82rem;
+        color: var(--text-dim);
+        margin: 4px 0 0;
+      }
+
+      .cc-readonly-block {
+        font-size: 0.88rem;
+        line-height: 1.5;
+        color: var(--text);
+      }
+      .cc-readonly-block .cc-feature-name {
+        color: var(--gold);
+        font-weight: bold;
+      }
+
+      .cc-method-toggle {
+        display: flex;
+        gap: 16px;
+        margin-bottom: 14px;
+        font-size: 0.9rem;
+      }
+      .cc-method-toggle label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+      }
+
+      .cc-ability-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+      .cc-ability-grid[hidden] {
+        display: none;
+      }
+      .cc-ability-row {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .cc-ability-row label {
+        font-size: 0.82rem;
+        color: var(--text-dim);
+      }
+      .cc-ability-row select,
+      .cc-ability-row input[type="number"] {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 6px 8px;
+        color: var(--text);
+        font-family: inherit;
+        font-size: 0.95rem;
+      }
+
+      .cc-budget-line {
+        margin-top: 12px;
+        font-size: 0.9rem;
+        color: var(--text-dim);
+      }
+      .cc-budget-line.over {
+        color: var(--danger);
+        font-weight: bold;
+      }
+
+      .cc-item-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        max-height: 320px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .cc-item-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 5px 0;
+        border-bottom: 1px dashed var(--border);
+        font-size: 0.86rem;
+      }
+      .cc-item-row:last-child { border-bottom: none; }
+      .cc-item-name { flex: 1; }
+      .cc-item-cost { color: var(--text-dim); white-space: nowrap; }
+
+      .cc-equipment-category {
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        margin-bottom: 6px;
+        padding: 0 10px;
+      }
+      .cc-equipment-category > summary {
+        padding: 8px 0;
+        cursor: pointer;
+        font-weight: bold;
+        color: var(--gold);
+        font-size: 0.92rem;
+      }
+      .cc-equipment-category[open] > summary {
+        border-bottom: 1px solid var(--border);
+      }
+
+      .cc-equipment-subcategory {
+        margin: 8px 0 8px 12px;
+      }
+      .cc-equipment-subcategory > summary {
+        padding: 4px 0;
+        cursor: pointer;
+        color: var(--text-dim);
+        font-size: 0.86rem;
+      }
+      .cc-equipment-subcategory .cc-item-list {
+        margin-top: 4px;
+        padding-left: 10px;
+      }
+
+      .cc-submit-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      #cc-submit-errors {
+        color: var(--danger);
+        font-size: 0.88rem;
+        margin-top: 10px;
+      }
+      #cc-submit-errors li { margin-bottom: 2px; }
+
+      #cc-success {
+        display: none;
+        text-align: center;
+        padding: 10px 0;
+      }
+      #cc-success a {
+        color: var(--gold);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>🧙 Créer un personnage</h1>
+      <p class="objective">Système D&amp;D 5E</p>
+    </header>
+
+    <div id="cc-fatal-error" class="cc-section" style="display: none; color: var(--danger)"></div>
+
+    <form id="cc-form">
+      <!-- Identité -->
+      <section class="cc-section">
+        <h2>Identité</h2>
+        <div class="cc-field">
+          <label for="name-input">Nom</label>
+          <input type="text" id="name-input" maxlength="60" required />
+        </div>
+        <div class="cc-field">
+          <label for="portrait-input">Portrait</label>
+          <input type="file" id="portrait-input" accept="image/*" />
+          <img id="portrait-preview" alt="Aperçu du portrait" />
+        </div>
+      </section>
+
+      <!-- Classe -->
+      <section class="cc-section">
+        <h2>Classe</h2>
+        <div class="cc-field">
+          <label for="class-select">Classe</label>
+          <select id="class-select"></select>
+        </div>
+        <div id="class-skill-choice"></div>
+      </section>
+
+      <!-- Background -->
+      <section class="cc-section">
+        <h2>Historique</h2>
+        <div class="cc-field">
+          <label for="background-select">Historique</label>
+          <select id="background-select"></select>
+        </div>
+        <div id="background-info" class="cc-readonly-block"></div>
+      </section>
+
+      <!-- Caractéristiques -->
+      <section class="cc-section">
+        <h2>Caractéristiques</h2>
+        <div class="cc-method-toggle">
+          <label><input type="radio" name="ability-method" value="standard" checked /> Tableau standard</label>
+          <label><input type="radio" name="ability-method" value="pointBuy" /> Achat de points</label>
+        </div>
+
+        <div id="ability-standard" class="cc-ability-grid"></div>
+        <div id="ability-pointbuy" class="cc-ability-grid" hidden></div>
+        <p id="ability-budget-line" class="cc-budget-line"></p>
+      </section>
+
+      <!-- Sorts de départ -->
+      <section class="cc-section" id="spell-section" hidden>
+        <h2>Sorts de départ</h2>
+        <p id="spell-remaining" class="cc-hint"></p>
+        <ul id="spell-list" class="cc-item-list"></ul>
+      </section>
+
+      <!-- Équipement de départ -->
+      <section class="cc-section">
+        <h2>Équipement de départ</h2>
+        <p id="equipment-budget-line" class="cc-budget-line"></p>
+        <div id="equipment-list"></div>
+      </section>
+
+      <section class="cc-section">
+        <div class="cc-submit-row">
+          <button type="submit" class="btn-primary" id="cc-submit-btn">Créer le personnage</button>
+        </div>
+        <ul id="cc-submit-errors"></ul>
+      </section>
+    </form>
+
+    <!-- Hors du <form> : onSubmit masque #cc-form en cas de succès, un
+         élément imbriqué dedans resterait invisible même avec son propre
+         display:block (page vide constatée en test). -->
+    <div id="cc-success" class="cc-section">
+      ✅ Personnage créé ! <a href="/admin">Retour à l'administration</a>
+    </div>
+
+    <script src="/character-creator.js"></script>
+  </body>
+</html>

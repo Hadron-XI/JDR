@@ -1,0 +1,14 @@
+{
+  "barbarian": 50,
+  "bard": 125,
+  "cleric": 125,
+  "druid": 50,
+  "fighter": 125,
+  "monk": 12.5,
+  "paladin": 125,
+  "ranger": 125,
+  "rogue": 100,
+  "sorcerer": 75,
+  "warlock": 100,
+  "wizard": 100
+}

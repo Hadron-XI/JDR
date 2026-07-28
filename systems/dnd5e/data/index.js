@@ -21,6 +21,10 @@ const CATEGORY_FILES = {
   damageTypes: "./damage-types.json",
   conditions: "./conditions.json",
   classes: "./classes.json",
+  // Contrairement aux autres catégories, pas un import SRD (l'API 5e-bits ne
+  // couvre pas les backgrounds) — écrit à la main, sur le modèle
+  // d'invocations.json (voir docs/adr/creations-et-niveaux/02-*.md).
+  backgrounds: "./backgrounds.json",
   spells: "./spells.json",
   monsters: "./monsters.json",
   equipment: "./equipment.json",

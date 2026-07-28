@@ -4,3 +4,4 @@
 config/secrets.*
 data/*
 docs/*
+public/uploads/*

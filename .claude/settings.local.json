@@ -10,7 +10,9 @@
       "Bash(node -c public/game.js)",
       "Bash(tail -30 /tmp/rpg-server-p19.log)",
       "Read(//private/tmp/**)",
-      "Bash(node -c systems/dnd5e/index.js)"
+      "Bash(node -c systems/dnd5e/index.js)",
+      "Bash(node -c /Users/nathan/Downloads/jeuderole/public/character-creator.js)",
+      "Bash(node -c /Users/nathan/Downloads/jeuderole/server.js)"
     ]
   }
 }

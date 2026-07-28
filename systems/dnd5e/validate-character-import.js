@@ -71,6 +71,25 @@ function validateCharacterImport(character) {
     }
   }
 
+  // backgroundId/skillProficiencies : optionnels, absents des personnages
+  // importés/préconstruits historiques (traités comme sans maîtrise, voir
+  // docs/adr/creations-et-niveaux/05-phase-5-moteur-jets-competence.md).
+  if (character.backgroundId !== undefined && character.backgroundId !== null) {
+    const backgrounds = data.get("backgrounds");
+    if (!backgrounds[character.backgroundId]) {
+      errors.push(`Historique (background) inconnu : "${character.backgroundId}".`);
+    }
+  }
+
+  if (Array.isArray(character.skillProficiencies)) {
+    const skills = data.get("skills");
+    for (const skillId of character.skillProficiencies) {
+      if (!skills[skillId]) {
+        errors.push(`Compétence inconnue : "${skillId}".`);
+      }
+    }
+  }
+
   return { valid: errors.length === 0, errors };
 }
 

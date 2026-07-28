@@ -132,6 +132,31 @@ function resolveSavingThrow({ modifier, dc, bonusDice = [], advantage = false, d
   return { roll, total, success, critical, bonusRoll, rollMode };
 }
 
+/** Le joueur est-il maîtrisé dans cette compétence (classe et/ou background choisis à la création) ? */
+function hasSkillProficiency(player, skillIndex) {
+  return (player.skillProficiencies || []).includes(skillIndex);
+}
+
+/**
+ * Test de compétence mécanisé (phase 5, moteur de jets de compétence) :
+ * résout le modificateur (caractéristique + bonus de maîtrise si applicable)
+ * puis réutilise resolveSavingThrow comme moteur générique d20+modificateur
+ * vs DC — même principe déjà en place pour resolveHideBonusAction (gm.js),
+ * pas de logique de dé dupliquée ici.
+ * @returns {{ roll: number, total: number, success: boolean, critical: boolean,
+ * bonusRoll: number, rollMode: string, modifier: number, abilityKey: string }}
+ */
+function resolveSkillCheck(player, skillIndex, dc) {
+  const skill = data.get("skills")[skillIndex];
+  if (!skill) throw new Error(`Compétence inconnue : ${skillIndex}`);
+  const abilityKey = skill.abilityScore.index;
+  const modifier =
+    abilityModifier(player.abilityScores[abilityKey]) +
+    (hasSkillProficiency(player, skillIndex) ? proficiencyBonus(player.level) : 0);
+  const result = resolveSavingThrow({ modifier, dc });
+  return { ...result, modifier, abilityKey };
+}
+
 /**
  * Emplacements de sorts disponibles pour une classe à un niveau donné, ou
  * `null` si cette classe ne lance pas de sorts (pas de bloc `spellcasting`
@@ -206,12 +231,32 @@ function asiGrantedAtLevel(classId, fromLevel, toLevel) {
   return Math.max(0, to - from);
 }
 
+/**
+ * Nombre de sorts à choisir à la CRÉATION d'un personnage de niveau 1
+ * (phase 3, éditeur de création) — distinct de `spellsLearnedAtLevel`, qui
+ * calcule un delta entre deux niveaux déjà atteints (montée de niveau), pas
+ * le nombre de départ. Le Magicien n'a pas de champ `spellcasting.spellsKnown`
+ * dans le dataset (lanceur préparant à grimoire) : la valeur SRD standard de
+ * 6 sorts de niveau 1 au choix dans le grimoire de départ est donc en dur ici,
+ * à défaut d'une donnée équivalente à lire. Les lanceurs préparants
+ * (clerc/druide/paladin) renvoient 0 : ils préparent leurs sorts au jour le
+ * jour parmi toute leur liste de classe, pas de choix figé à la création.
+ */
+function startingSpellsKnown(classId) {
+  if (classId === "wizard") return 6;
+  if (!hasFixedSpellsKnown(classId)) return 0;
+  const levels = data.get("levels");
+  return levels[`${classId}-1`]?.spellcasting?.spellsKnown || 0;
+}
+
 module.exports = {
   abilityModifier,
   proficiencyBonus,
   armorClass,
   resolveAttackRoll,
   resolveSavingThrow,
+  hasSkillProficiency,
+  resolveSkillCheck,
   spellSlotsForLevel,
   xpThresholdForLevel,
   levelForXp,
@@ -220,5 +265,6 @@ module.exports = {
   hasFixedSpellsKnown,
   subclassUnlockLevel,
   spellsLearnedAtLevel,
+  startingSpellsKnown,
   asiGrantedAtLevel,
 };

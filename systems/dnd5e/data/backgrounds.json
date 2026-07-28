@@ -1,0 +1,158 @@
+{
+  "acolyte": {
+    "index": "acolyte",
+    "name": "Acolyte",
+    "skillProficiencies": ["insight", "religion"],
+    "toolProficiencies": [],
+    "languages": 2,
+    "equipment": ["amulet", "block-of-incense", "vestments", "clothes-common", "pouch"],
+    "feature": {
+      "name": "Shelter of the Faithful",
+      "desc": "You and your companions can receive free healing and care at a temple, shrine, or other established presence of your faith, and the clergy of your temple will support you (only in a modest, non-monetary way) if you are in dire need."
+    }
+  },
+  "charlatan": {
+    "index": "charlatan",
+    "name": "Charlatan",
+    "skillProficiencies": ["deception", "sleight-of-hand"],
+    "toolProficiencies": ["disguise-kit", "forgery-kit"],
+    "languages": 0,
+    "equipment": ["clothes-fine", "disguise-kit", "signet-ring", "pouch"],
+    "feature": {
+      "name": "False Identity",
+      "desc": "You have created a second identity, complete with documentation, established acquaintances, and disguises that allow you to assume that persona convincingly."
+    }
+  },
+  "criminal": {
+    "index": "criminal",
+    "name": "Criminal",
+    "skillProficiencies": ["deception", "stealth"],
+    "toolProficiencies": ["dice-set", "thieves-tools"],
+    "languages": 0,
+    "equipment": ["crowbar", "clothes-common", "pouch"],
+    "feature": {
+      "name": "Criminal Contact",
+      "desc": "You have a reliable and trustworthy contact in the criminal underworld who acts as your liaison to a network of other criminals."
+    }
+  },
+  "entertainer": {
+    "index": "entertainer",
+    "name": "Entertainer",
+    "skillProficiencies": ["acrobatics", "performance"],
+    "toolProficiencies": ["disguise-kit", "lute"],
+    "languages": 0,
+    "equipment": ["lute", "clothes-costume", "pouch"],
+    "feature": {
+      "name": "By Popular Demand",
+      "desc": "You can always find a place to perform, usually in exchange for modest lodging and food for you and your companions for as long as you are willing to entertain the audience."
+    }
+  },
+  "folk-hero": {
+    "index": "folk-hero",
+    "name": "Folk Hero",
+    "skillProficiencies": ["animal-handling", "survival"],
+    "toolProficiencies": ["smiths-tools"],
+    "languages": 0,
+    "equipment": ["smiths-tools", "shovel", "pot-iron", "clothes-common", "pouch"],
+    "feature": {
+      "name": "Rustic Hospitality",
+      "desc": "Common folk will shelter and conceal you from the law or those searching for you, though they won't risk their lives for you."
+    }
+  },
+  "guild-artisan": {
+    "index": "guild-artisan",
+    "name": "Guild Artisan",
+    "skillProficiencies": ["insight", "persuasion"],
+    "toolProficiencies": ["potters-tools"],
+    "languages": 1,
+    "equipment": ["potters-tools", "clothes-travelers", "pouch"],
+    "feature": {
+      "name": "Guild Membership",
+      "desc": "You have a guild membership granting access to guild halls in any city with a presence of your guild, along with a measure of political and social influence."
+    }
+  },
+  "hermit": {
+    "index": "hermit",
+    "name": "Hermit",
+    "skillProficiencies": ["medicine", "religion"],
+    "toolProficiencies": ["herbalism-kit"],
+    "languages": 1,
+    "equipment": ["case-map-or-scroll", "blanket", "clothes-common", "herbalism-kit"],
+    "feature": {
+      "name": "Discovery",
+      "desc": "Your isolation gave you access to a unique and powerful discovery, whose nature and scope should be worked out with the GM."
+    }
+  },
+  "noble": {
+    "index": "noble",
+    "name": "Noble",
+    "skillProficiencies": ["history", "persuasion"],
+    "toolProficiencies": ["dice-set"],
+    "languages": 1,
+    "equipment": ["clothes-fine", "signet-ring", "pouch"],
+    "feature": {
+      "name": "Position of Privilege",
+      "desc": "People are inclined to think the best of you, common folk defer to you, and you can secure audience with local nobility if the need arises."
+    }
+  },
+  "outlander": {
+    "index": "outlander",
+    "name": "Outlander",
+    "skillProficiencies": ["athletics", "survival"],
+    "toolProficiencies": ["flute"],
+    "languages": 1,
+    "equipment": ["staff", "hunting-trap", "clothes-travelers", "pouch"],
+    "feature": {
+      "name": "Wanderer",
+      "desc": "You have an excellent memory for maps and geography, can always recall the general layout of terrain you've traveled, and can find food and fresh water for yourself and up to five other people each day, provided the land offers berries, small game, water, and so forth."
+    }
+  },
+  "sage": {
+    "index": "sage",
+    "name": "Sage",
+    "skillProficiencies": ["arcana", "history"],
+    "toolProficiencies": [],
+    "languages": 2,
+    "equipment": ["ink-1-ounce-bottle", "ink-pen", "small-knife", "clothes-common", "pouch"],
+    "feature": {
+      "name": "Researcher",
+      "desc": "When you attempt to learn or recall a piece of lore you don't know, you often know where and from whom you can obtain it, even if that information isn't something you personally possess."
+    }
+  },
+  "sailor": {
+    "index": "sailor",
+    "name": "Sailor",
+    "skillProficiencies": ["athletics", "perception"],
+    "toolProficiencies": ["navigators-tools"],
+    "languages": 0,
+    "equipment": ["club", "rope-silk-50-feet", "clothes-common", "pouch"],
+    "feature": {
+      "name": "Ship's Passage",
+      "desc": "You can secure free passage on a sailing ship for yourself and your companions in exchange for performing menial work during the voyage."
+    }
+  },
+  "soldier": {
+    "index": "soldier",
+    "name": "Soldier",
+    "skillProficiencies": ["athletics", "intimidation"],
+    "toolProficiencies": ["dice-set"],
+    "languages": 0,
+    "equipment": ["dice-set", "clothes-common", "pouch"],
+    "feature": {
+      "name": "Military Rank",
+      "desc": "Soldiers loyal to your former military organization still recognize your authority and influence, and they defer to you if they are of a lower rank."
+    }
+  },
+  "urchin": {
+    "index": "urchin",
+    "name": "Urchin",
+    "skillProficiencies": ["sleight-of-hand", "stealth"],
+    "toolProficiencies": ["disguise-kit", "thieves-tools"],
+    "languages": 0,
+    "equipment": ["small-knife", "clothes-common", "pouch"],
+    "feature": {
+      "name": "City Secrets",
+      "desc": "You know the secret patterns and flow of cities, and can find passages through the urban sprawl that others would miss, moving through crowded streets twice as fast as your speed would normally allow."
+    }
+  }
+}

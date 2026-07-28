@@ -69,6 +69,8 @@ db.exec(`
     personal_quest_status  TEXT    NOT NULL DEFAULT 'ongoing',
     source                 TEXT    NOT NULL DEFAULT 'pregen',
     pending_level_up       TEXT,
+    portrait_url           TEXT,
+    skill_proficiencies    TEXT,
     updated_at             TEXT    NOT NULL
   );
 
@@ -91,6 +93,9 @@ ensureColumn("campaign_characters", "resources", "resources TEXT");
 ensureColumn("campaign_characters", "ability_scores", "ability_scores TEXT");
 ensureColumn("campaign_characters", "feats", "feats TEXT");
 ensureColumn("campaign_characters", "invocations", "invocations TEXT");
+// Éditeur de création de personnage (docs/adr/creations-et-niveaux/).
+ensureColumn("campaign_characters", "portrait_url", "portrait_url TEXT");
+ensureColumn("campaign_characters", "skill_proficiencies", "skill_proficiencies TEXT");
 
 // --- Sauvegardes -----------------------------------------------------------
 
@@ -222,6 +227,8 @@ function deserializeCharacterRow(row) {
     feats: JSON.parse(row.feats || "[]"),
     invocations: JSON.parse(row.invocations || "[]"),
     pendingLevelUp: row.pending_level_up ? JSON.parse(row.pending_level_up) : null,
+    portraitUrl: row.portrait_url || null,
+    skillProficiencies: JSON.parse(row.skill_proficiencies || "[]"),
   };
 }
 
@@ -247,8 +254,8 @@ function upsertCampaignCharacter(c) {
     `INSERT INTO campaign_characters
       (id, campaign_id, player_slug, name, class, level, xp, hp_max, hp_current,
        alive, death_state, inventory, known_spells, subclass, resources, ability_scores, feats, invocations, personal_quest_status, source,
-       pending_level_up, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       pending_level_up, portrait_url, skill_proficiencies, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        player_slug = excluded.player_slug, name = excluded.name, class = excluded.class,
        level = excluded.level, xp = excluded.xp, hp_max = excluded.hp_max,
@@ -257,7 +264,8 @@ function upsertCampaignCharacter(c) {
        known_spells = excluded.known_spells, subclass = excluded.subclass, resources = excluded.resources,
        ability_scores = excluded.ability_scores, feats = excluded.feats, invocations = excluded.invocations,
        personal_quest_status = excluded.personal_quest_status, source = excluded.source,
-       pending_level_up = excluded.pending_level_up, updated_at = excluded.updated_at`,
+       pending_level_up = excluded.pending_level_up, portrait_url = excluded.portrait_url,
+       skill_proficiencies = excluded.skill_proficiencies, updated_at = excluded.updated_at`,
   ).run(
     c.id,
     c.campaignId,
@@ -280,6 +288,8 @@ function upsertCampaignCharacter(c) {
     c.personalQuestStatus || "ongoing",
     c.source || "pregen",
     c.pendingLevelUp ? JSON.stringify(c.pendingLevelUp) : null,
+    c.portraitUrl || null,
+    JSON.stringify(c.skillProficiencies || []),
     now,
   );
 }

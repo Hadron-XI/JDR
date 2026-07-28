@@ -286,6 +286,14 @@ async function askGM(action, player, diceResult = null, castSpell = null, smiteS
     const targetIds = gameState.pendingPlayerHealTargets;
     gameState.pendingPlayerHealTargets = null;
     finalText += resolvePlayerSpellHeal(player, targetIds, castSpell);
+  } else if (gameState.pendingSkillCheck) {
+    const { player: skillPlayerId, skillId, dc } = gameState.pendingSkillCheck;
+    gameState.pendingSkillCheck = null;
+    finalText += resolveGenericSkillCheck(gameState.players[skillPlayerId], skillId, dc);
+    // Animation de dé cosmétique côté client (phase 5) : le vrai jet est déjà
+    // résolu ci-dessus, ce d20 décoratif rediffusé en dice_roll (server.js)
+    // préserve juste le ressort ludique du bouton de dé, sans influencer le résultat.
+    gameState.lastSkillCheckRoll = { player: skillPlayerId, value: 1 + Math.floor(Math.random() * 20) };
   }
 
   return finalText;
@@ -960,6 +968,28 @@ function resolveHideBonusAction(player) {
   return `\n\n🎲 ${player.name} tente de se cacher (Discrétion) : ${check.roll}+${modifier}=${check.total} vs Perception passive ${dc} → réussi ! Caché jusqu'à sa prochaine attaque.`;
 }
 
+/**
+ * Résout un test de compétence désigné par le MJ via la balise
+ * [JET DE COMPÉTENCE — Nom : skill-index DD N] (phase 5, moteur de jets de
+ * compétence — voir docs/adr/creations-et-niveaux/05-phase-5-moteur-jets-competence.md).
+ * Le MJ ne voit jamais le d20 brut : narre l'intention sans connaître le
+ * résultat, pose la balise, puis ce résumé mécanique est concaténé à sa
+ * narration en un seul appel (même principe que resolveHideBonusAction).
+ * @param {object} player - gameState.players[id] du joueur désigné
+ * @param {string} skillId - index SRD de la compétence (skills.json)
+ * @param {number} dc - DD choisi par le MJ selon le contexte narratif
+ * @returns {string} résumé mécanique déterministe à ajouter à la narration
+ */
+function resolveGenericSkillCheck(player, skillId, dc) {
+  const skill = dnd5eData.get("skills")[skillId];
+  if (!player || !skill) {
+    return `\n\n🎲 (compétence "${skillId}" non reconnue, jet ignoré)`;
+  }
+  const check = dnd5eRules.resolveSkillCheck(player, skillId, dc);
+  const outcome = check.success ? "réussi" : "raté";
+  return `\n\n🎲 ${player.name} — test de ${skill.name} (DD ${dc}) : ${check.roll}+${check.modifier}=${check.total} → ${outcome} !`;
+}
+
 // --- Parsing des balises ---------------------------------------------------
 
 function parseTags(text, castSpell = null) {
@@ -1077,6 +1107,25 @@ function parseTags(text, castSpell = null) {
         .filter(Boolean)
         .map((p) => p.id);
       if (healIds.length > 0) gameState.pendingPlayerHealTargets = healIds;
+    }
+
+    // Test de compétence mécanisé (phase 5, moteur de jets de compétence) :
+    // [JET DE COMPÉTENCE — Nom : skill-index DD N] — remplace [JET D20
+    // REQUIS] pour tout jet associé à une des 18 compétences SRD. Résolu par
+    // le serveur en un seul appel (voir askGM ci-dessus), jamais par un
+    // second aller-retour via /roll comme l'ancienne balise générique.
+    const skillCheckMatch = text.match(
+      /\[JET\s+DE\s+COMP[ÉE]TENCE\s*[—\-]\s*([^:]+):\s*([a-z-]+)\s+DD\s*(\d+)\]/i,
+    );
+    if (skillCheckMatch) {
+      const [, rawName, skillId, dcStr] = skillCheckMatch;
+      const nameLower = rawName.trim().toLowerCase();
+      for (const [id, p] of Object.entries(gameState.players)) {
+        if (p.name.toLowerCase() === nameLower) {
+          gameState.pendingSkillCheck = { player: id, skillId: skillId.toLowerCase(), dc: parseInt(dcStr, 10) };
+          break;
+        }
+      }
     }
 
     // Effet de zone à jet de sauvegarde d'un monstre (phase 22, complète
@@ -1238,6 +1287,9 @@ function stripTags(text) {
   return text
     .replace(/\[PV:[-\w]+:\d+\]/g, "")
     .replace(/\[JET\s+D20\s+REQUIS[^\]]*\]/gi, "")
+    // Phase 5 : jet de compétence mécanisé, même oubli à éviter que pour les
+    // balises listées ci-dessous (CIBLES SOIN/ETAT) lors des phases précédentes.
+    .replace(/\[JET\s+DE\s+COMP[ÉE]TENCE[^\]]*\]/gi, "")
     .replace(/\[OBJET:[-\w]+:[-\w]+:\d+\]/g, "")
     .replace(/\[COMBAT\s+DEBUT:[^\]]+\]/gi, "")
     .replace(/\[COMBAT\s+FIN\]/gi, "")
