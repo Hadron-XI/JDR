@@ -521,6 +521,15 @@
         <select id="system-select"></select>
       </div>
 
+      <!-- Sélecteur de fournisseur MJ (Claude ou Ollama local), partagé entre
+           les deux formulaires ci-dessous, quel que soit le système choisi. -->
+      <div class="field">
+        <label for="mj-provider-select">Maître du Jeu</label>
+        <select id="mj-provider-select"></select>
+        <button type="button" class="btn-small" id="mj-provider-test-btn" hidden>Tester la connexion</button>
+        <span id="mj-provider-test-result"></span>
+      </div>
+
       <!-- Système léger (flux existant, inchangé) -->
       <div id="leger-setup">
         <!-- Sélecteur de scénario -->

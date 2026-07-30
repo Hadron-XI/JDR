@@ -36,6 +36,11 @@ db.exec(`
   INSERT OR IGNORE INTO settings (key, value) VALUES ('autosave_enabled',  '0');
   INSERT OR IGNORE INTO settings (key, value) VALUES ('autosave_interval', '5');
 
+  -- Fournisseur MJ préféré de l'hôte ("anthropic" ou "ollama"), voir
+  -- mj-providers/ — appliqué à gameState.mjProviderId à chaque démarrage de
+  -- partie (setupPlayers()/loadCampaign()), pas seulement lu une fois.
+  INSERT OR IGNORE INTO settings (key, value) VALUES ('mj_provider', 'anthropic');
+
   -- Campagnes D&D 5E persistantes (distinctes de saves/settings, qui restent
   -- le filet anti-crash du système léger — voir docs/adr/systemes_jeu_multiples/).
   CREATE TABLE IF NOT EXISTS campaigns (
@@ -301,6 +306,8 @@ module.exports = {
   loadSave,
   deleteSave,
   getAutosaveId,
+  getSetting,
+  setSetting,
   getAutosaveConfig,
   setAutosaveConfig,
   createCampaign,

@@ -1,6 +1,7 @@
-// Maître du Jeu IA — appels API Claude + parsing des balises de réponse.
+// Maître du Jeu IA — appels au fournisseur MJ actif (Claude ou Ollama, voir
+// mj-providers/) + parsing des balises de réponse.
 
-const Anthropic = require("@anthropic-ai/sdk");
+const mjProviders = require("./mj-providers");
 const {
   gameState,
   saveState,
@@ -24,12 +25,7 @@ const dnd5eRules = require("./systems/dnd5e/rules-engine");
 
 const ITEMS = legerSystem.getItems();
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-
-// Modèle Claude — Sonnet 4.6 : bon compromis vitesse/qualité pour du narratif court.
-const MODEL = "claude-sonnet-4-6";
 const MAX_TOKENS = 1024;
-const REQUEST_TIMEOUT_MS = 30_000;
 
 // Bornage de l'historique brut envoyé à Claude — au-delà de HISTORY_CONDENSE_AT
 // messages, les plus anciens sont condensés dans gameState.historySummary et
@@ -38,12 +34,30 @@ const HISTORY_KEEP_RECENT = 16;
 const HISTORY_CONDENSE_AT = 24;
 const SUMMARY_MAX_TOKENS = 500;
 
-// Construit le prompt système dynamiquement à partir des joueurs configurés.
-// Aiguille selon le système actif — la branche léger est inchangée caractère
-// pour caractère par rapport à avant l'introduction de dnd5e (non-régression).
+// Construit le tableau de blocs `systemBlocks` ({text, cache})[] consommé par
+// le fournisseur MJ actif (voir mj-providers/, complete()). Aiguille selon le
+// système actif — la branche léger produit un texte inchangé caractère pour
+// caractère par rapport à avant l'introduction de dnd5e (non-régression),
+// juste enveloppé dans un bloc unique.
+//
+// dnd5e : séparé en deux blocs pour que le cache de prompt (cache_control,
+// géré en interne par mj-providers/anthropic.js) reste valide pendant un
+// combat. Le bloc stable (roster sans PV/CA, scénario, style, règles, format
+// de réponse) porte cache: true et ne change quasi jamais en combat. Le bloc
+// volatile (PV/CA par joueur + état du combat) change à presque chaque tour
+// et est volontairement laissé hors cache — son volume est faible, le
+// facturer plein tarif à chaque appel est préférable à invalider tout le
+// préfixe caché. Ollama n'a pas de notion de cache : les deux blocs sont
+// simplement concaténés (voir mj-providers/ollama.js). Voir
+// docs/plans/optimisation-cache-prompt-combat.md.
 function buildSystemPrompt() {
-  if (gameState.systemId === "dnd5e") return buildDnd5eSystemPrompt();
-  return buildLegerSystemPrompt();
+  if (gameState.systemId === "dnd5e") {
+    const blocks = [{ text: buildDnd5eSystemStableBlock(), cache: true }];
+    const volatile = buildDnd5eSystemVolatileBlock();
+    if (volatile) blocks.push({ text: volatile, cache: false });
+    return blocks;
+  }
+  return [{ text: buildLegerSystemPrompt(), cache: true }];
 }
 
 function buildLegerSystemPrompt() {
@@ -128,7 +142,12 @@ function buildCombatStatusBlock() {
   return `COMBAT EN COURS — Round ${combat.round} :\n${lines.join("\n")}\n`;
 }
 
-function buildDnd5eSystemPrompt() {
+// Bloc stable du system prompt dnd5e : tout ce qui ne change pas (ou très
+// rarement) pendant un combat — roster sans PV/CA courants, résumé,
+// scénario, style, règles, format de réponse. Porte le marqueur de cache
+// (voir buildSystemPrompt()), doit donc rester identique d'un tour à l'autre
+// en combat pour que la lecture de cache fonctionne.
+function buildDnd5eSystemStableBlock() {
   const players = Object.values(gameState.players);
   const classesCatalog = dnd5eSystem.getClasses();
   const equipmentCatalog = dnd5eSystem.getItems();
@@ -136,19 +155,17 @@ function buildDnd5eSystemPrompt() {
   const playerDescs = players
     .map((p) => {
       const className = classesCatalog[p.classId]?.name || p.classId;
-      const ac = computePlayerArmorClass(p);
       const equippedDesc = (p.inventory || [])
         .filter((inst) => inst.equipped)
         .map((inst) => equipmentCatalog[inst.itemId]?.name)
         .filter(Boolean)
         .join(", ");
-      return `- ${p.name}, ${className} niveau ${p.level} (PV ${p.hp}/${p.maxHp}, CA ${ac})${p.subclass ? ` — sous-classe : ${p.subclass}` : ""}${equippedDesc ? ` — équipé : ${equippedDesc}` : ""}${p.personalQuest ? ` — quête personnelle : ${p.personalQuest}` : ""}`;
+      return `- ${p.name}, ${className} niveau ${p.level}${p.subclass ? ` — sous-classe : ${p.subclass}` : ""}${equippedDesc ? ` — équipé : ${equippedDesc}` : ""}${p.personalQuest ? ` — quête personnelle : ${p.personalQuest}` : ""}`;
     })
     .join("\n");
 
   const rollNames = players.map((p) => p.name).join("/");
   const scenario = gameState.scenario || {};
-  const combatBlock = buildCombatStatusBlock();
 
   return `Tu es le Maître du Jeu d'une campagne de jeu de rôle médiéval-fantastique D&D 5E textuelle et coopérative à ${players.length} joueur(s).
 La campagne s'appelle "${scenario.title || "Campagne sans titre"}".
@@ -167,13 +184,27 @@ STYLE NARRATIF :
 
 ${dnd5eSystem.buildRulesPromptFragment(gameState)}
 
-${combatBlock}FIN DE CAMPAGNE :
+FIN DE CAMPAGNE :
 Si l'objectif de cette session/quête est atteint, tu peux terminer ta réponse par la balise [FIN].
 
 FORMAT DE RÉPONSE :
 - Narration vivante, 3-6 phrases maximum par réponse pour rester dynamique
 - Si une action d'un joueur (hors attaque en combat, joueur comme monstre) nécessite un jet, dis-le à la fin : "[JET D20 REQUIS — ${rollNames}]"
 - Reste cohérent avec le résumé et l'historique récent de la partie`;
+}
+
+// Bloc volatile du system prompt dnd5e : PV/CA courants de chaque joueur +
+// état du combat en cours. Change à presque chaque tour en combat — jamais
+// marqué pour le cache (voir buildSystemPrompt()), regénéré et facturé plein
+// tarif à chaque appel, volume faible donc acceptable.
+function buildDnd5eSystemVolatileBlock() {
+  const players = Object.values(gameState.players);
+  const pvCaLines = players
+    .map((p) => `- ${p.name} : PV ${p.hp}/${p.maxHp}, CA ${computePlayerArmorClass(p)}`)
+    .join("\n");
+  const combatBlock = buildCombatStatusBlock();
+
+  return `PV/CA ACTUELS DES PERSONNAGES :\n${pvCaLines}\n\n${combatBlock}`;
 }
 
 // --- Bornage de l'historique --------------------------------------------
@@ -200,16 +231,17 @@ ${transcript}
 
 Rédige un résumé condensé (10-15 lignes maximum) de l'ensemble de la partie jusqu'ici, en français, en conservant : les points d'intrigue importants, l'état des PV/objets/quêtes, et les faits marquants pour la cohérence narrative. Ne pas inclure de balises techniques ni de mise en forme, juste du texte.`;
 
-  const response = await callWithTimeout(
-    anthropic.messages.create({
-      model: MODEL,
-      max_tokens: SUMMARY_MAX_TOKENS,
-      messages: [{ role: "user", content: prompt }],
-    }),
-    REQUEST_TIMEOUT_MS,
-  );
+  // Toujours résumé par Claude, quel que soit le fournisseur MJ actif pour la
+  // narration — voir docs/plans/integration-mj-local-ollama.md : la qualité
+  // du résumé (qui alimente tous les tours suivants via gameState.historySummary)
+  // ne doit pas dépendre du modèle local choisi, et le volume d'appels reste
+  // marginal (occasionnel, au-delà de HISTORY_CONDENSE_AT messages).
+  const { text } = await mjProviders.anthropic.complete({
+    messages: [{ role: "user", content: prompt }],
+    maxTokens: SUMMARY_MAX_TOKENS,
+  });
 
-  gameState.historySummary = response.content[0].text.trim();
+  gameState.historySummary = text.trim();
   gameState.history = gameState.history.slice(-HISTORY_KEEP_RECENT);
 
   console.log(`[CONDENSE] historique réduit à ${gameState.history.length} messages, résumé mis à jour`);
@@ -241,26 +273,13 @@ async function askGM(action, player, diceResult = null, castSpell = null, smiteS
     .join(" | ");
   userMessage += `\n[PV actuels — ${pvStatus}]`;
 
-  const response = await callWithTimeout(
-    anthropic.messages.create({
-      model: MODEL,
-      max_tokens: MAX_TOKENS,
-      system: buildSystemPrompt(),
-      messages: [
-        ...gameState.history,
-        {
-          role: "user",
-          content: [
-            { type: "text", text: userMessage, cache_control: { type: "ephemeral" } },
-          ],
-        },
-      ],
-    }),
-    REQUEST_TIMEOUT_MS,
-  );
-  logCacheUsage(response);
-
-  const text = response.content[0].text;
+  const provider = mjProviders.getProvider(gameState.mjProviderId || "anthropic");
+  const { text, usage } = await provider.complete({
+    systemBlocks: buildSystemPrompt(),
+    messages: [...gameState.history, { role: "user", content: userMessage }],
+    maxTokens: MAX_TOKENS,
+  });
+  logProviderUsage(provider.id, usage);
 
   gameState.history.push({ role: "user", content: userMessage });
   gameState.history.push({ role: "assistant", content: text });
@@ -308,25 +327,13 @@ async function openingNarration() {
     .join(", ");
   const userMessage = `[DÉBUT DE PARTIE — les joueurs connectés sont : ${playerList}. Décris le contexte et l'arrivée des héros au point de départ du scénario "${gameState.scenario?.title || ""}" et amorce l'aventure.]`;
 
-  const response = await callWithTimeout(
-    anthropic.messages.create({
-      model: MODEL,
-      max_tokens: MAX_TOKENS,
-      system: buildSystemPrompt(),
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: userMessage, cache_control: { type: "ephemeral" } },
-          ],
-        },
-      ],
-    }),
-    REQUEST_TIMEOUT_MS,
-  );
-  logCacheUsage(response);
-
-  const text = response.content[0].text;
+  const provider = mjProviders.getProvider(gameState.mjProviderId || "anthropic");
+  const { text, usage } = await provider.complete({
+    systemBlocks: buildSystemPrompt(),
+    messages: [{ role: "user", content: userMessage }],
+    maxTokens: MAX_TOKENS,
+  });
+  logProviderUsage(provider.id, usage);
 
   gameState.history.push({ role: "user", content: userMessage });
   gameState.history.push({ role: "assistant", content: text });
@@ -371,26 +378,14 @@ async function resolveMonsterTurn(participant) {
 
   const userMessage = `[TOUR DE COMBAT — ${participant.name}, PV ${participant.hp}/${participant.hpMax}] C'est le tour de ${participant.name}. Décris son action en 1-3 phrases et désigne sa cible parmi les joueurs vivants avec la balise [CIBLE:id_joueur]. Ne calcule ni jet d'attaque ni dégâts toi-même, le serveur s'en charge.`;
 
-  const response = await callWithTimeout(
-    anthropic.messages.create({
-      model: MODEL,
-      max_tokens: MAX_TOKENS,
-      system: buildSystemPrompt(),
-      messages: [
-        ...gameState.history,
-        {
-          role: "user",
-          content: [
-            { type: "text", text: userMessage, cache_control: { type: "ephemeral" } },
-          ],
-        },
-      ],
-    }),
-    REQUEST_TIMEOUT_MS,
-  );
-  logCacheUsage(response);
+  const provider = mjProviders.getProvider(gameState.mjProviderId || "anthropic");
+  const { text, usage } = await provider.complete({
+    systemBlocks: buildSystemPrompt(),
+    messages: [...gameState.history, { role: "user", content: userMessage }],
+    maxTokens: MAX_TOKENS,
+  });
+  logProviderUsage(provider.id, usage);
 
-  const text = response.content[0].text;
   gameState.history.push({ role: "user", content: userMessage });
   gameState.history.push({ role: "assistant", content: text });
 
@@ -1135,21 +1130,32 @@ function parseTags(text, castSpell = null) {
     // resolveMonsterTurn, jamais par le MJ (voir resolveMonsterAreaSave).
     const zoneMatch = text.match(/\[ZONE:(\d+):(\w+):(\d+d\d+(?:[+-]\d+)?):([^\]]+)\]/i);
     if (zoneMatch && active?.kind === "monster") {
-      const [, dcStr, ability, damageDice, idsRaw] = zoneMatch;
-      const zoneTargetIds = idsRaw
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .map((rawId) => resolvePlayer(rawId))
-        .filter(Boolean)
-        .map((p) => p.id);
-      if (zoneTargetIds.length > 0) {
-        gameState.pendingMonsterAreaSave = {
-          dc: parseInt(dcStr, 10),
-          ability: ability.toLowerCase(),
-          damageDice,
-          targetIds: zoneTargetIds,
-        };
+      const [, dcStr, rawAbility, damageDice, idsRaw] = zoneMatch;
+      const ability = normalizeAbility(rawAbility);
+      if (!ability) {
+        // R2 (docs/plans/integration-mj-local-ollama.md) : le regex ci-dessus
+        // n'impose aucune contrainte sur ce champ (\w+ accepte n'importe quel
+        // mot) — un modèle local moins strict que Claude peut renvoyer le mot
+        // complet ou une variante plutôt que l'abréviation SRD attendue.
+        // Ignorer la balise plutôt que de résoudre avec un modificateur
+        // silencieusement faux (repli `?? 10` dans resolveMonsterAreaSave).
+        console.warn(`[ZONE] caractéristique non reconnue dans la balise MJ : "${rawAbility}" — balise ignorée`);
+      } else {
+        const zoneTargetIds = idsRaw
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((rawId) => resolvePlayer(rawId))
+          .filter(Boolean)
+          .map((p) => p.id);
+        if (zoneTargetIds.length > 0) {
+          gameState.pendingMonsterAreaSave = {
+            dc: parseInt(dcStr, 10),
+            ability,
+            damageDice,
+            targetIds: zoneTargetIds,
+          };
+        }
       }
     }
 
@@ -1226,6 +1232,26 @@ function parseTags(text, castSpell = null) {
   if (text.includes("[FIN]")) {
     gameState.finished = true;
   }
+}
+
+// Table de correspondance tolérante pour le champ caractéristique de
+// [ZONE:...] (renforcement R2, docs/plans/integration-mj-local-ollama.md) —
+// un modèle local moins strict que Claude peut renvoyer le mot complet ou une
+// variante plutôt que l'abréviation SRD attendue (voir aussi la clarification
+// R1 dans systems/dnd5e/index.js#buildRulesPromptFragment). Renvoie null si
+// aucune correspondance, pour que l'appelant ignore la balise plutôt que de
+// deviner une caractéristique au hasard.
+const ABILITY_ALIASES = {
+  str: "str", strength: "str", force: "str",
+  dex: "dex", dexterity: "dex", dexterite: "dex", dextérité: "dex",
+  con: "con", constitution: "con",
+  int: "int", intelligence: "int",
+  wis: "wis", wisdom: "wis", sagesse: "wis",
+  cha: "cha", charisma: "cha", charisme: "cha",
+};
+
+function normalizeAbility(raw) {
+  return ABILITY_ALIASES[String(raw || "").toLowerCase()] || null;
 }
 
 // Résout un identifiant de joueur fourni par le MJ, qui peut être soit
@@ -1312,20 +1338,20 @@ function stripTags(text) {
 
 // --- Helpers ---------------------------------------------------------------
 
-function logCacheUsage(response) {
-  const u = response.usage || {};
-  console.log(
-    `[CACHE] lecture=${u.cache_read_input_tokens || 0} ecriture=${u.cache_creation_input_tokens || 0} plein_tarif=${u.input_tokens || 0}`,
-  );
-}
-
-function callWithTimeout(promise, ms) {
-  return Promise.race([
-    promise,
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error("Timeout API Claude")), ms),
-    ),
-  ]);
+// Journalise l'usage renvoyé par le fournisseur MJ actif (voir mj-providers/,
+// forme commune de `usage` — remplace l'ancien logCacheUsage() propre à
+// Anthropic). Format différent par fournisseur : lecture/écriture de cache
+// pour Claude, tokens/durée pour Ollama (pas de notion de cache).
+function logProviderUsage(providerId, usage = {}) {
+  if (providerId === "anthropic") {
+    console.log(
+      `[CACHE] lecture=${usage.cacheReadTokens || 0} ecriture=${usage.cacheWriteTokens || 0} plein_tarif=${usage.fullPriceTokens || 0}`,
+    );
+  } else {
+    console.log(
+      `[OLLAMA] tokens_prompt=${usage.promptTokens ?? "?"} tokens_reponse=${usage.responseTokens ?? "?"} duree_ms=${usage.durationMs ?? "?"}`,
+    );
+  }
 }
 
 module.exports = {

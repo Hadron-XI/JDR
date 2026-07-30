@@ -23,6 +23,7 @@ const {
   applyHeal,
 } = require("./game-state");
 const { askGM, openingNarration, stripTags, resolveMonsterTurn, resolveTurnUndead, resolveHideBonusAction } = require("./gm");
+const mjProviders = require("./mj-providers");
 const { SCENARIOS } = require("./scenario");
 const legerSystem = require("./systems/leger");
 const dnd5eSystem = require("./systems/dnd5e");
@@ -182,6 +183,48 @@ app.get("/api/systems", (_req, res) => {
   ]);
 });
 
+// Fournisseurs MJ disponibles (Claude ou Ollama, voir mj-providers/) — même
+// forme que /api/systems ci-dessus.
+app.get("/api/mj-providers", (_req, res) => {
+  res.json(mjProviders.listProviders());
+});
+
+// Préférence d'hôte persistée pour le fournisseur MJ (settings, comme
+// autosave_enabled) — utilisée par admin.js pour présélectionner le sélecteur
+// au chargement de la page.
+app.get("/admin/mj-provider", (_req, res) => {
+  res.json({ id: db.getSetting("mj_provider") || "anthropic" });
+});
+
+// Vérification légère de joignabilité d'un fournisseur avant de démarrer une
+// partie (utile surtout pour Ollama sur une autre machine du réseau, voir
+// docs/plans/integration-mj-local-ollama.md) — Claude n'a pas de checkHealth
+// dédié, toujours considéré joignable du point de vue réseau local.
+app.get("/api/mj-provider-health", async (req, res) => {
+  let provider;
+  try {
+    provider = mjProviders.getProvider(req.query.id);
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err.message });
+  }
+  if (typeof provider.checkHealth !== "function") {
+    return res.json({ ok: true });
+  }
+  res.json(await provider.checkHealth());
+});
+
+// Valide un id de fournisseur MJ envoyé par l'admin (repli sur la préférence
+// persistée si absent), le persiste comme nouvelle préférence d'hôte, et le
+// renvoie — utilisé par les 3 routes qui démarrent/reprennent une partie.
+function resolveMjProviderId(bodyValue) {
+  const id = bodyValue || db.getSetting("mj_provider") || "anthropic";
+  if (!mjProviders.listProviders().some((p) => p.id === id)) {
+    throw new Error(`Fournisseur MJ inconnu : "${id}"`);
+  }
+  db.setSetting("mj_provider", id);
+  return id;
+}
+
 // Campagnes dnd5e disponibles : fichiers campaigns/<id>.js pas encore
 // démarrés (pas de ligne `campaigns` correspondante), et campagnes en base
 // avec leur statut ('completed' exclue — terminée, hors du champ de la
@@ -243,12 +286,18 @@ app.get("/api/campaigns", (_req, res) => {
 // Configuration d'une nouvelle partie.
 // Body: { players: [{ name: string, classId: string }] }
 app.post("/admin/setup", (req, res) => {
-  const { players, scenarioId } = req.body || {};
+  const { players, scenarioId, mjProviderId } = req.body || {};
   if (!Array.isArray(players) || players.length < 1 || players.length > 6) {
     return res.status(400).json({ error: "Il faut entre 1 et 6 joueurs." });
   }
   if (!scenarioId || !SCENARIOS[scenarioId]) {
     return res.status(400).json({ error: "Scénario invalide ou manquant." });
+  }
+  let resolvedMjProviderId;
+  try {
+    resolvedMjProviderId = resolveMjProviderId(mjProviderId);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
   }
   for (const p of players) {
     if (!p.name || typeof p.name !== "string" || !p.name.trim()) {
@@ -283,7 +332,7 @@ app.post("/admin/setup", (req, res) => {
     return res.status(400).json({ error: "Deux joueurs ont le même nom (ou des noms trop similaires)." });
   }
 
-  setupPlayers(configs, SCENARIOS[scenarioId]);
+  setupPlayers(configs, SCENARIOS[scenarioId], resolvedMjProviderId);
   starting = false;
   broadcast({ type: "reset" });
 
@@ -628,9 +677,15 @@ app.post("/admin/campaigns/:id/characters/create", characterPortraitUpload.singl
 // charge la campagne dans gameState — comme /admin/setup pour le système léger.
 // Body: { campaignId, pregenIds: string[] }
 app.post("/admin/campaigns", (req, res) => {
-  const { campaignId, pregenIds } = req.body || {};
+  const { campaignId, pregenIds, mjProviderId } = req.body || {};
   const campaignFile = getCampaignFile(campaignId);
   if (!campaignFile) return res.status(400).json({ error: "Campagne invalide ou manquante." });
+  let resolvedMjProviderId;
+  try {
+    resolvedMjProviderId = resolveMjProviderId(mjProviderId);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
 
   ensureCampaignRow(campaignId, campaignFile);
 
@@ -682,7 +737,7 @@ app.post("/admin/campaigns", (req, res) => {
     return res.status(400).json({ error: "Deux personnages ont le même nom (ou des noms trop similaires)." });
   }
 
-  loadCampaign(campaignId);
+  loadCampaign(campaignId, resolvedMjProviderId);
   starting = false;
   broadcast({ type: "reset" });
 
@@ -705,12 +760,15 @@ app.post("/admin/campaigns", (req, res) => {
 // même pattern de notification que /admin/saves/:id/load.
 app.post("/admin/campaigns/:id/resume", (req, res) => {
   const campaignId = req.params.id;
+  const { mjProviderId } = req.body || {};
   if (!db.getCampaign(campaignId)) {
     return res.status(404).json({ error: "Campagne introuvable." });
   }
 
+  let resolvedMjProviderId;
   try {
-    loadCampaign(campaignId);
+    resolvedMjProviderId = resolveMjProviderId(mjProviderId);
+    loadCampaign(campaignId, resolvedMjProviderId);
   } catch (err) {
     return res.status(400).json({ error: err.message });
   }

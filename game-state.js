@@ -41,6 +41,11 @@ function freshState() {
     lastEvent: null,
     systemId: null,     // "dnd5e" une fois une campagne chargée via loadCampaign(), sinon null (système léger)
     campaignId: null,   // id de la campagne active (table `campaigns`), ou null
+    // Fournisseur MJ actif ("anthropic" ou "ollama", voir mj-providers/) —
+    // contrairement à systemId, toujours assigné explicitement par
+    // setupPlayers()/loadCampaign() (jamais laissé au défaut implicite de
+    // freshState()), voir docs/plans/integration-mj-local-ollama.md.
+    mjProviderId: "anthropic",
     pendingLevelUp: {},  // { [playerSlug]: {...} } — voir checkLevelUp()
     combat: freshCombat(), // machine à états de combat (dnd5e uniquement) — voir startCombat()
     // Compteur de repos courts restants avant un repos long — compteur de
@@ -92,6 +97,7 @@ function resetState() {
   // joueurs sans `.stats` (les joueurs dnd5e ont `.abilityScores`).
   next.systemId = gameState.systemId;
   next.campaignId = gameState.campaignId;
+  next.mjProviderId = gameState.mjProviderId;
   // Cloner les joueurs et remettre PV + alive à leur valeur initiale.
   next.players = structuredClone(gameState.players);
   for (const p of Object.values(next.players)) {
@@ -131,11 +137,14 @@ function clearState() {
 // Configure les joueurs et le scénario pour une nouvelle partie.
 // configs: [{ id, name, character, emoji, hp, maxHp, stats, color, flaw, classId }]
 // scenario: objet scénario issu de SCENARIOS
-function setupPlayers(configs, scenario) {
+// mjProviderId: "anthropic" (défaut) ou "ollama" — voir mj-providers/,
+// assigné explicitement ici (jamais laissé au défaut implicite de freshState()).
+function setupPlayers(configs, scenario, mjProviderId = "anthropic") {
   const next = freshState();
   next.configured = true;
   next.scenario = scenario;
   next.objective = scenario.objective;
+  next.mjProviderId = mjProviderId;
   for (const c of configs) {
     const kit = CLASSES[c.classId]?.startingKit || [];
     const { inventory, inventorySeq } = buildStartingInventory(kit);
@@ -690,7 +699,9 @@ function endCombat() {
 // Troisième voie d'initialisation de gameState, aux côtés de setupPlayers()
 // (nouvelle partie légère) et restoreState() (restauration de secours) :
 // reprise d'une campagne dnd5e persistée en base.
-function loadCampaign(campaignId) {
+// mjProviderId: "anthropic" (défaut) ou "ollama" — voir mj-providers/,
+// assigné explicitement ici (jamais laissé au défaut implicite de freshState()).
+function loadCampaign(campaignId, mjProviderId = "anthropic") {
   const campaignRow = db.getCampaign(campaignId);
   if (!campaignRow) {
     throw new Error(`Campagne introuvable en base : "${campaignId}"`);
@@ -715,6 +726,7 @@ function loadCampaign(campaignId) {
   next.started = false; // comme restoreState() : maybeStartGame() gère la reconnexion
   next.systemId = "dnd5e";
   next.campaignId = campaignId;
+  next.mjProviderId = mjProviderId;
   next.objective = campaignFile.objective || "";
   next.scenario = {
     title: campaignFile.title,

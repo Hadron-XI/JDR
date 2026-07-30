@@ -8,7 +8,7 @@ let selectedScenarioId = null;
 
 async function init() {
   // Charger les classes, le statut, les sauvegardes et la config autosave en parallèle.
-  const [classesData, scenariosData, status, saves, autosaveConfig, systemsData, campaignsData] = await Promise.all([
+  const [classesData, scenariosData, status, saves, autosaveConfig, systemsData, campaignsData, mjProvidersData, mjProviderSetting] = await Promise.all([
     fetch("/api/classes").then((r) => r.json()),
     fetch("/api/scenarios").then((r) => r.json()),
     fetch("/admin/status").then((r) => r.json()),
@@ -16,6 +16,8 @@ async function init() {
     fetch("/admin/autosave").then((r) => r.json()),
     fetch("/api/systems").then((r) => r.json()),
     fetch("/api/campaigns").then((r) => r.json()),
+    fetch("/api/mj-providers").then((r) => r.json()),
+    fetch("/admin/mj-provider").then((r) => r.json()),
   ]);
 
   classes = classesData;
@@ -29,6 +31,7 @@ async function init() {
   renderSystemSelect(systemsData);
   renderCampaignList(campaignsData.available || []);
   renderResumeList(campaignsData.inProgress || []);
+  renderMjProviderSelect(mjProvidersData, mjProviderSetting.id);
 }
 
 // --- Statut ----------------------------------------------------------------
@@ -191,7 +194,7 @@ document.getElementById("setup-btn").addEventListener("click", async () => {
     const res = await fetch("/admin/setup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ scenarioId: selectedScenarioId, players }),
+      body: JSON.stringify({ scenarioId: selectedScenarioId, players, mjProviderId: selectedMjProviderId() }),
     });
     const data = await res.json();
 
@@ -455,6 +458,49 @@ document.getElementById("system-select").addEventListener("change", (e) => {
   document.getElementById("dnd5e-setup").hidden = !isDnd5e;
 });
 
+// --- Sélecteur de fournisseur MJ (Claude ou Ollama local) -------------------
+// Partagé entre les deux formulaires (léger/dnd5e), voir admin.html — la
+// valeur choisie est envoyée dans les 3 routes qui démarrent/reprennent une
+// partie (POST /admin/setup, /admin/campaigns, /admin/campaigns/:id/resume).
+
+function renderMjProviderSelect(list, currentId) {
+  const select = document.getElementById("mj-provider-select");
+  select.innerHTML = "";
+  for (const p of list) {
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = p.label;
+    select.appendChild(opt);
+  }
+  select.value = currentId || "anthropic";
+  updateMjProviderTestButton();
+}
+
+function selectedMjProviderId() {
+  return document.getElementById("mj-provider-select").value;
+}
+
+function updateMjProviderTestButton() {
+  document.getElementById("mj-provider-test-btn").hidden = selectedMjProviderId() !== "ollama";
+  document.getElementById("mj-provider-test-result").textContent = "";
+}
+
+document.getElementById("mj-provider-select").addEventListener("change", updateMjProviderTestButton);
+
+document.getElementById("mj-provider-test-btn").addEventListener("click", async () => {
+  const resultEl = document.getElementById("mj-provider-test-result");
+  resultEl.textContent = "Test en cours…";
+  try {
+    const res = await fetch(`/api/mj-provider-health?id=${encodeURIComponent(selectedMjProviderId())}`);
+    const data = await res.json();
+    resultEl.textContent = data.ok
+      ? `✅ Ollama joignable${data.modelAvailable === false ? ` (modèle "${data.model}" non trouvé sur le serveur)` : ""}`
+      : `❌ Ollama injoignable (${data.error || "erreur inconnue"})`;
+  } catch {
+    resultEl.textContent = "❌ Impossible de contacter le serveur de jeu.";
+  }
+});
+
 // --- Campagnes dnd5e : onglets ----------------------------------------------
 
 document.getElementById("campaign-tab-new").addEventListener("click", () => switchCampaignTab("new"));
@@ -685,7 +731,7 @@ document.getElementById("campaign-start-btn").addEventListener("click", async ()
     const res = await fetch("/admin/campaigns", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ campaignId: selectedCampaign.id, pregenIds }),
+      body: JSON.stringify({ campaignId: selectedCampaign.id, pregenIds, mjProviderId: selectedMjProviderId() }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -748,7 +794,11 @@ function renderResumeList(list) {
 
 async function resumeCampaign(id, name) {
   if (!confirm(`Reprendre la campagne "${name}" ? La partie en cours sera remplacée.`)) return;
-  const res = await fetch(`/admin/campaigns/${id}/resume`, { method: "POST" });
+  const res = await fetch(`/admin/campaigns/${id}/resume`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mjProviderId: selectedMjProviderId() }),
+  });
   const data = await res.json();
   if (!res.ok) {
     alert(data.error || "Erreur lors de la reprise.");
