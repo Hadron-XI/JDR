@@ -260,7 +260,7 @@ Rédige un résumé condensé (10-15 lignes maximum) de l'ensemble de la partie 
  * caractéristiques du sort plutôt que l'arme équipée.
  * @returns {Promise<string>} la narration brute (avec balises)
  */
-async function askGM(action, player, diceResult = null, castSpell = null, smiteSlotLevel = null) {
+async function askGM(action, player, diceResult = null, castSpell = null, smiteSlotLevel = null, stunningStrike = false) {
   await maybeCondenseHistory();
 
   let userMessage = `${playerActionLabel(player)} : ${action}`;
@@ -296,7 +296,7 @@ async function askGM(action, player, diceResult = null, castSpell = null, smiteS
   if (gameState.pendingPlayerAttack) {
     const { targetId } = gameState.pendingPlayerAttack;
     gameState.pendingPlayerAttack = null;
-    finalText += resolvePlayerAttack(player, targetId, castSpell, smiteSlotLevel);
+    finalText += resolvePlayerAttack(player, targetId, castSpell, smiteSlotLevel, stunningStrike);
   } else if (gameState.pendingPlayerSpellTargets) {
     const targetIds = gameState.pendingPlayerSpellTargets;
     gameState.pendingPlayerSpellTargets = null;
@@ -561,7 +561,7 @@ function damageDiceForCastSpell(castSpell, player) {
   );
 }
 
-function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel = null) {
+function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel = null, stunningStrike = false) {
   const target = gameState.combat.participants.find(
     (p) => p.id === targetId && p.kind === "monster" && p.hp > 0,
   );
@@ -599,23 +599,32 @@ function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel 
     addAbilityModToDamage = true;
   }
 
-  // Se cacher (Action rusée, Voleur, phase 21) : un effet consumedOnNextAttack
-  // (posé par resolveHideBonusAction) accorde l'avantage à CETTE attaque puis
-  // est retiré immédiatement, que le coup touche ou non — RAW, attaquer
-  // révèle toujours, qu'on touche ou rate.
-  const attackerParticipant = gameState.combat.participants.find((p) => p.id === player.id);
-  const wasHidden = attackerParticipant?.activeEffects?.some((e) => e.mods?.consumedOnNextAttack);
-  if (wasHidden) {
-    attackerParticipant.activeEffects = attackerParticipant.activeEffects.filter((e) => !e.mods?.consumedOnNextAttack);
-  }
-
   // Effets actifs (phase 16) : dés bonus/désavantage propres à l'attaquant,
   // avantage accordé si la cible est ex. paralysée/entravée ou si l'attaquant
-  // était caché (ci-dessus), CA effective de la cible (ex. +2 Bouclier de la foi).
+  // bénéficie d'un effet consommé à cette attaque (Se cacher...), CA effective
+  // de la cible (ex. +2 Bouclier de la foi). Lu AVANT le filtre
+  // consumedOnNextAttack ci-dessous (phase 24) : attackRollBonusDiceFor lit le
+  // même tableau activeEffects que celui muté par le filtre — un effet
+  // combinant attackRollBonusDice + consumedOnNextAttack (Inspiration
+  // bardique) verrait sinon son dé retiré avant d'être compté.
+  const attackerParticipant = gameState.combat.participants.find((p) => p.id === player.id);
   const bonusDice = attackRollBonusDiceFor(player.id);
   const disadvantage = hasDisadvantageOnAttackRolls(player.id);
-  const advantage = grantsAdvantageToAttackers(target.id) || !!wasHidden;
+  // advantageOnNextAttack (Se cacher) est un mod dédié, distinct de
+  // consumedOnNextAttack (phase 24) : un effet consommé à cette attaque
+  // n'accorde pas forcément l'avantage (ex. Inspiration bardique, qui ne
+  // donne RAW qu'un dé bonus, jamais l'avantage).
+  const advantageOnNextAttack = attackerParticipant?.activeEffects?.some((e) => e.mods?.advantageOnNextAttack);
+  const advantage = grantsAdvantageToAttackers(target.id) || !!advantageOnNextAttack;
   const targetAC = effectiveArmorClass(target);
+
+  // Se cacher (Action rusée, Voleur, phase 21) et autres effets à
+  // consommation immédiate (Inspiration bardique, phase 24) : retirés dès
+  // cette attaque, qu'elle touche ou rate — RAW, attaquer révèle toujours un
+  // Voleur caché, et l'Inspiration bardique se consomme sur la tentative.
+  if (attackerParticipant?.activeEffects?.some((e) => e.mods?.consumedOnNextAttack)) {
+    attackerParticipant.activeEffects = attackerParticipant.activeEffects.filter((e) => !e.mods?.consumedOnNextAttack);
+  }
 
   const attack = dnd5eRules.resolveAttackRoll({ attackBonus, targetAC, bonusDice, advantage, disadvantage });
   const modeLabel = rollModeLabel(attack.rollMode);
@@ -688,9 +697,23 @@ function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel 
     agonizingBlastBonus = dnd5eRules.abilityModifier(player.abilityScores?.cha ?? 10);
   }
 
+  // Rage (Barbare, phase 24) : bonus de dégâts fixe (pas un dé), posé par
+  // resolveRageBonusAction dans l'effet actif "raging". Simplification
+  // assumée : appliqué à toute attaque de mêlée à l'arme, sans distinguer
+  // quelle aptitude (Force/Dextérité) a servi pour une arme de finesse — le
+  // moteur n'expose pas cette distinction (abilityMod prend déjà le meilleur
+  // des deux), même niveau de granularité que l'Attaque sournoise "option B".
+  // Résistance aux dégâts B/P/S encaissés (volet défensif de Rage) :
+  // volontairement différée, voir docs/adr/systemes_jeu_multiples/24-phase-24-rage-frappe-etourdissante-inspiration-bardique.md.
+  let rageDamage = 0;
+  if (!castSpell && !isRanged) {
+    const ragingEffect = attackerParticipant?.activeEffects?.find((e) => e.id === "raging");
+    if (ragingEffect) rageDamage = ragingEffect.mods.damageBonus;
+  }
+
   const damage = Math.max(
     1,
-    rolled + (addAbilityModToDamage ? abilityMod : 0) + sneakAttackDamage + smiteDamage + agonizingBlastBonus,
+    rolled + (addAbilityModToDamage ? abilityMod : 0) + sneakAttackDamage + smiteDamage + agonizingBlastBonus + rageDamage,
   );
   applyCombatDamage(target.id, damage);
   const defeated = target.hp <= 0 ? " 💀 vaincu !" : "";
@@ -698,7 +721,40 @@ function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel 
   const smiteLabel = smiteDice ? ` (dont ${smiteDamage} châtiment divin, ${smiteDice})` : "";
   const agonizingLabel = agonizingBlastBonus ? ` (dont ${agonizingBlastBonus} rafale occulte amplifiée)` : "";
   const savageLabel = savageAttackerUsed ? " (dégâts relancés — Combat robuste)" : "";
-  return `\n\n🎲 ${player.name} attaque ${target.name} avec ${attackerLabel}${modeLabel} : ${attack.roll}+${attackBonus}${bonusLabel}=${attack.total} vs CA ${targetAC} → touché !${critLabel} ${damage} dégâts${sneakLabel}${smiteLabel}${agonizingLabel}${savageLabel} (PV restants : ${target.hp}/${target.hpMax}).${defeated}`;
+  const rageLabel = rageDamage ? ` (dont ${rageDamage} rage)` : "";
+
+  // Frappe étourdissante (Moine, phase 24) : consomme 1 point de Ki sur un
+  // coup confirmé touché, indépendamment du résultat du jet de sauvegarde
+  // (RAW — la tentative coûte le point, réussie ou non). roundsRemaining: 2,
+  // pas 1 : "jusqu'à la fin du PROCHAIN tour du monstre" compte tenu du point
+  // de décompte (décrémenté au début du propre tour du monstre, voir
+  // decrementActiveEffects) — ne pas "corriger" vers 1 sans relire ce
+  // commentaire, ce n'est pas une erreur de calcul.
+  let stunLabel = "";
+  if (!castSpell && stunningStrike) {
+    const kiPool = player.resources?.ki;
+    if (kiPool && kiPool.current > 0) {
+      kiPool.current -= 1;
+      const monster = dnd5eData.get("monsters")[target.monsterId];
+      const dc = 8 + dnd5eRules.proficiencyBonus(player.level) + dnd5eRules.abilityModifier(player.abilityScores?.wis ?? 10);
+      const savingThrowProf = monster?.proficiencies?.find((p) => p.proficiency?.index === "saving-throw-con");
+      const modifier = savingThrowProf ? savingThrowProf.value : dnd5eRules.abilityModifier(monster?.constitution ?? 10);
+      const save = dnd5eRules.resolveSavingThrow({ modifier, dc });
+      if (!save.success) {
+        target.activeEffects = target.activeEffects || [];
+        target.activeEffects.push({
+          id: "stunned",
+          label: "Étourdi",
+          source: player.id,
+          roundsRemaining: 2,
+          mods: { preventsAction: true, advantageForAttackersAgainst: true },
+        });
+      }
+      stunLabel = ` — Frappe étourdissante : jet de sauvegarde CON (DD ${dc}) ${save.roll}+${modifier}=${save.total} → ${save.success ? "réussi" : "raté, étourdi !"}`;
+    }
+  }
+
+  return `\n\n🎲 ${player.name} attaque ${target.name} avec ${attackerLabel}${modeLabel} : ${attack.roll}+${attackBonus}${bonusLabel}=${attack.total} vs CA ${targetAC} → touché !${critLabel} ${damage} dégâts${sneakLabel}${smiteLabel}${agonizingLabel}${savageLabel}${rageLabel} (PV restants : ${target.hp}/${target.hpMax}).${defeated}${stunLabel}`;
 }
 
 /**
@@ -957,10 +1013,63 @@ function resolveHideBonusAction(player) {
       label: "Caché",
       source: player.id,
       roundsRemaining: null, // consommé à l'usage (consumedOnNextAttack), pas par round
-      mods: { consumedOnNextAttack: true },
+      // advantageOnNextAttack (phase 24) : mod dédié à l'avantage, distinct de
+      // consumedOnNextAttack — Se cacher accorde RAW l'avantage, contrairement
+      // à d'autres effets à consommation immédiate (Inspiration bardique).
+      mods: { consumedOnNextAttack: true, advantageOnNextAttack: true },
     });
   }
   return `\n\n🎲 ${player.name} tente de se cacher (Discrétion) : ${check.roll}+${modifier}=${check.total} vs Perception passive ${dc} → réussi ! Caché jusqu'à sa prochaine attaque.`;
+}
+
+/**
+ * Résout l'activation de la Rage (Barbare, phase 24) : décompte fait par
+ * l'appelant (server.js#POST /action), cette fonction pose seulement l'effet
+ * actif "raging" (bonus de dégâts fixe, voir gm.js#resolvePlayerAttack — la
+ * résistance aux dégâts encaissés est volontairement différée, voir l'ADR).
+ * @param {object} player - gameState.players[id] du Barbare qui entre en rage
+ * @returns {string} résumé mécanique déterministe à ajouter à la narration
+ */
+function resolveRageBonusAction(player) {
+  const { rageDamageBonus } = dnd5eSystem.resources.levelEntry("barbarian", player.level).classSpecific;
+  const participant = gameState.combat.participants.find((p) => p.id === player.id);
+  if (participant) {
+    participant.activeEffects = participant.activeEffects || [];
+    participant.activeEffects.push({
+      id: "raging",
+      label: "En rage",
+      source: player.id,
+      roundsRemaining: 10, // 1 minute RAW
+      mods: { damageBonus: rageDamageBonus },
+    });
+  }
+  return `\n\n🔥 ${player.name} entre en rage (+${rageDamageBonus} aux dégâts de mêlée, 10 rounds).`;
+}
+
+/**
+ * Résout l'Inspiration bardique (Barde, phase 24) : décompte fait par
+ * l'appelant, pose l'effet sur le participant CIBLE (pas le Barde) — un dé
+ * bonus consommé sur son prochain jet d'attaque uniquement (écart RAW
+ * assumé : pas de jet de compétence/sauvegarde, voir l'ADR).
+ * @param {object} player - gameState.players[id] du Barde
+ * @param {object} target - gameState.players[id] du bénéficiaire
+ * @returns {string} résumé mécanique déterministe à ajouter à la narration
+ */
+function resolveBardicInspirationBonusAction(player, target) {
+  const { bardicInspirationDie } = dnd5eSystem.resources.levelEntry("bard", player.level).classSpecific;
+  const die = `1d${bardicInspirationDie}`;
+  const participant = gameState.combat.participants.find((p) => p.id === target.id);
+  if (participant) {
+    participant.activeEffects = participant.activeEffects || [];
+    participant.activeEffects.push({
+      id: "bardic-inspiration",
+      label: "Inspiration bardique",
+      source: player.id,
+      roundsRemaining: null, // consommé à l'usage (consumedOnNextAttack), pas par round
+      mods: { attackRollBonusDice: die, consumedOnNextAttack: true },
+    });
+  }
+  return `\n\n🎵 ${player.name} inspire ${target.name} (Inspiration bardique, ${die} sur son prochain jet d'attaque).`;
 }
 
 /**
@@ -1362,4 +1471,6 @@ module.exports = {
   resolveMonsterTurn,
   resolveTurnUndead,
   resolveHideBonusAction,
+  resolveRageBonusAction,
+  resolveBardicInspirationBonusAction,
 };

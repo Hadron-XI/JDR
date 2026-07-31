@@ -545,13 +545,18 @@ function advanceTurn() {
       gameState.combat.round += 1;
     }
     const participant = getActiveCombatParticipant();
+    // Décompte appelé sur CHAQUE participant visité, pas seulement le
+    // vainqueur final (phase 24) — un participant portant preventsAction
+    // (paralysé, étourdi...) est par construction non-actionnable, donc ne
+    // peut jamais devenir `next` : s'il n'était décompté qu'en tant que
+    // `next`, son effet ne décompterait jamais et resterait bloqué à vie.
+    decrementActiveEffects(participant);
     if (isParticipantActionable(participant)) {
       next = participant;
       break;
     }
   }
   if (!next) next = getActiveCombatParticipant();
-  decrementActiveEffects(next);
   clearExpiredConcentrationRefs();
   return next;
 }

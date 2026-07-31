@@ -12,7 +12,9 @@
       "Read(//private/tmp/**)",
       "Bash(node -c systems/dnd5e/index.js)",
       "Bash(node -c /Users/nathan/Downloads/jeuderole/public/character-creator.js)",
-      "Bash(node -c /Users/nathan/Downloads/jeuderole/server.js)"
+      "Bash(node -c /Users/nathan/Downloads/jeuderole/server.js)",
+      "Bash(python3 -c ' *)",
+      "Bash(node -c systems/dnd5e/bonus-actions.js)"
     ]
   }
 }

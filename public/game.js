@@ -770,7 +770,7 @@ function renderSheet() {
       const li = document.createElement("li");
       li.innerHTML = `
         <div class="resource-row"><span>${r.label}</span><b>${r.current} / ${r.max}</b></div>
-        <div class="resource-bar"><div class="resource-fill" style="width:${Math.max(0, (r.current / r.max) * 100)}%"></div></div>
+        <div class="resource-bar"><div class="resource-fill" style="width:${Math.min(100, Math.max(0, (r.current / r.max) * 100))}%"></div></div>
       `;
       list.appendChild(li);
     }
@@ -797,7 +797,7 @@ function renderSheet() {
       const li = document.createElement("li");
       li.innerHTML = `
         <div class="resource-row"><span>${r.label}</span><b>${r.current} / ${r.max}</b></div>
-        <div class="resource-bar"><div class="resource-fill" style="width:${Math.max(0, (r.current / r.max) * 100)}%"></div></div>
+        <div class="resource-bar"><div class="resource-fill" style="width:${Math.min(100, Math.max(0, (r.current / r.max) * 100))}%"></div></div>
       `;
       list.appendChild(li);
       const namesAtTier = knownSpells.filter((s) => s.level === tier).map((s) => s.name);

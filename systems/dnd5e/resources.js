@@ -14,6 +14,14 @@ function levelEntry(classId, level) {
 }
 
 const RESOURCE_DEFINITIONS = {
+  // Rage (phase 24) : le bonus de dégâts est câblé (bonus-actions.js "rage" +
+  // gm.js#resolvePlayerAttack, mod damageBonus). La résistance aux dégâts
+  // contondants/perforants/tranchants encaissés (volet défensif RAW) est
+  // volontairement différée : applyCombatDamage (game-state.js) ne reçoit
+  // aujourd'hui aucun type de dégâts, il faudrait le faire transiter depuis
+  // resolveMonsterTurn ET resolveMonsterAreaSave (deux points d'entrée,
+  // potentiellement un changement de contrat de balise [ZONE:...]) — chantier
+  // séparé, pas un oubli.
   barbarian: [
     {
       key: "rage",

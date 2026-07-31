@@ -22,7 +22,7 @@ const {
   clearDeathSaveState,
   applyHeal,
 } = require("./game-state");
-const { askGM, openingNarration, stripTags, resolveMonsterTurn, resolveTurnUndead, resolveHideBonusAction } = require("./gm");
+const { askGM, openingNarration, stripTags, resolveMonsterTurn, resolveTurnUndead, resolveHideBonusAction, resolveRageBonusAction, resolveBardicInspirationBonusAction } = require("./gm");
 const mjProviders = require("./mj-providers");
 const { SCENARIOS } = require("./scenario");
 const legerSystem = require("./systems/leger");
@@ -1137,7 +1137,7 @@ function persistDeathState(playerId) {
 let processing = false;
 
 app.post("/action", async (req, res) => {
-  const { player, text, spellId, slotLevel, smiteSlotLevel, layOnHands, channelDivinity, bonusAction } = req.body || {};
+  const { player, text, spellId, slotLevel, smiteSlotLevel, layOnHands, channelDivinity, bonusAction, stunningStrike } = req.body || {};
   if (!player || !text || !gameState.players[player]) {
     return res.status(400).json({ error: "Paramètres invalides" });
   }
@@ -1162,11 +1162,24 @@ app.post("/action", async (req, res) => {
     return res.status(400).json({ error: "Vous êtes inconscient·e — faites votre jet de sauvegarde contre la mort (bouton d20)." });
   }
 
-  // Au plus un champ d'action structurée par requête (phases 7/13/14) —
+  // Au plus un champ d'action structurée par requête (phases 7/13/14/24) —
   // combiner plusieurs mécaniques dans le même tour n'a pas de sens RAW.
-  const structuredFieldsCount = [spellId != null, smiteSlotLevel != null, layOnHands != null, channelDivinity != null].filter(Boolean).length;
+  const structuredFieldsCount = [spellId != null, smiteSlotLevel != null, layOnHands != null, channelDivinity != null, stunningStrike === true].filter(Boolean).length;
   if (structuredFieldsCount > 1) {
-    return res.status(400).json({ error: "Impossible de combiner plusieurs actions structurées (sort, Châtiment Divin, Apposition des mains, Conduit Divin) dans la même action." });
+    return res.status(400).json({ error: "Impossible de combiner plusieurs actions structurées (sort, Châtiment Divin, Apposition des mains, Conduit Divin, Frappe étourdissante) dans la même action." });
+  }
+
+  // Frappe étourdissante (Moine, phase 24) : validation seule ici, décompte
+  // du Ki fait dans gm.js#resolvePlayerAttack (seulement sur coup confirmé
+  // touché, RAW — mais payé même si le jet de sauvegarde du monstre réussit).
+  if (stunningStrike === true) {
+    if (gameState.players[player].classId !== "monk") {
+      return res.status(400).json({ error: "Seul un Moine peut utiliser Frappe étourdissante." });
+    }
+    const pool = gameState.players[player].resources?.ki;
+    if (!pool || pool.current <= 0) {
+      return res.status(400).json({ error: "Aucun point de Ki disponible." });
+    }
   }
 
   // Action bonus (phase 21, fondation économie d'action) — emplacement
@@ -1174,16 +1187,36 @@ app.post("/action", async (req, res) => {
   // contrairement au groupe mutuellement exclusif juste au-dessus), résolu
   // AVANT elle dans la même requête. Validé via le registre
   // systems/dnd5e/bonus-actions.js, pas un if(classId===...) dispersé ici.
+  // La vérification de disponibilité de l'emplacement (bonusActionUsedThisTurn)
+  // est faite plus bas, dans le bloc unifié après castSpell (phase 23) — elle
+  // doit désormais aussi tenir compte d'un sort à action bonus.
+  let bonusActionDefinition = null;
   if (bonusAction != null) {
-    if (gameState.combat.bonusActionUsedThisTurn) {
-      return res.status(400).json({ error: "Emplacement d'action bonus déjà utilisé ce tour." });
-    }
-    const bonusActionDefinition = dnd5eSystem.bonusActions.bonusActionDefinition(bonusAction.id);
+    bonusActionDefinition = dnd5eSystem.bonusActions.bonusActionDefinition(bonusAction.id);
     if (!bonusActionDefinition) {
       return res.status(400).json({ error: `Action bonus inconnue : ${bonusAction.id}` });
     }
     if (!bonusActionDefinition.requires(gameState.players[player])) {
       return res.status(400).json({ error: `Prérequis non rempli pour ${bonusActionDefinition.label}.` });
+    }
+    // Rage (Barbare, phase 24) : ressource vérifiée ici (comme les ressources
+    // structurées ci-dessus), le registre bonus-actions.js ne connaît que le
+    // prérequis de classe (voir requires ci-dessus).
+    if (bonusAction.id === "rage" && (!gameState.players[player].resources?.rage || gameState.players[player].resources.rage.current <= 0)) {
+      return res.status(400).json({ error: "Aucun point de Rage disponible." });
+    }
+    // Inspiration bardique (Barde, phase 24) : cible structurée requise, en
+    // plus de la ressource — vérifiée ici plutôt que dans le registre pour
+    // rester cohérent avec Apposition des mains (server.js, plus bas), seul
+    // autre champ bonus-action à porter un paramètre de ciblage.
+    if (bonusAction.id === "bardic-inspiration") {
+      const targetPlayer = gameState.players[bonusAction.targetId];
+      if (!targetPlayer || !targetPlayer.alive) {
+        return res.status(400).json({ error: "Cible invalide pour l'Inspiration bardique." });
+      }
+      if (!gameState.players[player].resources?.bardicInspiration || gameState.players[player].resources.bardicInspiration.current <= 0) {
+        return res.status(400).json({ error: "Aucune Inspiration bardique disponible." });
+      }
     }
   }
 
@@ -1240,6 +1273,23 @@ app.post("/action", async (req, res) => {
       }
       castSpell = { spell, slotLevel, slot };
     }
+  }
+
+  // Économie d'action bonus unifiée (phase 23) — un sort dont castingTime
+  // vaut "1 bonus action" (Soin en mot, Faveur divine...) consomme le même
+  // emplacement de tour qu'une activité du registre bonusAction (Se
+  // cacher...), jamais l'action principale qu'il occupait implicitement
+  // jusqu'ici. Calculé ici, après castSpell, pour pouvoir croiser les deux :
+  // impossible de les combiner dans la même requête, et impossible d'utiliser
+  // l'un si l'autre a déjà pris l'emplacement ce tour.
+  const castSpellIsBonusAction = castSpell != null && dnd5eSystem.bonusActions.isBonusActionSpell(castSpell.spell);
+  if (castSpellIsBonusAction && bonusAction != null) {
+    return res.status(400).json({
+      error: `${castSpell.spell.name} (sort à action bonus) et ${bonusActionDefinition.label} se disputent le même emplacement d'action bonus — impossible de combiner les deux dans la même action.`,
+    });
+  }
+  if ((castSpellIsBonusAction || bonusAction != null) && gameState.combat.bonusActionUsedThisTurn) {
+    return res.status(400).json({ error: "Emplacement d'action bonus déjà utilisé ce tour." });
   }
 
   // Châtiment Divin (Paladin, phase 13) — dépense d'un emplacement de sort
@@ -1302,6 +1352,12 @@ app.post("/action", async (req, res) => {
   }
 
   if (castSpell?.slot) castSpell.slot.current -= 1;
+  // Économie d'action bonus (phase 23) — indépendant du décompte
+  // d'emplacement de sort ci-dessus : un sort à action bonus lancé sans
+  // emplacement (à volonté via une invocation occulte, castSpell.slot ===
+  // null) consomme quand même l'emplacement de tour, castingTime ne dépend
+  // pas de la présence d'un emplacement à décrémenter.
+  if (castSpellIsBonusAction) gameState.combat.bonusActionUsedThisTurn = true;
 
   let layOnHandsResult = null;
   if (layOnHandsSpend) {
@@ -1326,15 +1382,19 @@ app.post("/action", async (req, res) => {
     turnUndeadNarration = resolveTurnUndead(gameState.players[player]);
   }
 
-  // Action bonus (phase 21) — résolue déterministiquement avant l'action
-  // principale, comme les autres mécaniques ci-dessus. Une seule entrée pour
-  // l'instant (hide) ; un simple if suffit tant qu'il n'y en a qu'une (voir
-  // le registre pour l'extension future).
+  // Action bonus (phases 21/24) — résolue déterministiquement avant l'action
+  // principale, comme les autres mécaniques ci-dessus.
   let bonusActionNarration = "";
   if (bonusAction != null) {
     gameState.combat.bonusActionUsedThisTurn = true;
     if (bonusAction.id === "hide") {
       bonusActionNarration = resolveHideBonusAction(gameState.players[player]);
+    } else if (bonusAction.id === "rage") {
+      gameState.players[player].resources.rage.current -= 1;
+      bonusActionNarration = resolveRageBonusAction(gameState.players[player]);
+    } else if (bonusAction.id === "bardic-inspiration") {
+      gameState.players[player].resources.bardicInspiration.current -= 1;
+      bonusActionNarration = resolveBardicInspirationBonusAction(gameState.players[player], gameState.players[bonusAction.targetId]);
     }
   }
 
@@ -1365,7 +1425,7 @@ app.post("/action", async (req, res) => {
         : `\n[Conduit Divin invoqué — charge décomptée, aucun effet de jeu supplémentaire à narrer mécaniquement pour l'instant.]`;
     }
     if (bonusActionNarration) {
-      actionText += `\n[Action bonus "Se cacher" déjà résolue mécaniquement — ne retague pas de jet de Discrétion pour cette action.]`;
+      actionText += `\n[Action bonus "${bonusActionDefinition.label}" déjà résolue mécaniquement — ne retague pas de jet correspondant pour cette action.]`;
     }
 
     let narration = await askGM(
@@ -1374,6 +1434,7 @@ app.post("/action", async (req, res) => {
       null,
       castSpell,
       smiteSlotLevel ?? null,
+      stunningStrike === true,
     );
     if (layOnHandsResult) {
       narration += `\n\n✋ ${gameState.players[player].name} pose les mains sur ${layOnHandsResult.targetName} — ${layOnHandsResult.amount} PV restaurés (Apposition des mains : ${layOnHandsResult.current}/${layOnHandsResult.max} restants).`;
@@ -1660,6 +1721,103 @@ app.post("/rest", (req, res) => {
     shortRestsRemaining: gameState.shortRestsRemaining,
   });
   res.json({ ok: true, shortRestsRemaining: gameState.shortRestsRemaining });
+});
+
+// Flexible Casting (Ensorceleur, phase 24) — conversion de points de
+// sorcellerie en emplacement de sort, calquée sur /rest (hors tour de
+// combat). Ne couvre que cette moitié de Flexible Casting (conversion en
+// emplacement) ; la Métamagie proprement dite reste hors périmètre (phase
+// 25/G, catalogue d'options à créer). Body: { player, slotLevel }.
+app.post("/create-spell-slot", (req, res) => {
+  if (gameState.systemId !== "dnd5e") {
+    return res.status(400).json({ error: "Fonctionnalité réservée au système dnd5e." });
+  }
+  const { player, slotLevel } = req.body || {};
+  if (!player || !gameState.players[player]) {
+    return res.status(400).json({ error: "Paramètres invalides" });
+  }
+  const p = gameState.players[player];
+  if (p.classId !== "sorcerer") {
+    return res.status(400).json({ error: "Seul un Ensorceleur peut convertir des points de sorcellerie." });
+  }
+  if (gameState.combat.active) {
+    return res.status(400).json({ error: "Impossible en plein combat." });
+  }
+  if (processing) {
+    return res.status(429).json({ error: "Le MJ écrit déjà…" });
+  }
+  const table = dnd5eResources.levelEntry("sorcerer", p.level).classSpecific.creatingSpellSlots;
+  const entry = table.find((e) => e.spellSlotLevel === slotLevel);
+  if (!entry) {
+    return res.status(400).json({ error: `Impossible de créer un emplacement de niveau ${slotLevel} à ce niveau de personnage.` });
+  }
+  const pool = p.resources.sorceryPoints;
+  if (!pool || pool.current < entry.sorceryPointCost) {
+    return res.status(400).json({ error: "Réserve de points de sorcellerie insuffisante." });
+  }
+  const slot = p.resources[`spellSlot${slotLevel}`];
+  if (!slot) {
+    return res.status(400).json({ error: `Emplacement de niveau ${slotLevel} inexistant pour ce personnage.` });
+  }
+  pool.current -= entry.sorceryPointCost;
+  // RAW : pas de plafond au maximum normal — un emplacement créé ainsi peut
+  // dépasser slot.max, il disparaît de toute façon au prochain repos long
+  // (/rest écrase déjà current = max sans condition, cf. plus haut).
+  slot.current += 1;
+  broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
+  res.json({ ok: true, sorceryPoints: pool, slot });
+});
+
+// Récupération arcanique (Magicien, phase 24) — restaure des emplacements de
+// sorts dépensés totalisant un nombre de niveaux <= resources.arcaneRecovery.current,
+// niveaux 1-5 uniquement (RAW), calquée sur /rest (hors combat). Contrairement
+// à Flexible Casting ci-dessus, plafonnée au maximum normal (RAW-exact : une
+// vraie récupération d'emplacements dépensés, jamais un excédent). Body:
+// { player, slots: [{level, count}, ...] }.
+app.post("/arcane-recovery", (req, res) => {
+  if (gameState.systemId !== "dnd5e") {
+    return res.status(400).json({ error: "Fonctionnalité réservée au système dnd5e." });
+  }
+  const { player, slots } = req.body || {};
+  if (!player || !gameState.players[player]) {
+    return res.status(400).json({ error: "Paramètres invalides" });
+  }
+  const p = gameState.players[player];
+  if (p.classId !== "wizard") {
+    return res.status(400).json({ error: "Seul un Magicien peut utiliser la Récupération arcanique." });
+  }
+  if (gameState.combat.active) {
+    return res.status(400).json({ error: "Impossible en plein combat." });
+  }
+  if (processing) {
+    return res.status(429).json({ error: "Le MJ écrit déjà…" });
+  }
+  if (!Array.isArray(slots) || slots.length === 0) {
+    return res.status(400).json({ error: "Aucun emplacement sélectionné." });
+  }
+  if (slots.some((s) => !Number.isInteger(s.level) || s.level < 1 || s.level >= 6 || !Number.isInteger(s.count) || s.count <= 0)) {
+    return res.status(400).json({ error: "Sélection invalide (niveaux 1-5 uniquement, quantités positives)." });
+  }
+  const totalLevels = slots.reduce((sum, s) => sum + s.level * s.count, 0);
+  const pool = p.resources.arcaneRecovery;
+  if (!pool || pool.current < totalLevels) {
+    return res.status(400).json({ error: "Budget de Récupération arcanique insuffisant." });
+  }
+  // Validation complète AVANT toute mutation (pattern déjà utilisé pour
+  // l'Apposition des mains, plus haut) — un emplacement individuel qui
+  // dépasserait son max gaspillerait silencieusement du budget sans erreur.
+  for (const { level, count } of slots) {
+    const slot = p.resources[`spellSlot${level}`];
+    if (!slot || slot.current + count > slot.max) {
+      return res.status(400).json({ error: `Récupération de niveau ${level} dépasse le maximum disponible.` });
+    }
+  }
+  for (const { level, count } of slots) {
+    p.resources[`spellSlot${level}`].current += count;
+  }
+  pool.current -= totalLevels;
+  broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
+  res.json({ ok: true, resources: p.resources });
 });
 
 // --- Montée de niveau (campagnes dnd5e) -------------------------------------
