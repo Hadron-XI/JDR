@@ -6,6 +6,9 @@ const legerSystem = require("./systems/leger");
 const db = require("./db");
 const dnd5eRules = require("./systems/dnd5e/rules-engine");
 const dnd5eData = require("./systems/dnd5e/data");
+const dnd5eExpertise = require("./systems/dnd5e/expertise");
+const dnd5eFavoredEnemy = require("./systems/dnd5e/favored-enemy");
+const dnd5eMetamagic = require("./systems/dnd5e/metamagic");
 
 const CLASSES = legerSystem.getClasses();
 
@@ -23,6 +26,10 @@ function freshCombat() {
     sneakAttackUsedThisTurn: false,
     savageAttackerUsedThisTour: false,
     bonusActionUsedThisTurn: false, // fondation économie d'action bonus (phase 21)
+    uncannyDodgeUsedThisTurn: false, // Esquive expéditive (Voleur, docs/adr/classes/rogue.md) — 1×/round, voir advanceTurn()
+    actionSurgeUsedThisTurn: false, // Action Surge (Guerrier, docs/adr/classes/fighter.md chantier 2) — 1×/tour même avec plusieurs charges, voir advanceTurn()
+    actionSurgeActive: false, // consulté et remis à false par server.js aux points d'appel d'advanceTurn()
+    foeSlayerUsedThisTurn: false, // Foe Slayer (Rôdeur, docs/adr/classes/ranger.md) — 1×/tour, voir advanceTurn()
   };
 }
 
@@ -274,6 +281,25 @@ function checkLevelUp(playerSlug) {
       !player.subclass && subclasses.length > 0 && toLevel >= dnd5eRules.subclassUnlockLevel(player.classId),
     availableSubclasses: subclasses.length > 0 ? subclasses : null,
     asiChoiceRequired: dnd5eRules.asiGrantedAtLevel(player.classId, player.level, toLevel) > 0,
+    // Expertise (Voleur niveau 6, Barde niveaux 3/10 — le niveau 1 du Voleur
+    // est un choix de création, pas de montée de niveau) — voir
+    // docs/adr/classes/rogue.md.
+    expertiseChoiceRequired: dnd5eExpertise.expertiseSlotsGrantedAtLevel(player.classId, toLevel) > 0,
+    expertiseSlotsToChoose: dnd5eExpertise.expertiseSlotsGrantedAtLevel(player.classId, toLevel),
+    // Secrets magiques (Magical Secrets, Barde niveaux 10/14/18, docs/adr/
+    // classes/bard.md chantier E) — 2 sorts à chaque occurrence, dans
+    // N'IMPORTE QUELLE classe (contrairement à spellChoiceRequired ci-dessus,
+    // limité à la liste de la classe du joueur).
+    magicalSecretsChoiceRequired: player.classId === "bard" && [10, 14, 18].includes(toLevel),
+    // Ennemi juré (Favored Enemy, Rôdeur niveaux 6/14 — le niveau 1 est un
+    // choix de création, pas un level-up) — docs/adr/classes/ranger.md.
+    favoredEnemyChoiceRequired: dnd5eFavoredEnemy.favoredEnemySlotsGrantedAtLevel(player.classId, toLevel) > 0,
+    favoredEnemySlotsToChoose: dnd5eFavoredEnemy.favoredEnemySlotsGrantedAtLevel(player.classId, toLevel),
+    // Métamagie (Ensorceleur niveaux 3/10/17, docs/adr/classes/sorcerer.md
+    // chantier 2) — metamagicKnown est cumulatif dans les données, delta
+    // entre fromLevel/toLevel comme spellsLearnedAtLevel/asiGrantedAtLevel.
+    metamagicChoiceRequired: dnd5eRules.metamagicGrantedAtLevel(player.classId, player.level, toLevel) > 0,
+    metamagicSlotsToChoose: dnd5eRules.metamagicGrantedAtLevel(player.classId, player.level, toLevel),
   };
   gameState.pendingLevelUp[playerSlug] = pending;
 
@@ -301,6 +327,15 @@ function checkLevelUp(playerSlug) {
       personalQuestStatus: player.personalQuestStatus,
       source: player.source,
       pendingLevelUp: pending,
+      preparedSpells: player.preparedSpells || [],
+      expertiseSkills: player.expertiseSkills || [],
+      reactionsEnabled: player.reactionsEnabled || [],
+      favoredEnemies: player.favoredEnemies || [],
+      bonusSavingThrowProficiencies: player.bonusSavingThrowProficiencies || [],
+      knownMetamagic: player.knownMetamagic || [],
+      fiendishResilienceType: player.fiendishResilienceType || null,
+      spellMastery: player.spellMastery || null,
+      signatureSpells: player.signatureSpells || [],
       ...campaignDeathFields(player),
     });
   }
@@ -330,7 +365,20 @@ function computePlayerArmorClass(player) {
   // armure — RAW ne s'applique jamais à mains nues/sans armure (un bouclier
   // seul ne suffit pas).
   const defenseBonus = armor !== null && (player.feats || []).includes("defense") ? 1 : 0;
-  return ac + defenseBonus;
+  // Défense sans armure (Barbare, docs/adr/classes/barbarian.md point 4) :
+  // 10 + DEX + CON sans armure — un bouclier reste autorisé (contrairement
+  // au Moine, qui perd le bénéfice avec un bouclier équipé).
+  const barbarianConBonus =
+    armor === null && player.classId === "barbarian" ? dnd5eRules.abilityModifier(player.abilityScores?.con ?? 10) : 0;
+  // Défense sans armure (Moine, docs/adr/classes/monk.md point 3) : 10 + DEX
+  // + SAG, sans armure NI bouclier — contrairement au Barbare ci-dessus, un
+  // bouclier équipé annule intégralement le bénéfice (pas seulement le
+  // modificateur de SAG), RAW explicite ("and not wielding a shield").
+  const monkWisBonus =
+    armor === null && !hasShield && player.classId === "monk"
+      ? dnd5eRules.abilityModifier(player.abilityScores?.wis ?? 10)
+      : 0;
+  return ac + defenseBonus + barbarianConBonus + monkWisBonus;
 }
 
 // Arme actuellement équipée par un joueur (résolue dans le catalogue dnd5e),
@@ -345,6 +393,91 @@ function getEquippedWeapon(player) {
     if (item?.equipmentCategory?.index === "weapon") return item;
   }
   return null;
+}
+
+// Arme en main secondaire (Combat à deux armes, docs/adr/classes/fighter.md
+// chantier 5, prérequis transversal "attaque à l'arme secondaire") — la
+// DEUXIÈME arme équipée trouvée dans l'inventaire, symétrique de
+// getEquippedWeapon ci-dessus (qui renvoie la première). Null si le joueur
+// n'a pas une seconde arme équipée. Ne vérifie PAS ici la propriété "light"
+// (RAW : les deux armes doivent être légères pour que l'attaque secondaire
+// soit possible) — laissé à l'appelant, comme pour tout autre prérequis
+// mécanique (voir server.js#POST /action, bonusAction.id === "offhand-attack").
+function getOffhandWeapon(player) {
+  const equipment = dnd5eData.get("equipment");
+  let seen = 0;
+  for (const inst of player.inventory || []) {
+    if (!inst.equipped) continue;
+    const item = equipment[inst.itemId];
+    if (item?.equipmentCategory?.index !== "weapon") continue;
+    seen += 1;
+    if (seen === 2) return item;
+  }
+  return null;
+}
+
+// --- Forme sauvage (Wild Shape, Druide) — docs/adr/classes/druid.md -------
+// Remplace temporairement l'identité de combat (CA/PV/attaque) par celle
+// d'une créature du bestiaire — aucun autre effet actif ne fait ça (tous les
+// autres sont des bonus additifs par-dessus les stats de base, voir
+// condition-effects.js). player.hp/maxHp (les PV humains réels) ne sont
+// JAMAIS réécrits par ces fonctions — seul le participant de combat (état
+// éphémère de la bataille en cours) porte les PV de la bête, ce qui permet de
+// restaurer les PV humains inchangés à la reversion.
+
+// Bascule les champs d'un participant de combat déjà existant (ou en cours de
+// construction dans startCombat) vers les stats de la forme bestiale.
+function applyWildShapeParticipantFields(participant, player, monster) {
+  participant.hp = monster.hitPoints;
+  participant.hpMax = monster.hitPoints;
+  participant.ac = monster.armorClass?.[0]?.value ?? participant.ac;
+  participant.name = `${player.name} (${monster.name})`;
+}
+
+// Active la Forme sauvage — décompte la charge, bascule le participant de
+// combat si un combat est en cours (hors combat, seul player.wildShapeForm
+// est posé ; le participant sera construit avec les bonnes stats dès l'entrée
+// en combat, voir startCombat ci-dessous).
+function activateWildShape(player, monsterId) {
+  const monster = dnd5eData.get("monsters")[monsterId];
+  player.wildShapeForm = { monsterId };
+  player.resources.wildShape.current -= 1;
+  if (gameState.combat.active) {
+    const participant = gameState.combat.participants.find((p) => p.id === player.id);
+    if (participant) applyWildShapeParticipantFields(participant, player, monster);
+  }
+}
+
+// Reprend forme humaine — restaure les PV/CA/nom réels sur le participant de
+// combat (si présent) depuis les PV humains jamais touchés jusqu'ici, efface
+// wildShapeForm. Utilisé à la fois par la reversion volontaire (action bonus,
+// volet 5) et par la reversion forcée à 0 PV bestiaux (volet 4).
+function revertWildShape(player, participant) {
+  if (participant) {
+    participant.hp = player.hp;
+    participant.hpMax = player.maxHp;
+    participant.ac = computePlayerArmorClass(player);
+    participant.name = player.name;
+  }
+  player.wildShapeForm = null;
+}
+
+// Dégâts encaissés en forme bestiale (appelé depuis applyCombatDamage) : les
+// PV de la forme absorbent en premier ; à 0, reversion immédiate et
+// l'excédent de dégâts s'applique aux PV humains réels (jamais de jet de
+// sauvegarde contre la mort déclenché par la forme bestiale elle-même, RAW).
+function applyWildShapeDamage(player, participant, amount) {
+  const beastHpBefore = participant.hp;
+  participant.hp = Math.max(0, participant.hp - amount);
+  if (participant.hp > 0) return { wildShapeDamage: true, hp: participant.hp };
+  const excess = amount - beastHpBefore;
+  revertWildShape(player, participant);
+  if (excess > 0) {
+    participant.hp = Math.max(0, participant.hp - excess);
+    player.hp = participant.hp;
+    if (participant.hp === 0) enterDyingState(player);
+  }
+  return { wildShapeReverted: true, excess, hp: participant.hp };
 }
 
 // Démarre un combat à partir de la partie droite de la balise
@@ -382,7 +515,7 @@ function startCombat(rawSpec) {
 
   for (const [slug, player] of Object.entries(gameState.players)) {
     if (!player.alive) continue;
-    participants.push({
+    const newParticipant = {
       id: slug,
       kind: "player",
       name: player.name,
@@ -394,7 +527,15 @@ function startCombat(rawSpec) {
       hpMax: player.maxHp,
       ac: computePlayerArmorClass(player),
       activeEffects: [], // états/conditions/buffs actifs (phase 16)
-    });
+    };
+    // Forme sauvage déjà active en entrant en combat (Druide transformé avant
+    // la bagarre, docs/adr/classes/druid.md) — stats de la bête dès le départ
+    // plutôt que le calcul normal ci-dessus.
+    if (player.wildShapeForm) {
+      const monster = dnd5eData.get("monsters")[player.wildShapeForm.monsterId];
+      applyWildShapeParticipantFields(newParticipant, player, monster);
+    }
+    participants.push(newParticipant);
   }
 
   const order = [...participants].sort((a, b) => b.initiative - a.initiative).map((p) => p.id);
@@ -407,7 +548,30 @@ function startCombat(rawSpec) {
     sneakAttackUsedThisTurn: false,
     savageAttackerUsedThisTour: false,
     bonusActionUsedThisTurn: false, // fondation économie d'action bonus (phase 21)
+    uncannyDodgeUsedThisTurn: false, // Esquive expéditive (Voleur, docs/adr/classes/rogue.md) — 1×/round, voir advanceTurn()
+    actionSurgeUsedThisTurn: false, // Action Surge (Guerrier, docs/adr/classes/fighter.md chantier 2) — 1×/tour même avec plusieurs charges, voir advanceTurn()
+    actionSurgeActive: false, // consulté et remis à false par server.js aux points d'appel d'advanceTurn()
+    foeSlayerUsedThisTurn: false, // Foe Slayer (Rôdeur, docs/adr/classes/ranger.md) — 1×/tour, voir advanceTurn()
   };
+
+  // Inspiration supérieure (Barde niveau 20, docs/adr/classes/bard.md
+  // chantier G) : régénère 1 charge d'Inspiration bardique si à 0 en entrant
+  // en combat — dépend uniquement de la ressource déjà existante, pas de
+  // l'ordre d'initiative lui-même.
+  for (const player of Object.values(gameState.players)) {
+    if (player.classId === "bard" && player.level >= 20 && player.resources?.bardicInspiration?.current === 0) {
+      player.resources.bardicInspiration.current = 1;
+    }
+  }
+
+  // Corps parfait (Perfect Self, Moine niveau 20, docs/adr/classes/monk.md
+  // chantier 6) — même registre exact que Superior Inspiration ci-dessus :
+  // régénère 4 points de Ki si à 0 en entrant en combat.
+  for (const player of Object.values(gameState.players)) {
+    if (player.classId === "monk" && player.level >= 20 && player.resources?.ki?.current === 0) {
+      player.resources.ki.current = Math.min(4, player.resources.ki.max ?? 4);
+    }
+  }
 }
 
 // Retire tous les effets actifs référencés par la concentration d'un joueur
@@ -432,10 +596,17 @@ function breakConcentration(caster) {
 // ou stabilisé) qui encaisse un coup échoue un jet de sauvegarde contre la
 // mort (2 si le coup est critique) au lieu de redescendre sous 0 — voir
 // resolveDeathSave pour l'autre voie d'échec/succès (son propre tour).
-function applyCombatDamage(participantId, amount, { critical = false } = {}) {
+function applyCombatDamage(participantId, amount, { critical = false, damageType = null } = {}) {
   const participant = gameState.combat.participants.find((p) => p.id === participantId);
   if (!participant) return null;
   const player = participant.kind === "player" ? gameState.players[participantId] : null;
+
+  // Forme sauvage (Druide, docs/adr/classes/druid.md) : les PV de la forme
+  // bestiale absorbent les dégâts en premier, jamais de jet de sauvegarde
+  // contre la mort déclenché par la forme elle-même — court-circuite tout le
+  // reste (downedHit ci-dessous suppose player.hp/dying à jour, non pertinent
+  // tant que la forme bestiale encaisse).
+  if (player?.wildShapeForm) return applyWildShapeDamage(player, participant, amount);
 
   if (player && participant.hp === 0 && (player.dying || player.stable)) {
     if (player.stable) enterDyingState(player); // un coup ramène un joueur stabilisé à l'agonie
@@ -443,7 +614,63 @@ function applyCombatDamage(participantId, amount, { critical = false } = {}) {
     return { downedHit: true, failures: player.deathSaves.failures, dead: !player.alive };
   }
 
-  participant.hp = Math.max(0, participant.hp - amount);
+  // Résistance de Rage (Barbare, docs/adr/classes/barbarian.md point 1) —
+  // dégâts contondants/perforants/tranchants divisés par deux (arrondi au
+  // sol) tant que la rage est active. damageType est transmis à la fois par
+  // les attaques directes de monstre (gm.js#resolveMonsterTurn, point 1a) et
+  // par les effets de zone ([ZONE:...], gm.js#resolveMonsterAreaSave, point 1b).
+  const isRaging = participant.activeEffects?.some((e) => e.id === "raging");
+  if (player?.classId === "barbarian" && isRaging && ["bludgeoning", "piercing", "slashing"].includes(damageType)) {
+    amount = Math.floor(amount / 2);
+  }
+
+  // Résilience infernale (Fiendish Resilience, Occultiste Fiélon niveau 10,
+  // docs/adr/classes/warlock.md 2c) — même brique damageType que la
+  // Résistance de Rage ci-dessus, un seul type choisi à la fois (changeable
+  // hors combat, voir POST /fiendish-resilience). Exception RAW "ignoré par
+  // les armes magiques/en argent" non appliquée — ce moteur ne track pas le
+  // matériau/la magie d'une arme de monstre, écart assumé comme pour
+  // d'autres nuances de matériau déjà ignorées ailleurs.
+  if (player?.classId === "warlock" && damageType && player.fiendishResilienceType === damageType) {
+    amount = Math.floor(amount / 2);
+  }
+
+  // PV temporaires (Occultiste Fiélon, docs/adr/classes/warlock.md 2a) —
+  // absorbent les dégâts (déjà ajustés par la résistance ci-dessus) avant les
+  // PV réels, jamais restaurés par un repos. `remaining` distinct de `amount`
+  // : la DC de rupture de concentration plus bas reste basée sur `amount`
+  // (dégâts réellement subis avant absorption par les PV temporaires, RAW),
+  // seule la perte de PV réels utilise `remaining`.
+  let remaining = amount;
+  if (player?.tempHp > 0) {
+    const absorbed = Math.min(player.tempHp, remaining);
+    player.tempHp -= absorbed;
+    remaining -= absorbed;
+  }
+
+  // Rage implacable (Barbare niveau 11, docs/adr/classes/barbarian.md point
+  // 4) — en tombant à 0 PV en pleine rage, jet de sauvegarde CON DD 10 (+5
+  // par utilisation depuis le dernier repos, remis à 10 au repos court ou
+  // long, voir server.js#POST /rest) : réussite → 1 PV au lieu de 0.
+  // S'accroche AVANT l'agonie existante (enterDyingState plus bas), pas à la
+  // place — en ajustant `remaining` plutôt qu'un retour anticipé, le calcul
+  // de PV et le jet de rupture de concentration ci-dessous restent inchangés
+  // et s'appliquent normalement (RAW : encaisser ce coup reste un coup encaissé).
+  let relentlessRageTriggered = false;
+  if (remaining >= participant.hp && player?.classId === "barbarian" && player.level >= 11 && isRaging) {
+    const dc = 10 + 5 * (player.relentlessRageUsesSinceRest || 0);
+    const save = dnd5eRules.resolveSavingThrow({
+      modifier: dnd5eRules.abilityModifier(player.abilityScores?.con ?? 10),
+      dc,
+    });
+    if (save.success) {
+      player.relentlessRageUsesSinceRest = (player.relentlessRageUsesSinceRest || 0) + 1;
+      remaining = participant.hp - 1; // ne réduit qu'à 1 PV, jamais 0
+      relentlessRageTriggered = true;
+    }
+  }
+
+  participant.hp = Math.max(0, participant.hp - remaining);
   if (player) {
     player.hp = participant.hp;
     if (participant.hp === 0) enterDyingState(player);
@@ -465,7 +692,12 @@ function applyCombatDamage(participantId, amount, { critical = false } = {}) {
     concentrationCheck = { dc, modifier, ...save };
   }
 
-  return { downedHit: false, hp: participant.hp, concentrationCheck };
+  // amount : montant réellement appliqué aux PV réels (post-résistance ET
+  // post-absorption par les PV temporaires) — distinct du paramètre d'entrée
+  // du même nom. Les appelants doivent l'utiliser pour la narration plutôt
+  // que le montant pré-résistance/pré-absorption qu'ils avaient calculé,
+  // sous peine d'un texte incohérent avec les PV restants réellement affichés.
+  return { downedHit: false, hp: participant.hp, amount: remaining, relentlessRage: relentlessRageTriggered, concentrationCheck };
 }
 
 function getActiveCombatParticipant() {
@@ -499,12 +731,25 @@ function isParticipantActionable(participant) {
 // ("jusqu'au début de votre prochain tour").
 function decrementActiveEffects(participant) {
   if (!participant) return;
+  // roundsRemaining === null (Rage persistante, Barbare niveau 15, docs/adr/
+  // classes/barbarian.md point 4) : jamais décompté, jamais expiré par ce
+  // filtre — même traitement que consumedOnNextAttack ci-dessous, mais pour
+  // une raison différente (pas consommé à l'usage, juste sans limite de
+  // durée). Sans cette garde, `null - 1` vaudrait -1 en JS et l'effet serait
+  // retiré dès le premier décompte — l'inverse de l'effet recherché.
   participant.activeEffects = (participant.activeEffects || [])
     // Un effet consumedOnNextAttack (ex. "caché", phase 21) n'est pas
     // borné dans le temps — il est retiré à l'usage (voir resolvePlayerAttack),
     // pas par décompte de rounds, donc jamais décrémenté ici.
-    .map((effect) => (effect.mods?.consumedOnNextAttack ? effect : { ...effect, roundsRemaining: effect.roundsRemaining - 1 }))
-    .filter((effect) => effect.mods?.consumedOnNextAttack || effect.roundsRemaining > 0);
+    .map((effect) =>
+      effect.mods?.consumedOnNextAttack || effect.roundsRemaining === null
+        ? effect
+        : { ...effect, roundsRemaining: effect.roundsRemaining - 1 },
+    )
+    .filter(
+      (effect) =>
+        effect.mods?.consumedOnNextAttack || effect.roundsRemaining === null || effect.roundsRemaining > 0,
+    );
 }
 
 // Nettoie player.concentration (phase 17) si tous les effets qu'elle
@@ -536,6 +781,8 @@ function advanceTurn() {
   gameState.combat.sneakAttackUsedThisTurn = false; // une seule fois par tour (RAW)
   gameState.combat.savageAttackerUsedThisTour = false; // Savage Attacker (talent, phase 20), même principe
   gameState.combat.bonusActionUsedThisTurn = false; // fondation économie d'action bonus (phase 21)
+  gameState.combat.actionSurgeUsedThisTurn = false; // Action Surge (docs/adr/classes/fighter.md chantier 2) — 1×/tour même avec 2 charges (niveau 17+)
+  gameState.combat.foeSlayerUsedThisTurn = false; // Foe Slayer (docs/adr/classes/ranger.md) — 1×/tour
   const steps = gameState.combat.order.length;
   let next = null;
   for (let i = 0; i < steps; i++) {
@@ -543,6 +790,13 @@ function advanceTurn() {
     if (gameState.combat.currentIndex >= gameState.combat.order.length) {
       gameState.combat.currentIndex = 0;
       gameState.combat.round += 1;
+      // Esquive expéditive (Voleur, docs/adr/classes/rogue.md chantier
+      // Réactions) : RAW une réaction par ROUND (pas par tour), contrairement
+      // à sneakAttackUsedThisTurn ci-dessus — remise à zéro à chaque
+      // advanceTurn() permettrait de la réutiliser contre chaque monstre d'un
+      // même round s'il y en a plusieurs. Remise à zéro uniquement au passage
+      // à un nouveau round.
+      gameState.combat.uncannyDodgeUsedThisTurn = false;
     }
     const participant = getActiveCombatParticipant();
     // Décompte appelé sur CHAQUE participant visité, pas seulement le
@@ -782,8 +1036,54 @@ function loadCampaign(campaignId, mjProviderId = "anthropic") {
       source: row.source,
       color: PLAYER_COLORS[index % PLAYER_COLORS.length],
       concentration: null, // état éphémère de combat (phase 17) — jamais persisté en base
+      wildShapeForm: null, // Forme sauvage (Druide, docs/adr/classes/druid.md) — état éphémère, même registre que concentration
+      tempHp: 0, // PV temporaires (Occultiste Fiélon, docs/adr/classes/warlock.md 2a) — état éphémère, même registre que concentration/wildShapeForm
       portraitUrl: row.portraitUrl || null,
-      skillProficiencies: row.skillProficiencies || [],
+      // Explorateur-né (Natural Explorer, Rôdeur, docs/adr/classes/ranger.md) :
+      // Expertise porte RAW sur une compétence déjà MAÎTRISÉE — un Rôdeur qui
+      // n'aurait pas choisi Survie parmi ses 3 compétences de classe à la
+      // création n'aurait sinon aucun bonus malgré l'entrée dans expertiseSkills
+      // ci-dessous (resolveSkillCheck exige proficient ET hasExpertise pour le
+      // double bonus). Garantie ici, comme expertiseSkills, à la LECTURE.
+      skillProficiencies:
+        row.class === "ranger" && !(row.skillProficiencies || []).includes("survival")
+          ? [...(row.skillProficiencies || []), "survival"]
+          : row.skillProficiencies || [],
+      // Sorts préparés (Clerc/Druide/Paladin/Magicien) — distinct de
+      // knownSpells (sorts connus/grimoire), voir docs/adr/classes/wizard.md
+      // chantier 1.
+      preparedSpells: row.preparedSpells || [],
+      // Expertise (Voleur/Barde) — voir docs/adr/classes/rogue.md. Explorateur-né
+      // (Natural Explorer, Rôdeur, docs/adr/classes/ranger.md) : simplification
+      // assumée en Expertise Survie permanente et automatique dès le niveau 1
+      // (pas un choix, contrairement à l'Expertise Voleur/Barde) — appliquée ici
+      // à la LECTURE plutôt qu'à chaque point de création (pregen/import/
+      // créateur), pour garantir sa présence quel que soit le chemin emprunté.
+      expertiseSkills:
+        row.class === "ranger" && !(row.expertiseSkills || []).includes("survival")
+          ? [...(row.expertiseSkills || []), "survival"]
+          : row.expertiseSkills || [],
+      // Réactions activées (Voleur — Esquive expéditive) — voir
+      // docs/adr/classes/rogue.md chantier "Réactions".
+      reactionsEnabled: row.reactionsEnabled || [],
+      // Ennemi juré (Rôdeur) — voir docs/adr/classes/ranger.md.
+      favoredEnemies: row.favoredEnemies || pregen?.favoredEnemies || [],
+      // Slippery Mind (Voleur niveau 15, docs/adr/classes/rogue.md) —
+      // maîtrise SAG automatique, garantie ici comme filet pour un pregen/
+      // import démarrant déjà au niveau 15+ (POST /level-up couvre le cas
+      // normal d'une montée de niveau franchissant ce palier en jeu).
+      bonusSavingThrowProficiencies:
+        row.class === "rogue" && row.level >= 15 && !(row.bonusSavingThrowProficiencies || []).includes("wis")
+          ? [...(row.bonusSavingThrowProficiencies || []), "wis"]
+          : row.bonusSavingThrowProficiencies || [],
+      // Métamagie connue (Ensorceleur) — voir docs/adr/classes/sorcerer.md.
+      knownMetamagic: row.knownMetamagic || pregen?.knownMetamagic || [],
+      // Résilience infernale (Occultiste Fiélon) — voir docs/adr/classes/warlock.md 2c.
+      fiendishResilienceType: row.fiendishResilienceType || pregen?.fiendishResilienceType || null,
+      // Spell Mastery / Signature Spell (Magicien niveau 18/20) — voir
+      // docs/adr/classes/wizard.md chantiers 3/4.
+      spellMastery: row.spellMastery || pregen?.spellMastery || null,
+      signatureSpells: row.signatureSpells || pregen?.signatureSpells || [],
     };
     if (row.pendingLevelUp) {
       next.pendingLevelUp[row.player_slug] = row.pendingLevelUp;
@@ -824,6 +1124,7 @@ module.exports = {
   getActiveCombatParticipant,
   computePlayerArmorClass,
   getEquippedWeapon,
+  getOffhandWeapon,
   enterDyingState,
   clearDeathSaveState,
   syncCombatParticipantHp,
@@ -831,4 +1132,6 @@ module.exports = {
   resolveDeathSave,
   campaignDeathFields,
   breakConcentration,
+  activateWildShape,
+  revertWildShape,
 };

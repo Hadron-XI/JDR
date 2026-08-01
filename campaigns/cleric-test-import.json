@@ -2,24 +2,29 @@
   "schemaVersion": 1,
   "name": "Osric",
   "class": "cleric",
-  "level": 1,
+  "level": 4,
   "abilityScores": { "str": 13, "dex": 10, "con": 14, "int": 8, "wis": 16, "cha": 12 },
-  "hitPoints": { "max": 10 },
+  "hitPoints": { "max": 31 },
   "equipment": [
     { "itemId": "mace", "quantity": 1, "equipped": true },
     { "itemId": "scale-mail", "quantity": 1, "equipped": true },
     { "itemId": "shield", "quantity": 1, "equipped": true },
     { "itemId": "amulet", "quantity": 1, "equipped": false },
     { "itemId": "priests-pack", "quantity": 1, "equipped": false },
-    { "itemId": "potion-of-healing", "quantity": 1, "equipped": false }
+    { "itemId": "potion-of-healing", "quantity": 2, "equipped": false }
   ],
   "spellsKnown": [
     "sacred-flame",
     "guidance",
     "spare-the-dying",
+    "thaumaturgy",
     "cure-wounds",
     "guiding-bolt",
     "bless",
-    "shield-of-faith"
+    "shield-of-faith",
+    "command",
+    "spiritual-weapon",
+    "lesser-restoration",
+    "aid"
   ]
 }

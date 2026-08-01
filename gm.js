@@ -12,6 +12,7 @@ const {
   computePlayerArmorClass,
   getActiveCombatParticipant,
   getEquippedWeapon,
+  getOffhandWeapon,
   enterDyingState,
   clearDeathSaveState,
   syncCombatParticipantHp,
@@ -22,6 +23,8 @@ const legerSystem = require("./systems/leger");
 const dnd5eSystem = require("./systems/dnd5e");
 const dnd5eData = require("./systems/dnd5e/data");
 const dnd5eRules = require("./systems/dnd5e/rules-engine");
+const dnd5eSubclassFeatures = require("./systems/dnd5e/subclass-features");
+const dnd5eReactions = require("./systems/dnd5e/reactions");
 
 const ITEMS = legerSystem.getItems();
 
@@ -160,7 +163,16 @@ function buildDnd5eSystemStableBlock() {
         .map((inst) => equipmentCatalog[inst.itemId]?.name)
         .filter(Boolean)
         .join(", ");
-      return `- ${p.name}, ${className} niveau ${p.level}${p.subclass ? ` — sous-classe : ${p.subclass}` : ""}${equippedDesc ? ` — équipé : ${equippedDesc}` : ""}${p.personalQuest ? ` — quête personnelle : ${p.personalQuest}` : ""}`;
+      // Features de sous-classe débloquées (phase 26) — texte SRD brut, aucune
+      // mécanique câblée : le MJ peut en broder la narration mais aucun jet/
+      // dégât/résistance n'en dépend côté serveur.
+      const subclassFeaturesDesc = p.subclass
+        ? dnd5eSubclassFeatures
+            .subclassFeaturesUpToLevel(p.classId, p.subclass, p.level)
+            .map((f) => `\n  • ${f.name} : ${f.desc.join(" ")}`)
+            .join("")
+        : "";
+      return `- ${p.name}, ${className} niveau ${p.level}${p.subclass ? ` — sous-classe : ${p.subclass}` : ""}${equippedDesc ? ` — équipé : ${equippedDesc}` : ""}${p.personalQuest ? ` — quête personnelle : ${p.personalQuest}` : ""}${subclassFeaturesDesc}`;
     })
     .join("\n");
 
@@ -258,9 +270,23 @@ Rédige un résumé condensé (10-15 lignes maximum) de l'ensemble de la partie 
  * sélectionné structurellement (dnd5e), voir /action dans server.js — permet
  * à resolvePlayerAttack/resolvePlayerSpellSave de résoudre l'attaque avec les
  * caractéristiques du sort plutôt que l'arme équipée.
+ * @param {boolean} recklessAttack - Attaque téméraire (Barbare, docs/adr/
+ * classes/barbarian.md point 2) : avantage sur les attaques de mêlée de ce
+ * tour, appliqué à CHAQUE itération de la boucle d'Attaque supplémentaire
+ * (contrairement à smiteSlotLevel/stunningStrike, jamais consommé).
  * @returns {Promise<string>} la narration brute (avec balises)
  */
-async function askGM(action, player, diceResult = null, castSpell = null, smiteSlotLevel = null, stunningStrike = false) {
+async function askGM(
+  action,
+  player,
+  diceResult = null,
+  castSpell = null,
+  smiteSlotLevel = null,
+  stunningStrike = false,
+  recklessAttack = false,
+  metamagic = null,
+  hurlThroughHell = false,
+) {
   await maybeCondenseHistory();
 
   let userMessage = `${playerActionLabel(player)} : ${action}`;
@@ -284,10 +310,10 @@ async function askGM(action, player, diceResult = null, castSpell = null, smiteS
   gameState.history.push({ role: "user", content: userMessage });
   gameState.history.push({ role: "assistant", content: text });
 
-  parseTags(text, castSpell);
+  const auraNarration = parseTags(text, castSpell, metamagic);
   saveState();
 
-  let finalText = text;
+  let finalText = text + auraNarration;
   // Combat (dnd5e) : le MJ vient de désigner une/des cible(s) via
   // [CIBLE:...], [CIBLES:...] ou [CIBLES SOIN:...] pendant le tour de ce
   // joueur — voir resolvePlayerAttack() (arme ou sort à jet d'attaque, une
@@ -296,11 +322,44 @@ async function askGM(action, player, diceResult = null, castSpell = null, smiteS
   if (gameState.pendingPlayerAttack) {
     const { targetId } = gameState.pendingPlayerAttack;
     gameState.pendingPlayerAttack = null;
-    finalText += resolvePlayerAttack(player, targetId, castSpell, smiteSlotLevel, stunningStrike);
+    // Attaque supplémentaire (Guerrier/Paladin/Rôdeur/Barbare/Moine, docs/adr/
+    // classes/fighter.md chantier 4) — jamais sur une attaque de sort (RAW,
+    // Extra Attack ne s'applique qu'à l'action Attaque à l'arme). Simplification
+    // assumée : toutes les attaques visent la même cible que celle désignée
+    // par le MJ ([CIBLE:...] ne porte qu'un seul id). smiteSlotLevel/
+    // stunningStrike limités à la première itération : sans ce garde-fou, un
+    // Paladin/Moine consommerait un emplacement de Châtiment divin ou un point
+    // de Ki à CHAQUE attaque de la boucle plutôt qu'une seule fois par tour.
+    const extraAttacks = castSpell ? 0 : dnd5eRules.extraAttacksFor(player.classId, player.level);
+    for (let i = 0; i <= extraAttacks; i++) {
+      // recklessAttack (Barbare, docs/adr/classes/barbarian.md point 2), à
+      // l'inverse de smiteSlotLevel/stunningStrike : s'applique à CHAQUE
+      // attaque du tour, pas seulement la première — RAW, l'avantage
+      // s'applique à toutes les attaques de mêlée à la Force de ce tour, pas
+      // une ressource consommée une fois.
+      finalText += resolvePlayerAttack(
+        player,
+        targetId,
+        castSpell,
+        i === 0 ? smiteSlotLevel : null,
+        i === 0 && stunningStrike,
+        recklessAttack,
+        metamagic,
+        i === 0 && hurlThroughHell,
+      );
+    }
+    // Sort jumelé (Twinned Spell, Ensorceleur, docs/adr/classes/sorcerer.md
+    // chantier 2) — duplique la résolution sur une 2ᵉ cible, UNIQUEMENT sur
+    // le chemin [CIBLE:...] (sort à jet d'attaque à cible unique), voir la
+    // portée assumée dans le document source. metamagic.extraTargetId choisi
+    // par le joueur (POST /action), pas désigné par le MJ.
+    if (metamagic?.id === "twinned-spell" && metamagic.extraTargetId) {
+      finalText += resolvePlayerAttack(player, metamagic.extraTargetId, castSpell, null, false, recklessAttack, null);
+    }
   } else if (gameState.pendingPlayerSpellTargets) {
     const targetIds = gameState.pendingPlayerSpellTargets;
     gameState.pendingPlayerSpellTargets = null;
-    finalText += resolvePlayerSpellSave(player, targetIds, castSpell);
+    finalText += resolvePlayerSpellSave(player, targetIds, castSpell, metamagic);
   } else if (gameState.pendingPlayerHealTargets) {
     const targetIds = gameState.pendingPlayerHealTargets;
     gameState.pendingPlayerHealTargets = null;
@@ -389,7 +448,12 @@ async function resolveMonsterTurn(participant) {
   gameState.history.push({ role: "user", content: userMessage });
   gameState.history.push({ role: "assistant", content: text });
 
-  parseTags(text); // peut positionner gameState.pendingTarget via [CIBLE:...] ou gameState.pendingMonsterAreaSave via [ZONE:...]
+  // peut positionner gameState.pendingTarget via [CIBLE:...] ou
+  // gameState.pendingMonsterAreaSave via [ZONE:...] ; auraNarration : Aura de
+  // courage/dévotion du Paladin ayant bloqué un [ETAT:...] annoncé par le MJ
+  // (docs/adr/classes/paladin.md) — reportée dans tous les points de sortie
+  // ci-dessous, pas seulement le premier.
+  const auraNarration = parseTags(text);
 
   // Effet de zone à jet de sauvegarde (phase 22) : prioritaire sur l'attaque
   // classique ci-dessous — un monstre qui utilise une capacité de zone ce
@@ -398,7 +462,7 @@ async function resolveMonsterTurn(participant) {
     const areaSave = gameState.pendingMonsterAreaSave;
     gameState.pendingMonsterAreaSave = null;
     saveState();
-    return text + resolveMonsterAreaSave(participant, areaSave.targetIds, areaSave);
+    return text + auraNarration + resolveMonsterAreaSave(participant, areaSave.targetIds, areaSave);
   }
 
   const designatedId = gameState.pendingTarget;
@@ -419,11 +483,11 @@ async function resolveMonsterTurn(participant) {
 
   saveState();
 
-  if (!target) return text; // plus aucun joueur vivant à cibler
+  if (!target) return text + auraNarration; // plus aucun joueur vivant à cibler
 
   const monsterData = dnd5eData.get("monsters")[participant.monsterId];
   const action = monsterData?.actions?.[0];
-  if (!action) return text;
+  if (!action) return text + auraNarration;
 
   // Effets actifs (phase 16) : symétrique de resolvePlayerAttack — un monstre
   // pourrait porter un débuff, un joueur ciblé peut avoir une CA effective
@@ -431,29 +495,111 @@ async function resolveMonsterTurn(participant) {
   // attaquants (ex. paralysé). Aucun sort/capacité monstre n'exploite encore
   // ces mods dans le périmètre audité, mais le mécanisme reste symétrique.
   const bonusDice = attackRollBonusDiceFor(participant.id);
-  const disadvantage = hasDisadvantageOnAttackRolls(participant.id);
-  const advantage = grantsAdvantageToAttackers(target.id);
+  // État Invisible (docs/adr/classes/ranger.md) : désavantage à quiconque
+  // attaque une cible invisible, avantage à un attaquant lui-même invisible —
+  // symétrique de hasDisadvantageOnAttackRolls/grantsAdvantageToAttackers,
+  // voir ces deux fonctions pour le détail des mods.
+  // Protection (style de combat Guerrier, docs/adr/classes/fighter.md
+  // chantier 5) — réaction cochée à l'avance (POST /reactions), même
+  // principe qu'Esquive expéditive : désavantage à cette attaque si un AUTRE
+  // joueur du combat (jamais la cible elle-même) a Protection active.
+  // Simplification assumée et documentée dans fighter.md : aucune notion de
+  // distance/positionnement dans ce moteur, s'applique donc à n'importe quel
+  // autre joueur du combat, pas seulement un allié adjacent à 5 pieds.
+  const protectionDef = dnd5eReactions.reactionDefinition("protection");
+  const protector = Object.values(gameState.players).find(
+    (p) => p.id !== target.id && (p.reactionsEnabled || []).includes("protection") && protectionDef.requires(p),
+  );
+  const disadvantage =
+    hasDisadvantageOnAttackRolls(participant.id) || hasDisadvantageAttackingTarget(target.id) || !!protector;
+  // Elusive (Voleur niveau 18, docs/adr/classes/rogue.md) — aucun attaquant
+  // n'a l'avantage contre lui, SAUF s'il est incapable d'agir (mod
+  // preventsAction actif sur lui-même, ex. étourdi/paralysé) — écrase
+  // n'importe quelle source d'avantage normalement calculée ci-dessous,
+  // jamais l'inverse (ne retire jamais un désavantage qu'il subirait).
+  const targetPlayerForElusive = gameState.players[target.id];
+  const isElusive =
+    targetPlayerForElusive?.classId === "rogue" &&
+    targetPlayerForElusive.level >= 18 &&
+    !target.activeEffects?.some((e) => e.mods?.preventsAction);
+  const advantage = !isElusive && (grantsAdvantageToAttackers(target.id) || hasPersistentAdvantageOnAttackRolls(participant.id));
   const targetAC = effectiveArmorClass(target);
   const attack = dnd5eRules.resolveAttackRoll({ attackBonus: action.attackBonus, targetAC, bonusDice, advantage, disadvantage });
+  const protectionLabel = protector ? ` (Protection — ${protector.name} impose le désavantage)` : "";
   const modeLabel = rollModeLabel(attack.rollMode);
   const bonusLabel = attack.bonusRoll ? `+${attack.bonusRoll}` : "";
   let mechanicalSummary;
   if (attack.hit) {
     const damageDice = action.damage?.[0]?.damageDice;
-    const damage = damageDice ? dnd5eRules.rollDice(damageDice, { critical: attack.critical }) : 0;
+    let damage = damageDice ? dnd5eRules.rollDice(damageDice, { critical: attack.critical }) : 0;
     const critLabel = attack.critical ? " 💥 Coup critique !" : "";
-    const result = applyCombatDamage(target.id, damage, { critical: attack.critical });
+    // Type de dégâts (docs/adr/classes/barbarian.md point 1a) : dérivé côté
+    // serveur depuis les données de monstre, jamais déclaré par le MJ IA —
+    // transmis pour la résistance de Rage du Barbare (game-state.js#applyCombatDamage).
+    const damageType = action.damage?.[0]?.damageType?.index;
+
+    // Esquive expéditive (Voleur, docs/adr/classes/rogue.md chantier
+    // "Réactions") — réaction cochée à l'avance (POST /reactions), appliquée
+    // automatiquement ici : réduit de moitié (arrondi au sol) les dégâts d'une
+    // attaque touchée, 1×/round (gameState.combat.uncannyDodgeUsedThisTurn,
+    // remis à zéro au passage à un nouveau round — game-state.js#advanceTurn).
+    const targetPlayer = gameState.players[target.id];
+    let uncannyDodgeLabel = "";
+    const uncannyDodge = dnd5eReactions.reactionDefinition("uncanny-dodge");
+    if (
+      (targetPlayer?.reactionsEnabled || []).includes("uncanny-dodge") &&
+      uncannyDodge.requires(targetPlayer) &&
+      !gameState.combat.uncannyDodgeUsedThisTurn
+    ) {
+      damage = Math.floor(damage / 2);
+      gameState.combat.uncannyDodgeUsedThisTurn = true;
+      uncannyDodgeLabel = " (Esquive expéditive — dégâts réduits de moitié)";
+    }
+
+    // Déviation de projectiles (Moine, docs/adr/classes/monk.md chantier 4)
+    // — réaction cochée à l'avance, même principe qu'Esquive expéditive
+    // ci-dessus, mais réservée aux attaques à DISTANCE (aucun signal
+    // structuré "ranged" dans les données de monstre — repli sur la
+    // description RAW de l'action, "Ranged Weapon Attack"). Pas de garde
+    // "1×/round" comme Esquive expéditive : RAW utilisable à chaque attaque
+    // à distance subie, sans limite autre que le fait d'avoir une réaction
+    // disponible par tour (non tracké davantage ici, cohérent avec
+    // l'absence générale de suivi "réaction déjà utilisée ce tour").
+    let deflectMissilesLabel = "";
+    const isRangedMonsterAttack = /ranged/i.test(action.desc || "");
+    const deflectMissiles = dnd5eReactions.reactionDefinition("deflect-missiles");
+    if (
+      isRangedMonsterAttack &&
+      (targetPlayer?.reactionsEnabled || []).includes("deflect-missiles") &&
+      deflectMissiles.requires(targetPlayer)
+    ) {
+      const dexMod = dnd5eRules.abilityModifier(targetPlayer.abilityScores?.dex ?? 10);
+      const reduction = Math.max(0, dnd5eRules.rollDice("1d10") + dexMod + targetPlayer.level);
+      const beforeReduction = damage;
+      damage = Math.max(0, damage - reduction);
+      deflectMissilesLabel = ` (Déviation de projectiles — dégâts réduits de ${beforeReduction - damage})`;
+    }
+
+    const result = applyCombatDamage(target.id, damage, { critical: attack.critical, damageType });
     if (result?.downedHit) {
       mechanicalSummary = `\n\n🎲 ${participant.name} attaque ${target.name}, déjà inconscient, avec ${action.name}${modeLabel} : ${attack.roll}+${action.attackBonus}${bonusLabel}=${attack.total} vs CA ${targetAC} → touché !${critLabel} Échec automatique d'un jet de sauvegarde contre la mort (${result.failures}/3).${result.dead ? ` 💀 ${target.name} succombe à ses blessures.` : ""}`;
     } else {
-      mechanicalSummary = `\n\n🎲 ${participant.name} attaque ${target.name} avec ${action.name}${modeLabel} : ${attack.roll}+${action.attackBonus}${bonusLabel}=${attack.total} vs CA ${targetAC} → touché !${critLabel} ${damage} dégâts (PV restants : ${target.hp}/${target.hpMax}).${concentrationCheckLabel(result)}`;
+      // result.amount : montant réellement appliqué (post-résistance de
+      // Rage éventuelle) — distinct de `damage`, qui reste le montant
+      // pré-résistance calculé ci-dessus. Toujours afficher amount, jamais
+      // damage, sous peine d'un texte incohérent avec les PV restants.
+      const resistanceLabel = result.amount < damage ? " (résistance)" : "";
+      // Rage implacable (Barbare niveau 11, docs/adr/classes/barbarian.md
+      // point 4) — survit à 1 PV au lieu de 0.
+      const relentlessRageLabel = result.relentlessRage ? " 🔥 Rage implacable — survit avec 1 PV !" : "";
+      mechanicalSummary = `\n\n🎲 ${participant.name} attaque ${target.name} avec ${action.name}${modeLabel} : ${attack.roll}+${action.attackBonus}${bonusLabel}=${attack.total} vs CA ${targetAC} → touché !${critLabel} ${result.amount} dégâts${uncannyDodgeLabel}${deflectMissilesLabel}${resistanceLabel}${protectionLabel} (PV restants : ${target.hp}/${target.hpMax}).${concentrationCheckLabel(result)}${relentlessRageLabel}`;
     }
   } else {
     const fumbleLabel = attack.roll === 1 ? " (échec critique)" : "";
-    mechanicalSummary = `\n\n🎲 ${participant.name} attaque ${target.name} avec ${action.name}${modeLabel} : ${attack.roll}+${action.attackBonus}${bonusLabel}=${attack.total} vs CA ${targetAC} → raté${fumbleLabel}.`;
+    mechanicalSummary = `\n\n🎲 ${participant.name} attaque ${target.name} avec ${action.name}${modeLabel} : ${attack.roll}+${action.attackBonus}${bonusLabel}=${attack.total} vs CA ${targetAC} → raté${fumbleLabel}${protectionLabel}.`;
   }
 
-  return text + mechanicalSummary;
+  return text + auraNarration + mechanicalSummary;
 }
 
 // Modificateur de caractéristique de lancement de sorts du joueur, résolu
@@ -481,6 +627,54 @@ function attackRollBonusDiceFor(participantId) {
     .map((e) => e.mods.attackRollBonusDice);
 }
 
+// Inspiration bardique — extension jets de compétence/sauvegarde (docs/adr/
+// classes/bard.md chantier D2) : lit le même mod attackRollBonusDice que
+// attackRollBonusDiceFor, mais filtré en plus sur consumedOnNextAttack pour
+// isoler spécifiquement l'Inspiration bardique — Béni (Bless, condition-
+// effects.js) pose aussi attackRollBonusDice (sans consumedOnNextAttack, lui
+// n'expire jamais à l'usage) et NE doit PAS s'appliquer aux jets de
+// compétence (RAW : Béni ne couvre que jets d'attaque et de sauvegarde,
+// jamais les tests de caractéristique). Consommé explicitement par
+// consumeInspirationDice ci-dessous plutôt que par le filtre
+// consumedOnNextAttack générique de resolvePlayerAttack, qui ne doit PAS
+// retirer cet effet sur un simple jet de compétence/sauvegarde (contrairement
+// à une attaque).
+function skillCheckBonusDiceFor(participantId) {
+  return activeEffectsOf(participantId)
+    .filter((e) => e.mods?.attackRollBonusDice && e.mods?.consumedOnNextAttack)
+    .map((e) => e.mods.attackRollBonusDice);
+}
+
+// Retire spécifiquement l'effet "dé d'Inspiration bardique reçu" (identifié
+// par la combinaison attackRollBonusDice + consumedOnNextAttack) après un
+// jet de compétence/sauvegarde qui l'a consommé — jamais les autres effets
+// consumedOnNextAttack (ex. "caché", Se cacher, qui ne se rompt que sur une
+// attaque, pas ici).
+function consumeInspirationDice(participantId) {
+  const participant = gameState.combat.participants.find((p) => p.id === participantId);
+  if (!participant) return;
+  participant.activeEffects = (participant.activeEffects || []).filter(
+    (e) => !(e.mods?.attackRollBonusDice && e.mods?.consumedOnNextAttack),
+  );
+}
+
+// Chance du Sombre Mécène (Dark One's Own Luck, Occultiste Fiélon, docs/adr/
+// classes/warlock.md 2b) — contrairement à skillCheckBonusDiceFor ci-dessus
+// (activeEffect posé par un tiers, ex. Inspiration bardique), cette réaction
+// vit directement sur le joueur (reactionsEnabled + resources), pas sur son
+// participant de combat. Le charge unique (1) fait naturellement office de
+// "1 seul jet" : une fois consommée, plus aucun jet suivant n'en bénéficie
+// avant le prochain repos, sans état supplémentaire à tracker.
+function darkOnesOwnLuckBonusDiceFor(player) {
+  const def = dnd5eReactions.reactionDefinition("dark-ones-own-luck");
+  if (!player || !(player.reactionsEnabled || []).includes("dark-ones-own-luck") || !def.requires(player)) return [];
+  return ["1d10"];
+}
+
+function consumeDarkOnesOwnLuck(player) {
+  player.resources.darkOnesOwnLuck.current -= 1;
+}
+
 function savingThrowBonusDiceFor(participantId) {
   return activeEffectsOf(participantId)
     .filter((e) => e.mods?.savingThrowBonusDice)
@@ -493,6 +687,88 @@ function hasDisadvantageOnAttackRolls(participantId) {
 
 function grantsAdvantageToAttackers(participantId) {
   return activeEffectsOf(participantId).some((e) => e.mods?.advantageForAttackersAgainst);
+}
+
+// État Invisible (docs/adr/classes/ranger.md, brique transversale pour Feral
+// Senses) — symétrique de hasDisadvantageOnAttackRolls/grantsAdvantageToAttackers
+// ci-dessus, mais polarité inversée : c'est la CIBLE qui impose le
+// désavantage à qui l'attaque (pas l'attaquant qui subit son propre
+// désavantage), et l'avantage sur ses PROPRES attaques est persistant tant
+// que l'effet est posé (pas consommé au premier coup comme advantageOnNextAttack).
+function hasDisadvantageAttackingTarget(targetId) {
+  return activeEffectsOf(targetId).some((e) => e.mods?.disadvantageForAttackersAgainst);
+}
+
+function hasPersistentAdvantageOnAttackRolls(participantId) {
+  return activeEffectsOf(participantId).some((e) => e.mods?.advantageOnAttackRolls);
+}
+
+// Threading avantage/désavantage aux jets de sauvegarde (brique transversale
+// — voir docs/adr/classes/bard.md chantier F, sorcerer.md chantier 2 §Heightened
+// Spell, monk.md chantier 2 §Défense patiente, barbarian.md §Danger Sense).
+// Symétrique de hasDisadvantageOnAttackRolls/grantsAdvantageToAttackers
+// ci-dessus, mais pour resolveSavingThrow plutôt que resolveAttackRoll —
+// resolveSavingThrow acceptait déjà ces deux paramètres (phase 16), seuls les
+// call-sites de ce fichier ne les renseignaient jamais. Aucun effet actif du
+// registre (condition-effects.js) ne pose encore ces mods à ce stade — cette
+// brique reste un no-op tant qu'un chantier de classe (Countercharm,
+// Heightened Spell, Danger Sense, Défense patiente...) ne pousse pas
+// effectivement `advantageOnSavingThrows`/`disadvantageOnSavingThrows` sur un
+// participant, exactement comme savingThrowBonusDice avant l'effet "bless".
+function hasAdvantageOnSavingThrows(participantId) {
+  return activeEffectsOf(participantId).some((e) => e.mods?.advantageOnSavingThrows);
+}
+
+function hasDisadvantageOnSavingThrows(participantId) {
+  return activeEffectsOf(participantId).some((e) => e.mods?.disadvantageOnSavingThrows);
+}
+
+// --- Auras du Paladin (Serment Sacré, docs/adr/classes/paladin.md) --------
+// Passives et toujours actives tant qu'un Paladin éligible est conscient dans
+// le combat — contrairement au panneau "Réactions" (Voleur), rien à cocher.
+// Simplification assumée, cohérente avec le reste du projet (Countercharm,
+// Résistance de Rage...) : aucune notion de distance/position dans ce moteur,
+// s'applique donc à tout allié du combat, pas seulement à 10/30 pieds.
+
+// Un Paladin est-il conscient et capable de projeter ses auras ? (vivant, PV
+// de participant > 0, pas en train d'agoniser).
+function isAuraActivePaladin(participant) {
+  const pl = gameState.players[participant.id];
+  return !!pl && pl.alive && participant.hp > 0 && !pl.dying;
+}
+
+// Aura de protection (niveau 6) : bonus égal au modificateur de CHA (minimum
+// +1) aux jets de sauvegarde de tout le groupe, Paladin inclus (RAW "vous ou
+// une créature amie"). Si plusieurs Paladins niveau 6+ sont présents, seul le
+// meilleur bonus compte (RAW, les auras multiples ne se cumulent pas).
+function auraOfProtectionBonusFor() {
+  const paladins = gameState.combat.participants.filter((p) => {
+    const pl = gameState.players[p.id];
+    return pl?.classId === "paladin" && pl.level >= 6 && isAuraActivePaladin(p);
+  });
+  if (paladins.length === 0) return 0;
+  return Math.max(
+    ...paladins.map((p) => Math.max(1, dnd5eRules.abilityModifier(gameState.players[p.id].abilityScores.cha))),
+  );
+}
+
+// Aura de courage (niveau 10, frightened) / Aura de dévotion (sous-classe
+// Dévotion niveau 7, charmed) : immunité à la condition pour tout le groupe.
+// Renvoie le participant Paladin qui bloque la condition, ou null.
+function auraBlockingCondition(conditionId) {
+  if (conditionId === "frightened") {
+    return gameState.combat.participants.find((p) => {
+      const pl = gameState.players[p.id];
+      return pl?.classId === "paladin" && pl.level >= 10 && isAuraActivePaladin(p);
+    }) || null;
+  }
+  if (conditionId === "charmed") {
+    return gameState.combat.participants.find((p) => {
+      const pl = gameState.players[p.id];
+      return pl?.classId === "paladin" && pl.subclass === "devotion" && pl.level >= 7 && isAuraActivePaladin(p);
+    }) || null;
+  }
+  return null;
 }
 
 // CA effective d'un participant, en tenant compte des bonus d'effets actifs
@@ -561,7 +837,28 @@ function damageDiceForCastSpell(castSpell, player) {
   );
 }
 
-function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel = null, stunningStrike = false) {
+// Arts martiaux / Défense sans armure (Moine, docs/adr/classes/monk.md) — les
+// deux perdent tout bénéfice avec une armure OU un bouclier équipé (contrairement
+// au Barbare, qui garde son bonus avec un bouclier). Pure (pas de gameState).
+function hasArmorOrShieldEquipped(player) {
+  const equipment = dnd5eData.get("equipment");
+  return (player.inventory || []).some((inst) => {
+    if (!inst.equipped) return false;
+    const item = equipment[inst.itemId];
+    return item?.equipmentCategory?.index === "armor";
+  });
+}
+
+function resolvePlayerAttack(
+  player,
+  targetId,
+  castSpell = null,
+  smiteSlotLevel = null,
+  stunningStrike = false,
+  recklessAttack = false,
+  metamagic = null,
+  hurlThroughHell = false,
+) {
   const target = gameState.combat.participants.find(
     (p) => p.id === targetId && p.kind === "monster" && p.hp > 0,
   );
@@ -575,6 +872,7 @@ function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel 
   let isFinesse = false;
   let isRanged = false;
   let isHeavyWeapon = false; // arme à deux mains ou polyvalente (Combat en armes lourdes, phase 20)
+  let weapon = null; // hissé au scope fonction (utilisé plus bas par Combat en duel)
 
   if (castSpell && castSpell.spell.attackType) {
     abilityMod = spellcastingAbilityModifier(player);
@@ -582,8 +880,30 @@ function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel 
     attackerLabel = castSpell.spell.name;
     damageDice = damageDiceForCastSpell(castSpell, player);
     addAbilityModToDamage = false; // RAW : les dégâts de sort n'ajoutent pas le modificateur d'aptitude
+  } else if (player.wildShapeForm) {
+    // Forme sauvage (Druide, docs/adr/classes/druid.md volet 3) : attaque
+    // résolue avec les stats de la BÊTE, pas celles du joueur — attackBonus/
+    // damageDice de la bête incluent déjà son propre modificateur de
+    // caractéristique (littéral dans le dé, ex. "2d4+2"), abilityMod n'est
+    // donc jamais réinjecté en plus (addAbilityModToDamage: false).
+    const monster = dnd5eData.get("monsters")[player.wildShapeForm.monsterId];
+    const action = monster?.actions?.[0];
+    if (!action || typeof action.attackBonus !== "number") {
+      // Limitation connue, pas spécifique à la Forme sauvage : quelques
+      // formes (ape, black-bear, brown-bear, giant-badger, giant-eagle,
+      // giant-vulture) ont une action[0] "Multiattack" sans attackBonus/
+      // damage propres — même angle mort que resolveMonsterTurn pour
+      // n'importe quel monstre invoqué par le MJ (jamais géré nulle part
+      // aujourd'hui). Erreur explicite plutôt qu'un calcul NaN silencieux.
+      return `\n\n⚠️ ${player.name} (${monster?.name || player.wildShapeForm.monsterId}) ne peut pas encore attaquer dans cette forme — capacité d'attaque multiple non prise en charge par le moteur.`;
+    }
+    abilityMod = 0;
+    attackBonus = action.attackBonus;
+    attackerLabel = action.name;
+    damageDice = action.damage?.[0]?.damageDice || "1d1";
+    addAbilityModToDamage = false;
   } else {
-    const weapon = getEquippedWeapon(player);
+    weapon = getEquippedWeapon(player);
     const abilityScores = player.abilityScores || {};
     const strMod = dnd5eRules.abilityModifier(abilityScores.str ?? 10);
     const dexMod = dnd5eRules.abilityModifier(abilityScores.dex ?? 10);
@@ -597,6 +917,32 @@ function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel 
     attackerLabel = weapon?.name || "coup à mains nues";
     damageDice = weapon?.damage?.damageDice || "1d1"; // repli mains nues : 1 dégât + modificateur
     addAbilityModToDamage = true;
+
+    // Arts martiaux (Moine, docs/adr/classes/monk.md point 1) — mains nues ou
+    // arme de moine (simple non-lourde/à deux mains non-Ranged, ou fauchon
+    // court explicitement listé RAW), sans armure ni bouclier. Bénéfice 1 :
+    // DEX utilisable même sans propriété Finesse (écrase le choix isFinesse
+    // ci-dessus). Bénéfice 2 : substitue le dé de dégâts par le dé Arts
+    // martiaux SEULEMENT s'il est supérieur à celui de l'arme (jamais un
+    // remplacement systématique — une arme de moine peut déjà avoir un dé
+    // plus gros à haut niveau de dé d'arme fixe, cas RAW rare mais réel).
+    const isMonkWeapon =
+      !weapon ||
+      (weapon.weaponCategory === "Simple" &&
+        weapon.weaponRange !== "Ranged" &&
+        !weapon.properties?.some((prop) => ["two-handed", "heavy"].includes(prop.index))) ||
+      weapon.index === "shortsword";
+    const hasMartialArts = player.classId === "monk" && isMonkWeapon && !hasArmorOrShieldEquipped(player);
+    if (hasMartialArts) {
+      // isMonkWeapon exclut déjà toute arme Ranged (sauf mains nues/fauchon
+      // court, jamais à distance) — pas de bonus Archerie à recalculer ici.
+      abilityMod = Math.max(strMod, dexMod);
+      attackBonus = abilityMod + dnd5eRules.proficiencyBonus(player.level);
+      const { diceCount, diceValue } = dnd5eSystem.resources.levelEntry("monk", player.level).classSpecific.martialArts;
+      const weaponDieFacesMatch = /^\d+d(\d+)/.exec(damageDice || "");
+      const weaponDieFaces = weaponDieFacesMatch ? parseInt(weaponDieFacesMatch[1], 10) : 0;
+      if (diceValue > weaponDieFaces) damageDice = `${diceCount}d${diceValue}`;
+    }
   }
 
   // Effets actifs (phase 16) : dés bonus/désavantage propres à l'attaquant,
@@ -609,14 +955,52 @@ function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel 
   // bardique) verrait sinon son dé retiré avant d'être compté.
   const attackerParticipant = gameState.combat.participants.find((p) => p.id === player.id);
   const bonusDice = attackRollBonusDiceFor(player.id);
-  const disadvantage = hasDisadvantageOnAttackRolls(player.id);
+  // État Invisible (docs/adr/classes/ranger.md) : désavantage à attaquer une
+  // cible invisible — sauf Feral Senses (Rôdeur niveau 18), qui annule
+  // spécifiquement CETTE source de désavantage ("votre incapacité à voir la
+  // cible n'impose plus le désavantage"), pas les autres (ex. si le Rôdeur
+  // est par ailleurs effrayé, ce désavantage-là reste, voir
+  // hasDisadvantageOnAttackRolls ci-dessus, non concerné par l'exception).
+  const feralSenses = player.classId === "ranger" && player.level >= 18;
+  const disadvantage =
+    hasDisadvantageOnAttackRolls(player.id) || (hasDisadvantageAttackingTarget(target.id) && !feralSenses);
   // advantageOnNextAttack (Se cacher) est un mod dédié, distinct de
   // consumedOnNextAttack (phase 24) : un effet consommé à cette attaque
   // n'accorde pas forcément l'avantage (ex. Inspiration bardique, qui ne
-  // donne RAW qu'un dé bonus, jamais l'avantage).
+  // donne RAW qu'un dé bonus, jamais l'avantage). hasPersistentAdvantageOnAttackRolls
+  // (Invisible) est distinct aussi : reste actif tant que l'effet est posé,
+  // jamais consommé par une seule attaque.
   const advantageOnNextAttack = attackerParticipant?.activeEffects?.some((e) => e.mods?.advantageOnNextAttack);
-  const advantage = grantsAdvantageToAttackers(target.id) || !!advantageOnNextAttack;
+  // Attaque téméraire (Barbare, docs/adr/classes/barbarian.md point 2) —
+  // avantage sur les attaques de MÊLÉE à la Force. Simplification assumée :
+  // toute attaque de mêlée à l'arme compte (pas de distinction sur une arme
+  // à finesse effectivement résolue via DEX plutôt que FOR — cas RAW marginal,
+  // un Barbare équipant rarement une arme à finesse).
+  const isMeleeStrengthAttack = !castSpell && !isRanged;
+  const advantage =
+    grantsAdvantageToAttackers(target.id) ||
+    !!advantageOnNextAttack ||
+    hasPersistentAdvantageOnAttackRolls(player.id) ||
+    (recklessAttack && isMeleeStrengthAttack);
   const targetAC = effectiveArmorClass(target);
+
+  // Foe Slayer (Rôdeur niveau 20, docs/adr/classes/ranger.md) — ajoute le
+  // modificateur de Sagesse au jet d'ATTAQUE (choix serveur simplifié :
+  // toujours l'attaque plutôt que les dégâts, RAW laisse le choix après avoir
+  // vu le résultat, ce que cette architecture requête/réponse ne permet pas
+  // facilement — écart documenté), 1×/tour, contre un ennemi juré uniquement.
+  let foeSlayerLabel = "";
+  if (
+    player.classId === "ranger" &&
+    player.level >= 20 &&
+    !gameState.combat.foeSlayerUsedThisTurn &&
+    (player.favoredEnemies || []).includes(dnd5eData.get("monsters")[target.monsterId]?.type)
+  ) {
+    const wisMod = dnd5eRules.abilityModifier(player.abilityScores?.wis ?? 10);
+    attackBonus += wisMod;
+    gameState.combat.foeSlayerUsedThisTurn = true;
+    foeSlayerLabel = ` (+${wisMod} Foe Slayer)`;
+  }
 
   // Se cacher (Action rusée, Voleur, phase 21) et autres effets à
   // consommation immédiate (Inspiration bardique, phase 24) : retirés dès
@@ -626,12 +1010,41 @@ function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel 
     attackerParticipant.activeEffects = attackerParticipant.activeEffects.filter((e) => !e.mods?.consumedOnNextAttack);
   }
 
-  const attack = dnd5eRules.resolveAttackRoll({ attackBonus, targetAC, bonusDice, advantage, disadvantage });
+  // Critique amélioré/supérieur (Guerrier — sous-classe Champion, docs/adr/
+  // classes/fighter.md, styles de combat) — RAW limité aux attaques à l'arme
+  // (!castSpell), première mécanique de sous-classe câblée (SUBCLASS_MECHANICS,
+  // phase 26, passe de {} à une entrée réelle).
+  const criticalThreshold =
+    !castSpell && player.classId === "fighter" && player.subclass === "champion"
+      ? player.level >= 15
+        ? 18
+        : player.level >= 3
+          ? 19
+          : 20
+      : 20;
+  const attack = dnd5eRules.resolveAttackRoll({ attackBonus, targetAC, bonusDice, advantage, disadvantage, criticalThreshold });
   const modeLabel = rollModeLabel(attack.rollMode);
   const bonusLabel = attack.bonusRoll ? `+${attack.bonusRoll}` : "";
+
+  // Coup de chance (Stroke of Luck, Voleur niveau 20, docs/adr/classes/
+  // rogue.md) — réaction cochée à l'avance (POST /reactions), transforme un
+  // jet d'attaque raté en réussite (jamais un critique — RAW "turn the miss
+  // into a hit", pas "into a critical hit"). Décompte AVANT le early-return
+  // sur échec, pour que la charge soit bien consommée même si le coup ainsi
+  // transformé est ensuite décrit comme touché.
+  let strokeOfLuckLabel = "";
+  if (!attack.hit) {
+    const strokeOfLuck = dnd5eReactions.reactionDefinition("stroke-of-luck");
+    if ((player.reactionsEnabled || []).includes("stroke-of-luck") && strokeOfLuck.requires(player)) {
+      player.resources.strokeOfLuck.current -= 1;
+      attack.hit = true;
+      strokeOfLuckLabel = " (Coup de chance — échec transformé en réussite)";
+    }
+  }
+
   if (!attack.hit) {
     const fumbleLabel = attack.roll === 1 ? " (échec critique)" : "";
-    return `\n\n🎲 ${player.name} attaque ${target.name} avec ${attackerLabel}${modeLabel} : ${attack.roll}+${attackBonus}${bonusLabel}=${attack.total} vs CA ${targetAC} → raté${fumbleLabel}.`;
+    return `\n\n🎲 ${player.name} attaque ${target.name} avec ${attackerLabel}${modeLabel} : ${attack.roll}+${attackBonus}${bonusLabel}=${attack.total}${foeSlayerLabel} vs CA ${targetAC} → raté${fumbleLabel}.`;
   }
   const critLabel = attack.critical ? " 💥 Coup critique !" : "";
 
@@ -640,8 +1053,28 @@ function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel 
   // est pire — uniquement à l'arme (jamais un sort), arme à deux mains ou
   // polyvalente équipée.
   const hasGreatWeaponFighting = !castSpell && isHeavyWeapon && (player.feats || []).includes("great-weapon-fighting");
+  // Critique brutal (Barbare, docs/adr/classes/barbarian.md point 3) — RAW
+  // limité aux attaques de MÊLÉE à l'arme (jamais un sort, jamais à distance) ;
+  // n'a rien à voir avec la Rage (s'applique sur tout critique en mêlée, rage
+  // active ou non). classSpecific.brutalCriticalDice : 0 avant niveau 9.
+  const extraCriticalDice =
+    !castSpell && !isRanged && player.classId === "barbarian"
+      ? dnd5eSystem.resources.levelEntry("barbarian", player.level).classSpecific.brutalCriticalDice
+      : 0;
+  // Sort amplifié (Empowered Spell, Ensorceleur, docs/adr/classes/sorcerer.md
+  // chantier 2) — relance jusqu'à (mod CHA, min 1) dés de dégâts, garde le
+  // nouveau résultat même pire (RAW). Uniquement sur un sort (Métamagie), et
+  // seulement si le lanceur a effectivement le mod CHA en jeu — toujours vrai
+  // pour un Ensorceleur, la validation de connaissance/coût vit côté server.js.
+  const empoweredRerollCount =
+    castSpell && metamagic?.id === "empowered-spell" ? Math.max(1, dnd5eRules.abilityModifier(player.abilityScores?.cha ?? 10)) : 0;
   const rollWeaponDamage = () =>
-    dnd5eRules.rollDice(damageDice, { critical: attack.critical, rerollBelow: hasGreatWeaponFighting ? 3 : 0 });
+    dnd5eRules.rollDice(damageDice, {
+      critical: attack.critical,
+      rerollBelow: hasGreatWeaponFighting ? 3 : 0,
+      extraCriticalDice,
+      rerollCount: empoweredRerollCount,
+    });
 
   let rolled = damageDice ? rollWeaponDamage() : 0;
 
@@ -687,6 +1120,35 @@ function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel 
     }
   }
 
+  // Châtiment Divin amélioré (Improved Divine Smite, Paladin niveau 11,
+  // docs/adr/classes/paladin.md) — +1d8 radiant SYSTÉMATIQUE sur toute
+  // attaque de MÊLÉE réussie (aucune ressource dépensée), se cumule avec un
+  // Châtiment Divin actif déclaré le même coup (smiteDamage ci-dessus).
+  let improvedSmiteDamage = 0;
+  if (!castSpell && !isRanged && player.classId === "paladin" && player.level >= 11) {
+    improvedSmiteDamage = dnd5eRules.rollDice("1d8", { critical: attack.critical });
+  }
+
+  // Précipité en Enfer (Hurl Through Hell, Occultiste Fiélon niveau 14,
+  // docs/adr/classes/warlock.md 2d) — décomptée sur un coup confirmé touché,
+  // indépendamment du type de cible (RAW : la charge est dépensée même
+  // contre un fiélon, qui n'en subit alors aucun dégât supplémentaire). Volet
+  // narratif "bannie 1 round" non modélisé (pas de retrait temporaire du
+  // combat dans ce moteur) — traité comme un gros bonus de dégâts ponctuel,
+  // documenté comme simplification assumée.
+  let hurlThroughHellDamage = 0;
+  let hurlThroughHellLabel = "";
+  if (!castSpell && hurlThroughHell && player.resources?.hurlThroughHell?.current > 0) {
+    player.resources.hurlThroughHell.current -= 1;
+    const monster = dnd5eData.get("monsters")[target.monsterId];
+    if (monster?.type !== "fiend") {
+      hurlThroughHellDamage = dnd5eRules.rollDice("10d10", { critical: attack.critical });
+      hurlThroughHellLabel = ` (dont ${hurlThroughHellDamage} précipité en enfer, 10d10)`;
+    } else {
+      hurlThroughHellLabel = " (Précipité en Enfer — sans effet contre un fiélon)";
+    }
+  }
+
   // Rafale occulte amplifiée (Agonizing Blast, Occultiste, phase 19) : ajoute
   // le modificateur de Charisme aux dégâts d'Eldritch Blast — exception
   // nommée (RAW, les dégâts de sort n'ajoutent normalement pas le
@@ -711,17 +1173,50 @@ function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel 
     if (ragingEffect) rageDamage = ragingEffect.mods.damageBonus;
   }
 
+  // Combat en duel (style de combat, docs/adr/classes/fighter.md chantier 5)
+  // : +2 dégâts fixes en maniant une arme de mêlée à une main SANS autre arme
+  // équipée (RAW exclut explicitement le combat à deux armes/bouclier ne
+  // compte pas comme une "autre arme" ici — seul le compte d'objets de
+  // catégorie "weapon" équipés importe, un bouclier a sa propre catégorie).
+  let duelingBonus = 0;
+  if (!castSpell && weapon && !isRanged && !isHeavyWeapon && (player.feats || []).includes("dueling")) {
+    const equipmentCatalog = dnd5eData.get("equipment");
+    const equippedWeaponCount = (player.inventory || []).filter(
+      (inst) => inst.equipped && equipmentCatalog[inst.itemId]?.equipmentCategory?.index === "weapon",
+    ).length;
+    if (equippedWeaponCount === 1) duelingBonus = 2;
+  }
+
   const damage = Math.max(
     1,
-    rolled + (addAbilityModToDamage ? abilityMod : 0) + sneakAttackDamage + smiteDamage + agonizingBlastBonus + rageDamage,
+    rolled +
+      (addAbilityModToDamage ? abilityMod : 0) +
+      sneakAttackDamage +
+      smiteDamage +
+      improvedSmiteDamage +
+      hurlThroughHellDamage +
+      agonizingBlastBonus +
+      rageDamage +
+      duelingBonus,
   );
   applyCombatDamage(target.id, damage);
+  // Bénédiction du Sombre Mécène (Occultiste Fiélon, docs/adr/classes/
+  // warlock.md 2a) — PV temporaires en achevant une créature. RAW : ne
+  // s'additionne jamais à un total existant, remplace par le plus élevé des
+  // deux (voir game-state.js#applyCombatDamage pour l'absorption).
+  if (target.hp <= 0 && player.classId === "warlock" && player.subclass === "fiend") {
+    const bonus = Math.max(1, dnd5eRules.abilityModifier(player.abilityScores?.cha ?? 10) + player.level);
+    player.tempHp = Math.max(player.tempHp || 0, bonus);
+  }
   const defeated = target.hp <= 0 ? " 💀 vaincu !" : "";
   const sneakLabel = sneakAttackDice ? ` (dont ${sneakAttackDamage} sournois, ${sneakAttackDice})` : "";
   const smiteLabel = smiteDice ? ` (dont ${smiteDamage} châtiment divin, ${smiteDice})` : "";
+  const improvedSmiteLabel = improvedSmiteDamage ? ` (dont ${improvedSmiteDamage} châtiment divin amélioré, 1d8)` : "";
   const agonizingLabel = agonizingBlastBonus ? ` (dont ${agonizingBlastBonus} rafale occulte amplifiée)` : "";
   const savageLabel = savageAttackerUsed ? " (dégâts relancés — Combat robuste)" : "";
   const rageLabel = rageDamage ? ` (dont ${rageDamage} rage)` : "";
+  const duelingLabel = duelingBonus ? ` (dont ${duelingBonus} combat en duel)` : "";
+  const empoweredLabel = empoweredRerollCount > 0 ? ` (Sort amplifié — ${empoweredRerollCount} dé(s) relancé(s))` : "";
 
   // Frappe étourdissante (Moine, phase 24) : consomme 1 point de Ki sur un
   // coup confirmé touché, indépendamment du résultat du jet de sauvegarde
@@ -739,7 +1234,9 @@ function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel 
       const dc = 8 + dnd5eRules.proficiencyBonus(player.level) + dnd5eRules.abilityModifier(player.abilityScores?.wis ?? 10);
       const savingThrowProf = monster?.proficiencies?.find((p) => p.proficiency?.index === "saving-throw-con");
       const modifier = savingThrowProf ? savingThrowProf.value : dnd5eRules.abilityModifier(monster?.constitution ?? 10);
-      const save = dnd5eRules.resolveSavingThrow({ modifier, dc });
+      const disadvantage = hasDisadvantageOnSavingThrows(target.id);
+      const advantage = hasAdvantageOnSavingThrows(target.id);
+      const save = dnd5eRules.resolveSavingThrow({ modifier, dc, advantage, disadvantage });
       if (!save.success) {
         target.activeEffects = target.activeEffects || [];
         target.activeEffects.push({
@@ -750,11 +1247,11 @@ function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel 
           mods: { preventsAction: true, advantageForAttackersAgainst: true },
         });
       }
-      stunLabel = ` — Frappe étourdissante : jet de sauvegarde CON (DD ${dc}) ${save.roll}+${modifier}=${save.total} → ${save.success ? "réussi" : "raté, étourdi !"}`;
+      stunLabel = ` — Frappe étourdissante : jet de sauvegarde CON (DD ${dc})${rollModeLabel(save.rollMode)} : ${save.roll}+${modifier}=${save.total} → ${save.success ? "réussi" : "raté, étourdi !"}`;
     }
   }
 
-  return `\n\n🎲 ${player.name} attaque ${target.name} avec ${attackerLabel}${modeLabel} : ${attack.roll}+${attackBonus}${bonusLabel}=${attack.total} vs CA ${targetAC} → touché !${critLabel} ${damage} dégâts${sneakLabel}${smiteLabel}${agonizingLabel}${savageLabel}${rageLabel} (PV restants : ${target.hp}/${target.hpMax}).${defeated}${stunLabel}`;
+  return `\n\n🎲 ${player.name} attaque ${target.name} avec ${attackerLabel}${modeLabel} : ${attack.roll}+${attackBonus}${bonusLabel}=${attack.total}${foeSlayerLabel} vs CA ${targetAC} → touché !${strokeOfLuckLabel}${critLabel} ${damage} dégâts${sneakLabel}${smiteLabel}${improvedSmiteLabel}${hurlThroughHellLabel}${agonizingLabel}${savageLabel}${rageLabel}${duelingLabel}${empoweredLabel} (PV restants : ${target.hp}/${target.hpMax}).${defeated}${stunLabel}`;
 }
 
 /**
@@ -771,12 +1268,17 @@ function resolvePlayerAttack(player, targetId, castSpell = null, smiteSlotLevel 
  * @param {{spell: object, slotLevel: number} | null} castSpell - sort sélectionné pour ce tour
  * @returns {string} résumé mécanique déterministe à ajouter à la narration
  */
-function resolvePlayerSpellSave(player, targetIds, castSpell) {
+function resolvePlayerSpellSave(player, targetIds, castSpell, metamagic = null) {
   if (!castSpell || !castSpell.spell.dc) return ""; // pas de sort à sauvegarde valide en contexte — rien à résoudre
 
   const { spell } = castSpell;
   const dc = 8 + dnd5eRules.proficiencyBonus(player.level) + spellcastingAbilityModifier(player);
   const dcAbility = spell.dc.dcType?.index; // ex. "dex"
+  // Sort amplifié (Empowered Spell, Ensorceleur, docs/adr/classes/sorcerer.md
+  // chantier 2) — même principe que resolvePlayerAttack ci-dessus.
+  const empoweredRerollCount =
+    metamagic?.id === "empowered-spell" ? Math.max(1, dnd5eRules.abilityModifier(player.abilityScores?.cha ?? 10)) : 0;
+  const empoweredLabel = empoweredRerollCount > 0 ? ` (Sort amplifié — ${empoweredRerollCount} dé(s) relancé(s))` : "";
   const dcSuccess = spell.dc.dcSuccess; // "half" | "none" | "other"
   const damageDice = damageDiceForCastSpell(castSpell, player);
   const abilityFullName = { str: "strength", dex: "dexterity", con: "constitution", int: "intelligence", wis: "wisdom", cha: "charisma" }[dcAbility];
@@ -791,19 +1293,33 @@ function resolvePlayerSpellSave(player, targetIds, castSpell) {
     const modifier = savingThrowProf ? savingThrowProf.value : dnd5eRules.abilityModifier(monster?.[abilityFullName] ?? 10);
 
     // Effets actifs (phase 16) : dés bonus au jet de sauvegarde propres à la
-    // cible (ex. +1d4 Béni) — aucune notion d'avantage/désavantage aux jets
-    // de sauvegarde n'est modélisée dans ce périmètre (voir l'ADR).
+    // cible (ex. +1d4 Béni) + avantage/désavantage (chantier transversal, voir
+    // hasAdvantageOnSavingThrows/hasDisadvantageOnSavingThrows ci-dessus).
     const bonusDice = savingThrowBonusDiceFor(target.id);
-    const save = dnd5eRules.resolveSavingThrow({ modifier, dc, bonusDice });
+    // Sort intensifié (Heightened Spell, Ensorceleur, docs/adr/classes/
+    // sorcerer.md chantier 2) — désavantage forcé sur CE jet de sauvegarde
+    // (RAW : "one creature", simplification assumée : tous les ciblés d'un
+    // sort à zone, pas une désignation séparée — cohérent avec le reste des
+    // simplifications déjà actées dans ce projet).
+    const disadvantage = hasDisadvantageOnSavingThrows(target.id) || metamagic?.id === "heightened-spell";
+    const advantage = hasAdvantageOnSavingThrows(target.id);
+    const save = dnd5eRules.resolveSavingThrow({ modifier, dc, bonusDice, advantage, disadvantage });
     const bonusLabel = save.bonusRoll ? `+${save.bonusRoll}` : "";
-    const fullDamage = damageDice ? dnd5eRules.rollDice(damageDice) : 0;
+    const fullDamage = damageDice ? dnd5eRules.rollDice(damageDice, { rerollCount: empoweredRerollCount }) : 0;
     const damage = save.success ? (dcSuccess === "half" ? Math.floor(fullDamage / 2) : 0) : fullDamage;
 
     if (damage > 0) applyCombatDamage(target.id, damage);
+    // Bénédiction du Sombre Mécène (Occultiste Fiélon, docs/adr/classes/
+    // warlock.md 2a) — même déclenchement que resolvePlayerAttack ci-dessus,
+    // pour un sort à jet de sauvegarde qui achève la cible.
+    if (target.hp <= 0 && player.classId === "warlock" && player.subclass === "fiend") {
+      const bonus = Math.max(1, dnd5eRules.abilityModifier(player.abilityScores?.cha ?? 10) + player.level);
+      player.tempHp = Math.max(player.tempHp || 0, bonus);
+    }
     const defeated = target.hp <= 0 ? " 💀 vaincu !" : "";
     const outcome = save.success ? "réussi" : "raté";
     lines.push(
-      `🎲 ${target.name} — jet de sauvegarde ${(dcAbility || "?").toUpperCase()} contre ${spell.name} (DD ${dc}) : ${save.roll}+${modifier}${bonusLabel}=${save.total} → ${outcome} ! ${damage} dégâts (PV restants : ${target.hp}/${target.hpMax}).${defeated}`,
+      `🎲 ${target.name} — jet de sauvegarde ${(dcAbility || "?").toUpperCase()} contre ${spell.name} (DD ${dc})${rollModeLabel(save.rollMode)} : ${save.roll}+${modifier}${bonusLabel}=${save.total} → ${outcome} ! ${damage} dégâts${empoweredLabel} (PV restants : ${target.hp}/${target.hpMax}).${defeated}`,
     );
   }
 
@@ -822,10 +1338,14 @@ function resolvePlayerSpellSave(player, targetIds, castSpell) {
  * seulement si échec).
  * @param {object} monsterParticipant - participant de combat à l'origine de l'effet
  * @param {string[]} targetIds - ids des joueurs désignés par [ZONE:...]
- * @param {{dc: number, ability: string, damageDice: string}} params
+ * @param {{dc: number, ability: string, damageDice: string, damageType?: string|null}} params
+ * - damageType (docs/adr/classes/barbarian.md point 1b) : optionnel, `null`
+ * si le MJ ne l'a pas précisé (ancien format de balise ou champ non reconnu)
+ * — aucune résistance de type appliquée dans ce cas, comportement identique
+ * à avant ce chantier.
  * @returns {string} résumé mécanique déterministe à ajouter à la narration
  */
-function resolveMonsterAreaSave(monsterParticipant, targetIds, { dc, ability, damageDice }) {
+function resolveMonsterAreaSave(monsterParticipant, targetIds, { dc, ability, damageDice, damageType = null }) {
   const lines = [];
   for (const targetId of targetIds) {
     const participant = gameState.combat.participants.find((p) => p.id === targetId && p.kind === "player");
@@ -835,18 +1355,60 @@ function resolveMonsterAreaSave(monsterParticipant, targetIds, { dc, ability, da
     const abilityScore = player.abilityScores?.[ability] ?? 10;
     const abilityMod = dnd5eRules.abilityModifier(abilityScore);
     const classInfo = dnd5eData.get("classes")[player.classId];
-    const isProficient = classInfo?.savingThrows?.some((s) => s.index === ability);
-    const modifier = abilityMod + (isProficient ? dnd5eRules.proficiencyBonus(player.level) : 0);
-    const bonusDice = savingThrowBonusDiceFor(participant.id);
+    // Slippery Mind (Voleur niveau 15, docs/adr/classes/rogue.md) — maîtrise
+    // "bonus" accordée par une feature de niveau plutôt que par la classe
+    // elle-même, consultée en plus de la liste figée classInfo.savingThrows.
+    const isProficient =
+      classInfo?.savingThrows?.some((s) => s.index === ability) || (player.bonusSavingThrowProficiencies || []).includes(ability);
+    // Aura de protection (Paladin, docs/adr/classes/paladin.md) — bonus égal
+    // au modificateur de CHA (min +1) d'un Paladin niveau 6+ conscient dans
+    // le combat, s'applique aussi à lui-même.
+    const modifier =
+      abilityMod + (isProficient ? dnd5eRules.proficiencyBonus(player.level) : 0) + auraOfProtectionBonusFor();
+    // Inspiration bardique (docs/adr/classes/bard.md chantier D2) — dé bonus
+    // s'il en reste un non consommé sur ce joueur, retiré après usage.
+    const inspirationDice = skillCheckBonusDiceFor(participant.id);
+    // Chance du Sombre Mécène (Occultiste Fiélon, docs/adr/classes/warlock.md
+    // 2b) — même principe qu'Inspiration bardique ci-dessus, mais vit sur le
+    // joueur (reactionsEnabled + resources), pas sur son participant.
+    const luckDice = darkOnesOwnLuckBonusDiceFor(player);
+    const persistentBonusDice = savingThrowBonusDiceFor(participant.id);
+    const disadvantage = hasDisadvantageOnSavingThrows(participant.id);
+    const advantage = hasAdvantageOnSavingThrows(participant.id);
 
-    const save = dnd5eRules.resolveSavingThrow({ modifier, dc, bonusDice });
+    let save = dnd5eRules.resolveSavingThrow({ modifier, dc, bonusDice: [...persistentBonusDice, ...inspirationDice, ...luckDice], advantage, disadvantage });
+    if (inspirationDice.length > 0) consumeInspirationDice(participant.id);
+    if (luckDice.length > 0) consumeDarkOnesOwnLuck(player);
+    const luckLabel = luckDice.length > 0 ? " (Chance du Sombre Mécène)" : "";
+
+    // Indomptable (Guerrier, docs/adr/classes/fighter.md chantier 3) —
+    // réaction cochée à l'avance (POST /reactions), même principe qu'Esquive
+    // expéditive (Voleur) : relance FORCÉE (le nouveau résultat s'impose,
+    // même pire, RAW) sur un jet de sauvegarde raté. Pas de garde "1×/round"
+    // comme Esquive expéditive — seule la charge (0-3 selon niveau) limite
+    // l'usage. L'Inspiration bardique n'est PAS réappliquée sur la relance
+    // (ressource à usage unique déjà consommée ci-dessus, une seule fois) ;
+    // les dés persistants (ex. Béni) le sont, une Bénédiction s'appliquant
+    // RAW à chaque jet de sauvegarde tant qu'elle dure.
+    let indomitableLabel = "";
+    if (!save.success) {
+      const indomitable = dnd5eReactions.reactionDefinition("indomitable");
+      if ((player.reactionsEnabled || []).includes("indomitable") && indomitable.requires(player)) {
+        player.resources.indomitable.current -= 1;
+        save = dnd5eRules.resolveSavingThrow({ modifier, dc, bonusDice: persistentBonusDice, advantage, disadvantage });
+        indomitableLabel = " (Indomptable — relance)";
+      }
+    }
     const bonusLabel = save.bonusRoll ? `+${save.bonusRoll}` : "";
     const fullDamage = damageDice ? dnd5eRules.rollDice(damageDice) : 0;
 
     // Esquive totale (Voleur niveau 7+, phase 22) : grille de résultat
     // inversée par rapport au comportement par défaut — deux branches
     // explicites plutôt qu'un multiplicateur générique, pour rester lisible.
-    const hasEvasion = player.classId === "rogue" && player.level >= 7;
+    // Évasion (docs/adr/classes/monk.md chantier 6) : extension triviale de
+    // l'Esquive totale déjà câblée pour le Voleur — même seuil de niveau,
+    // même comportement, RAW identique pour les deux classes.
+    const hasEvasion = (player.classId === "rogue" || player.classId === "monk") && player.level >= 7;
     const damage = hasEvasion
       ? save.success
         ? 0
@@ -855,21 +1417,28 @@ function resolveMonsterAreaSave(monsterParticipant, targetIds, { dc, ability, da
         ? Math.floor(fullDamage / 2)
         : fullDamage;
 
-    const result = damage > 0 ? applyCombatDamage(targetId, damage) : null;
+    const result = damage > 0 ? applyCombatDamage(targetId, damage, { damageType }) : null;
     const outcome = save.success ? "réussi" : "raté";
     const evasionLabel = hasEvasion ? " (Esquive totale)" : "";
     const abilityLabel = ability.toUpperCase();
 
     if (result?.downedHit) {
       lines.push(
-        `🎲 ${player.name}, déjà inconscient — jet de sauvegarde ${abilityLabel} contre ${monsterParticipant.name} (DD ${dc}) : ${save.roll}+${modifier}${bonusLabel}=${save.total} → ${outcome} !${evasionLabel} Échec automatique d'un jet de sauvegarde contre la mort (${result.failures}/3).${result.dead ? ` 💀 ${player.name} succombe à ses blessures.` : ""}`,
+        `🎲 ${player.name}, déjà inconscient — jet de sauvegarde ${abilityLabel} contre ${monsterParticipant.name} (DD ${dc})${rollModeLabel(save.rollMode)} : ${save.roll}+${modifier}${bonusLabel}=${save.total} → ${outcome} !${indomitableLabel}${luckLabel}${evasionLabel} Échec automatique d'un jet de sauvegarde contre la mort (${result.failures}/3).${result.dead ? ` 💀 ${player.name} succombe à ses blessures.` : ""}`,
       );
       continue;
     }
 
+    // result.amount : montant réellement appliqué (post-résistance de Rage
+    // éventuelle) — result est `null` quand damage valait déjà 0 (Esquive
+    // totale réussie), auquel cas `damage` (0) reste la valeur correcte.
+    const appliedAmount = result ? result.amount : damage;
+    const resistanceLabel = appliedAmount < damage ? " (résistance)" : "";
+    // Rage implacable (Barbare niveau 11, docs/adr/classes/barbarian.md point 4).
+    const relentlessRageLabel = result?.relentlessRage ? " 🔥 Rage implacable — survit avec 1 PV !" : "";
     const defeated = participant.hp <= 0 ? " 💀 vaincu !" : "";
     lines.push(
-      `🎲 ${player.name} — jet de sauvegarde ${abilityLabel} contre ${monsterParticipant.name} (DD ${dc}) : ${save.roll}+${modifier}${bonusLabel}=${save.total} → ${outcome} ! ${damage} dégâts${evasionLabel} (PV restants : ${participant.hp}/${participant.hpMax}).${concentrationCheckLabel(result)}${defeated}`,
+      `🎲 ${player.name} — jet de sauvegarde ${abilityLabel} contre ${monsterParticipant.name} (DD ${dc})${rollModeLabel(save.rollMode)} : ${save.roll}+${modifier}${bonusLabel}=${save.total} → ${outcome} !${indomitableLabel}${luckLabel} ${appliedAmount} dégâts${evasionLabel}${resistanceLabel} (PV restants : ${participant.hp}/${participant.hpMax}).${concentrationCheckLabel(result)}${relentlessRageLabel}${defeated}`,
     );
   }
 
@@ -950,23 +1519,35 @@ function resolveTurnUndead(player) {
     const savingThrowProf = monster?.proficiencies?.find((p) => p.proficiency?.index === "saving-throw-wis");
     const modifier = savingThrowProf ? savingThrowProf.value : dnd5eRules.abilityModifier(monster?.wisdom ?? 10);
     const bonusDice = savingThrowBonusDiceFor(target.id);
-    const save = dnd5eRules.resolveSavingThrow({ modifier, dc, bonusDice });
+    const disadvantage = hasDisadvantageOnSavingThrows(target.id);
+    const advantage = hasAdvantageOnSavingThrows(target.id);
+    const save = dnd5eRules.resolveSavingThrow({ modifier, dc, bonusDice, advantage, disadvantage });
     const bonusLabel = save.bonusRoll ? `+${save.bonusRoll}` : "";
     const outcome = save.success ? "réussi" : "raté";
 
+    // Destruction des morts-vivants (Clerc niveaux 5/8/11/14/17, docs/adr/
+    // classes/cleric.md point 2) — sur un échec, un mort-vivant de CR ≤ seuil
+    // est détruit instantanément au lieu d'être seulement effrayé.
+    let destroyLabel = "";
     if (!save.success) {
-      target.activeEffects = target.activeEffects || [];
-      target.activeEffects.push({
-        id: "frightened",
-        label: "Effrayé",
-        source: player.id,
-        roundsRemaining: 10,
-        mods: { disadvantageOnAttackRolls: true, mustFlee: true },
-      });
+      const destroyUndeadCr = dnd5eSystem.resources.levelEntry("cleric", player.level).classSpecific.destroyUndeadCr;
+      if ((monster?.challengeRating ?? Infinity) <= destroyUndeadCr) {
+        applyCombatDamage(target.id, target.hp);
+        destroyLabel = ` 💥 ${target.name} est détruit par le Renvoi des morts-vivants !`;
+      } else {
+        target.activeEffects = target.activeEffects || [];
+        target.activeEffects.push({
+          id: "frightened",
+          label: "Effrayé",
+          source: player.id,
+          roundsRemaining: 10,
+          mods: { disadvantageOnAttackRolls: true, mustFlee: true },
+        });
+      }
     }
 
     lines.push(
-      `🎲 ${target.name} — jet de sauvegarde SAG contre le Renvoi des morts-vivants (DD ${dc}) : ${save.roll}+${modifier}${bonusLabel}=${save.total} → ${outcome} !${save.success ? "" : " Effrayé, cherche à fuir (10 rounds)."}`,
+      `🎲 ${target.name} — jet de sauvegarde SAG contre le Renvoi des morts-vivants (DD ${dc})${rollModeLabel(save.rollMode)} : ${save.roll}+${modifier}${bonusLabel}=${save.total} → ${outcome} !${destroyLabel}${!save.success && !destroyLabel ? " Effrayé, cherche à fuir (10 rounds)." : ""}`,
     );
   }
 
@@ -999,10 +1580,12 @@ function resolveHideBonusAction(player) {
   // resolveSavingThrow résout n'importe quel jet d20+modificateur vs DC
   // (nat 20/1 auto réussite/échec) — mécaniquement identique à un test de
   // compétence, réutilisée telle quelle plutôt que dupliquer la logique.
-  const check = dnd5eRules.resolveSavingThrow({ modifier, dc });
+  const disadvantage = hasDisadvantageOnSavingThrows(player.id);
+  const advantage = hasAdvantageOnSavingThrows(player.id);
+  const check = dnd5eRules.resolveSavingThrow({ modifier, dc, advantage, disadvantage });
 
   if (!check.success) {
-    return `\n\n🎲 ${player.name} tente de se cacher (Discrétion) : ${check.roll}+${modifier}=${check.total} vs Perception passive ${dc} → raté, reste visible.`;
+    return `\n\n🎲 ${player.name} tente de se cacher (Discrétion)${rollModeLabel(check.rollMode)} : ${check.roll}+${modifier}=${check.total} vs Perception passive ${dc} → raté, reste visible.`;
   }
 
   const participant = gameState.combat.participants.find((p) => p.id === player.id);
@@ -1019,7 +1602,7 @@ function resolveHideBonusAction(player) {
       mods: { consumedOnNextAttack: true, advantageOnNextAttack: true },
     });
   }
-  return `\n\n🎲 ${player.name} tente de se cacher (Discrétion) : ${check.roll}+${modifier}=${check.total} vs Perception passive ${dc} → réussi ! Caché jusqu'à sa prochaine attaque.`;
+  return `\n\n🎲 ${player.name} tente de se cacher (Discrétion)${rollModeLabel(check.rollMode)} : ${check.roll}+${modifier}=${check.total} vs Perception passive ${dc} → réussi ! Caché jusqu'à sa prochaine attaque.`;
 }
 
 /**
@@ -1033,17 +1616,27 @@ function resolveHideBonusAction(player) {
 function resolveRageBonusAction(player) {
   const { rageDamageBonus } = dnd5eSystem.resources.levelEntry("barbarian", player.level).classSpecific;
   const participant = gameState.combat.participants.find((p) => p.id === player.id);
+  // Rage persistante (Persistent Rage, Barbare niveau 15, docs/adr/classes/
+  // barbarian.md point 4) — adaptation, pas une lecture RAW littérale : le
+  // texte RAW ("ne se termine plus prématurément par manque d'activité") ne
+  // correspond à rien ici, la rage n'expirant jamais par inactivité dans ce
+  // moteur (seulement par un compteur fixe posé à l'activation). Accroche
+  // retenue : dès le niveau 15, l'effet ne décompte plus jamais
+  // (roundsRemaining: null, voir decrementActiveEffects) — la rage dure alors
+  // jusqu'à la fin du combat ou l'inconscience, jamais par expiration de tour.
+  const persistentRage = player.level >= 15;
   if (participant) {
     participant.activeEffects = participant.activeEffects || [];
     participant.activeEffects.push({
       id: "raging",
       label: "En rage",
       source: player.id,
-      roundsRemaining: 10, // 1 minute RAW
+      roundsRemaining: persistentRage ? null : 10, // 1 minute RAW, sauf Rage persistante
       mods: { damageBonus: rageDamageBonus },
     });
   }
-  return `\n\n🔥 ${player.name} entre en rage (+${rageDamageBonus} aux dégâts de mêlée, 10 rounds).`;
+  const durationLabel = persistentRage ? "durée illimitée — Rage persistante" : "10 rounds";
+  return `\n\n🔥 ${player.name} entre en rage (+${rageDamageBonus} aux dégâts de mêlée, ${durationLabel}).`;
 }
 
 /**
@@ -1073,6 +1666,136 @@ function resolveBardicInspirationBonusAction(player, target) {
 }
 
 /**
+ * Résout Second Wind (Guerrier, docs/adr/classes/fighter.md chantier 1) —
+ * action bonus, 1d10 + niveau de Guerrier PV via applyHeal (game-state.js,
+ * déjà utilisé pour Apposition des mains/soins de sort). La charge elle-même
+ * est décomptée par l'appelant (server.js#POST /action, même registre que
+ * Rage/Inspiration bardique), pas ici.
+ * @param {object} player - gameState.players[id] du Guerrier
+ * @returns {string} résumé mécanique déterministe à ajouter à la narration
+ */
+function resolveSecondWindBonusAction(player) {
+  const amount = dnd5eRules.rollDice("1d10") + player.level;
+  applyHeal(player, amount);
+  return `\n\n💨 ${player.name} reprend son second souffle — ${amount} PV restaurés (PV actuels : ${player.hp}/${player.maxHp}).`;
+}
+
+/**
+ * Résout l'attaque à l'arme secondaire (Two-Weapon Fighting, docs/adr/classes/
+ * fighter.md chantier 5, prérequis transversal) — action bonus disponible à
+ * TOUTE classe maniant deux armes légères (le prérequis d'équipement est déjà
+ * vérifié par le registre, systems/dnd5e/bonus-actions.js). RAW simplifié :
+ * un seul jet d'attaque/dégâts, sans les mécaniques qui s'accrochent
+ * normalement à l'attaque PRINCIPALE du tour (pas de Rage/Attaque sournoise/
+ * Combat en duel ici — ce sont des bonus de l'action d'attaque, pas de cette
+ * action bonus séparée). Le modificateur de caractéristique n'est ajouté aux
+ * dégâts QUE si `player.feats` contient "two-weapon-fighting" (RAW : sans ce
+ * style, une attaque à l'arme légère en main secondaire n'ajoute jamais le
+ * modificateur).
+ * @param {object} player - gameState.players[id] du joueur qui attaque
+ * @param {string} targetId - id du participant monstre ciblé
+ * @returns {string} résumé mécanique déterministe à ajouter à la narration
+ */
+function resolveOffhandAttackBonusAction(player, targetId) {
+  const target = gameState.combat.participants.find((p) => p.id === targetId && p.kind === "monster" && p.hp > 0);
+  if (!target) return "\n\n⚠️ Cible invalide pour l'attaque à l'arme secondaire.";
+
+  const weapon = getOffhandWeapon(player);
+  if (!weapon) return "\n\n⚠️ Aucune arme secondaire équipée.";
+
+  const dexMod = dnd5eRules.abilityModifier(player.abilityScores?.dex ?? 10);
+  const strMod = dnd5eRules.abilityModifier(player.abilityScores?.str ?? 10);
+  const isFinesse = weapon.properties?.some((p) => p.index === "finesse");
+  const abilityMod = isFinesse ? Math.max(strMod, dexMod) : strMod;
+  const attackBonus = abilityMod + dnd5eRules.proficiencyBonus(player.level);
+  const targetAC = effectiveArmorClass(target);
+  const bonusDice = attackRollBonusDiceFor(player.id);
+  const disadvantage = hasDisadvantageOnAttackRolls(player.id) || hasDisadvantageAttackingTarget(target.id);
+  const advantage = grantsAdvantageToAttackers(target.id) || hasPersistentAdvantageOnAttackRolls(player.id);
+  const attack = dnd5eRules.resolveAttackRoll({ attackBonus, targetAC, bonusDice, advantage, disadvantage });
+  const modeLabel = rollModeLabel(attack.rollMode);
+  const bonusLabel = attack.bonusRoll ? `+${attack.bonusRoll}` : "";
+
+  if (!attack.hit) {
+    const fumbleLabel = attack.roll === 1 ? " (échec critique)" : "";
+    return `\n\n🎲 ${player.name} attaque ${target.name} avec ${weapon.name} (main secondaire)${modeLabel} : ${attack.roll}+${attackBonus}${bonusLabel}=${attack.total} vs CA ${targetAC} → raté${fumbleLabel}.`;
+  }
+
+  const critLabel = attack.critical ? " 💥 Coup critique !" : "";
+  const hasTwoWeaponFighting = (player.feats || []).includes("two-weapon-fighting");
+  const rolled = dnd5eRules.rollDice(weapon.damage?.damageDice || "1d1", { critical: attack.critical });
+  const damage = Math.max(1, rolled + (hasTwoWeaponFighting ? abilityMod : 0));
+  const result = applyCombatDamage(target.id, damage);
+  const styleLabel = hasTwoWeaponFighting ? " (dont modificateur de caractéristique — Combat à deux armes)" : "";
+  const defeated = target.hp <= 0 ? " 💀 vaincu !" : "";
+  return `\n\n🎲 ${player.name} attaque ${target.name} avec ${weapon.name} (main secondaire)${modeLabel} : ${attack.roll}+${attackBonus}${bonusLabel}=${attack.total} vs CA ${targetAC} → touché !${critLabel} ${damage} dégâts${styleLabel} (PV restants : ${target.hp}/${target.hpMax}).${concentrationCheckLabel(result)}${defeated}`;
+}
+
+/**
+ * Résout la frappe bonus gratuite d'Arts martiaux (Moine, docs/adr/classes/
+ * monk.md point 1, bénéfice 3) et Rafale de coups (1 Ki, chantier 2, `times:
+ * 2`) — simplification assumée : cible choisie explicitement par le joueur
+ * (comme l'attaque à l'arme secondaire ci-dessus), pas automatiquement "la
+ * même cible que l'attaque principale" (RAW) — l'architecture requête/réponse
+ * de ce jeu ne connaît la cible de l'action principale qu'après la réponse du
+ * MJ IA, résolue APRÈS les actions bonus (voir reactions.js pour la même
+ * contrainte documentée). Réutilise directement resolvePlayerAttack (même
+ * logique Arts martiaux déjà câblée : DEX, dé de dégâts substitué) plutôt que
+ * de dupliquer la résolution d'attaque.
+ * @param {object} player - gameState.players[id] du Moine
+ * @param {string} targetId - id du participant monstre ciblé
+ * @param {number} [times=1] - nombre de frappes (1 = bénéfice Arts martiaux, 2 = Rafale de coups)
+ * @returns {string} résumé mécanique déterministe à ajouter à la narration
+ */
+function resolveMartialArtsStrikeBonusAction(player, targetId, times = 1) {
+  let narration = "";
+  for (let i = 0; i < times; i++) {
+    narration += resolvePlayerAttack(player, targetId);
+  }
+  return narration;
+}
+
+/**
+ * Résout Défense patiente (Moine, docs/adr/classes/monk.md chantier 2) —
+ * action Esquive en action bonus : pose le désavantage aux attaques contre
+ * le Moine jusqu'à son prochain tour (roundsRemaining: 2, même convention que
+ * Attaque téméraire/Contre-chant). Volet avantage aux jets de sauvegarde DEX
+ * non câblé ici — resolveSavingThrow n'a aucune notion de "seulement les
+ * sauvegardes DEX", contrairement à advantageOnSavingThrows (Contre-chant)
+ * qui couvre toutes les sauvegardes sans distinction ; restreindre à une
+ * seule caractéristique demanderait un mod dédié non justifié pour ce seul
+ * cas d'usage — écart RAW assumé et documenté, comme Countercharm (F2).
+ * @param {object} player - gameState.players[id] du Moine
+ * @returns {string} résumé mécanique déterministe à ajouter à la narration
+ */
+function resolvePatientDefenseBonusAction(player) {
+  const participant = gameState.combat.participants.find((p) => p.id === player.id);
+  if (participant) {
+    participant.activeEffects = participant.activeEffects || [];
+    participant.activeEffects.push({
+      id: "patient-defense",
+      label: "Défense patiente",
+      source: player.id,
+      roundsRemaining: 2,
+      mods: { disadvantageForAttackersAgainst: true },
+    });
+  }
+  return `\n\n🥋 ${player.name} prend une posture de défense patiente — désavantage aux attaques contre lui jusqu'à son prochain tour.`;
+}
+
+/**
+ * Résout Pas du vent (Moine, docs/adr/classes/monk.md chantier 2) — décompte
+ * de Ki fait par l'appelant (server.js#POST /action), aucun effet de jeu
+ * applicable (aucun système de déplacement/position/attaque d'opportunité
+ * dans ce moteur) — documenté comme tel, pas un oubli.
+ * @param {object} player - gameState.players[id] du Moine
+ * @returns {string} résumé mécanique déterministe à ajouter à la narration
+ */
+function resolveStepOfTheWindBonusAction(player) {
+  return `\n\n💨 ${player.name} se déplace avec la vitesse du vent (Pas du vent).`;
+}
+
+/**
  * Résout un test de compétence désigné par le MJ via la balise
  * [JET DE COMPÉTENCE — Nom : skill-index DD N] (phase 5, moteur de jets de
  * compétence — voir docs/adr/creations-et-niveaux/05-phase-5-moteur-jets-competence.md).
@@ -1089,14 +1812,49 @@ function resolveGenericSkillCheck(player, skillId, dc) {
   if (!player || !skill) {
     return `\n\n🎲 (compétence "${skillId}" non reconnue, jet ignoré)`;
   }
-  const check = dnd5eRules.resolveSkillCheck(player, skillId, dc);
+  // Inspiration bardique (docs/adr/classes/bard.md chantier D2) — dé bonus
+  // s'il en reste un non consommé sur ce joueur, retiré après usage.
+  const inspirationDice = skillCheckBonusDiceFor(player.id);
+  // Chance du Sombre Mécène (Occultiste Fiélon, docs/adr/classes/warlock.md
+  // 2b) — même principe, dé bonus déclaré à l'avance.
+  const luckDice = darkOnesOwnLuckBonusDiceFor(player);
+  const bonusDice = [...inspirationDice, ...luckDice];
+  let check = dnd5eRules.resolveSkillCheck(player, skillId, dc, bonusDice);
+  if (inspirationDice.length > 0) consumeInspirationDice(player.id);
+  if (luckDice.length > 0) consumeDarkOnesOwnLuck(player);
+  const luckLabel = luckDice.length > 0 ? " (Chance du Sombre Mécène)" : "";
+  const bonusLabel = check.bonusRoll ? `+${check.bonusRoll}` : "";
+
+  // Coup de chance (Stroke of Luck, Voleur niveau 20, docs/adr/classes/
+  // rogue.md) — même principe que ci-dessus (resolvePlayerAttack) : traite le
+  // jet raté comme un 20 naturel plutôt que de simplement forcer la réussite,
+  // pour rester cohérent avec le total affiché (modificateur/dés bonus
+  // toujours additionnés, comme RAW "treat the d20 roll as a 20").
+  let strokeOfLuckLabel = "";
+  if (!check.success) {
+    const strokeOfLuck = dnd5eReactions.reactionDefinition("stroke-of-luck");
+    if ((player.reactionsEnabled || []).includes("stroke-of-luck") && strokeOfLuck.requires(player)) {
+      player.resources.strokeOfLuck.current -= 1;
+      const total = 20 + check.modifier + check.bonusRoll;
+      check = { ...check, roll: 20, total, success: true, critical: true };
+      strokeOfLuckLabel = " (Coup de chance)";
+    }
+  }
+
   const outcome = check.success ? "réussi" : "raté";
-  return `\n\n🎲 ${player.name} — test de ${skill.name} (DD ${dc}) : ${check.roll}+${check.modifier}=${check.total} → ${outcome} !`;
+  return `\n\n🎲 ${player.name} — test de ${skill.name} (DD ${dc}) : ${check.roll}+${check.modifier}${bonusLabel}=${check.total} → ${outcome} !${strokeOfLuckLabel}${luckLabel}`;
 }
 
 // --- Parsing des balises ---------------------------------------------------
 
-function parseTags(text, castSpell = null) {
+function parseTags(text, castSpell = null, metamagic = null) {
+  // Auras du Paladin (docs/adr/classes/paladin.md) : Aura de courage/dévotion
+  // bloque silencieusement l'application d'un effet plus bas dans cette
+  // fonction (voir applyEffectMatches) — accumulé ici plutôt que narré
+  // nulle part, puisque cette fonction ne renvoyait jusqu'ici jamais de
+  // texte (appelée en instruction simple par tous ses appelants).
+  let auraNarration = "";
+
   // [PV:player_id:25] — l'ID correspond à la clé dans gameState.players.
   // Léger : comportement inchangé caractère pour caractère (0 PV = mort).
   // dnd5e EN COMBAT STRUCTURÉ : 0 PV rend inconscient et déclenche le jet de
@@ -1109,7 +1867,7 @@ function parseTags(text, castSpell = null) {
   // indéfiniment hors de /action sans jamais lui proposer de jet. Toute
   // remontée au-dessus de 0 efface un état d'agonie/stabilisation hérité d'un
   // combat précédent, dans les deux cas.
-  const pvMatches = text.matchAll(/\[PV:([-\w]+):(\d+)\]/g);
+  const pvMatches = text.matchAll(/\[PV:\s*([-\w]+):\s*(\d+)\]/g);
   for (const match of pvMatches) {
     const [, playerId, hp] = match;
     const player = gameState.players[playerId];
@@ -1148,7 +1906,7 @@ function parseTags(text, castSpell = null) {
   // Le MJ utilise parfois le nom affiché du joueur (ex: "Grondin") au lieu de
   // son identifiant technique (ex: "grondin") malgré la consigne du prompt
   // système — on retombe donc sur une recherche par nom, comme pour le jet de dé.
-  const itemMatches = text.matchAll(/\[OBJET:([-\w]+):([-\w]+):(\d+)\]/g);
+  const itemMatches = text.matchAll(/\[OBJET:\s*([-\w]+):\s*([-\w]+):\s*(\d+)\]/g);
   for (const match of itemMatches) {
     const [, rawPlayerId, itemId, qtyStr] = match;
     const player = resolvePlayer(rawPlayerId);
@@ -1185,7 +1943,12 @@ function parseTags(text, castSpell = null) {
         .map((p) => p.id);
       if (ids.length > 0) gameState.pendingPlayerSpellTargets = ids;
     } else {
-      const targetMatch = text.match(/\[CIBLE:([-\w]+)\]/i);
+      // \s* après les deux-points : le MJ IA écrit parfois "[CIBLE: id]" avec
+      // une espace — sans tolérance ici, le regex ne matchait pas du tout et
+      // l'attaque entière passait silencieusement à la trappe (repéré en
+      // testant Rage/Frappe étourdissante en conditions réelles). Même
+      // tolérance appliquée à PV/OBJET/ZONE/ETAT ci-dessous et dans stripTags.
+      const targetMatch = text.match(/\[CIBLE:\s*([-\w]+)\]/i);
       if (targetMatch && gameState.combat.active) {
         if (active?.kind === "monster") {
           const target = resolvePlayer(targetMatch[1]);
@@ -1233,14 +1996,29 @@ function parseTags(text, castSpell = null) {
     }
 
     // Effet de zone à jet de sauvegarde d'un monstre (phase 22, complète
-    // l'Esquive totale du Voleur) : [ZONE:dd:caractéristique:dégâts:id1,id2,...]
-    // (ex. [ZONE:13:dex:4d6:grondin,sylvain]) — symétrique de [CIBLES:...]
-    // mais dans l'autre sens (monstre → joueurs). Résolu en fin de
-    // resolveMonsterTurn, jamais par le MJ (voir resolveMonsterAreaSave).
-    const zoneMatch = text.match(/\[ZONE:(\d+):(\w+):(\d+d\d+(?:[+-]\d+)?):([^\]]+)\]/i);
+    // l'Esquive totale du Voleur ; type de dégâts ajouté au point 1b,
+    // docs/adr/classes/barbarian.md, pour la résistance de Rage) :
+    // [ZONE:dd:caractéristique:dégâts:type_dégâts:id1,id2,...]
+    // (ex. [ZONE:13:dex:4d6:fire:grondin,sylvain]) — symétrique de
+    // [CIBLES:...] mais dans l'autre sens (monstre → joueurs). Résolu en fin
+    // de resolveMonsterTurn, jamais par le MJ (voir resolveMonsterAreaSave).
+    // Le champ type_dégâts est reconnu s'il est immédiatement suivi de ":" ;
+    // repli sur l'ancien format à 4 champs (sans type) si absent — un modèle
+    // moins strict que Claude (R2, docs/plans/integration-mj-local-ollama.md)
+    // ou une réponse antérieure à ce chantier peut encore l'omettre, aucune
+    // résistance de type n'est alors appliquée (comportement inchangé).
+    let zoneMatch = text.match(
+      /\[ZONE:\s*(\d+):\s*(\w+):\s*(\d+d\d+(?:[+-]\d+)?):\s*(\w+):\s*([^\]]+)\]/i,
+    );
+    let zoneDcStr, zoneRawAbility, zoneDamageDice, zoneRawDamageType, zoneIdsRaw;
+    if (zoneMatch) {
+      [, zoneDcStr, zoneRawAbility, zoneDamageDice, zoneRawDamageType, zoneIdsRaw] = zoneMatch;
+    } else {
+      zoneMatch = text.match(/\[ZONE:\s*(\d+):\s*(\w+):\s*(\d+d\d+(?:[+-]\d+)?):([^\]]+)\]/i);
+      if (zoneMatch) [, zoneDcStr, zoneRawAbility, zoneDamageDice, zoneIdsRaw] = zoneMatch;
+    }
     if (zoneMatch && active?.kind === "monster") {
-      const [, dcStr, rawAbility, damageDice, idsRaw] = zoneMatch;
-      const ability = normalizeAbility(rawAbility);
+      const ability = normalizeAbility(zoneRawAbility);
       if (!ability) {
         // R2 (docs/plans/integration-mj-local-ollama.md) : le regex ci-dessus
         // n'impose aucune contrainte sur ce champ (\w+ accepte n'importe quel
@@ -1248,9 +2026,17 @@ function parseTags(text, castSpell = null) {
         // complet ou une variante plutôt que l'abréviation SRD attendue.
         // Ignorer la balise plutôt que de résoudre avec un modificateur
         // silencieusement faux (repli `?? 10` dans resolveMonsterAreaSave).
-        console.warn(`[ZONE] caractéristique non reconnue dans la balise MJ : "${rawAbility}" — balise ignorée`);
+        console.warn(`[ZONE] caractéristique non reconnue dans la balise MJ : "${zoneRawAbility}" — balise ignorée`);
       } else {
-        const zoneTargetIds = idsRaw
+        // Contrairement à `ability` ci-dessus, un type de dégâts non reconnu
+        // (ou absent, ancien format) ne bloque jamais la résolution — juste
+        // aucune résistance de type appliquée, RAW sans objet la plupart du
+        // temps de toute façon (dégâts élémentaires hors B/P/S).
+        const damageType = zoneRawDamageType ? normalizeDamageType(zoneRawDamageType) : null;
+        if (zoneRawDamageType && !damageType) {
+          console.warn(`[ZONE] type de dégâts non reconnu dans la balise MJ : "${zoneRawDamageType}" — résistance ignorée, effet de zone traité normalement`);
+        }
+        const zoneTargetIds = zoneIdsRaw
           .split(",")
           .map((s) => s.trim())
           .filter(Boolean)
@@ -1259,9 +2045,10 @@ function parseTags(text, castSpell = null) {
           .map((p) => p.id);
         if (zoneTargetIds.length > 0) {
           gameState.pendingMonsterAreaSave = {
-            dc: parseInt(dcStr, 10),
+            dc: parseInt(zoneDcStr, 10),
             ability,
-            damageDice,
+            damageDice: zoneDamageDice,
+            damageType,
             targetIds: zoneTargetIds,
           };
         }
@@ -1294,17 +2081,37 @@ function parseTags(text, castSpell = null) {
       }
     }
 
-    const applyEffectMatches = text.matchAll(/\[ETAT:([^:\]]+):([-\w]+):(\d+)\]/gi);
+    const applyEffectMatches = text.matchAll(/\[ETAT:([^:\]]+):\s*([-\w]+):\s*(\d+)\]/gi);
     for (const match of applyEffectMatches) {
       const [, rawTargetId, effectId, roundsStr] = match;
       const definition = dnd5eSystem.conditionEffects.effectDefinition(effectId.toLowerCase());
       const effectTarget = resolveCombatParticipant(rawTargetId.trim());
       if (!definition || !effectTarget) continue;
+      // Aura de courage/dévotion (Paladin) : bloque frightened/charmed sur
+      // n'importe quel joueur du groupe (Paladin inclus) — narré plutôt que
+      // silencieusement ignoré, pour que le MJ/les joueurs comprennent
+      // pourquoi l'effet annoncé par le MJ IA n'a pas pris.
+      if (effectTarget.kind === "player") {
+        const auraPaladin = auraBlockingCondition(effectId.toLowerCase());
+        if (auraPaladin) {
+          const auraLabel = effectId.toLowerCase() === "frightened" ? "Aura de courage" : "Aura de dévotion";
+          const targetName = gameState.players[effectTarget.id]?.name || effectTarget.name;
+          const paladinName = gameState.players[auraPaladin.id]?.name || auraPaladin.name;
+          auraNarration += `\n\n🛡️ ${targetName} est protégé·e par l'${auraLabel} de ${paladinName} — ${definition.label} n'a aucun effet.`;
+          continue;
+        }
+      }
+      // Sort prolongé (Extended Spell, Ensorceleur, docs/adr/classes/
+      // sorcerer.md chantier 2) — double la durée trackée en jeu (seuls les
+      // sorts qui posent un activeEffect à roundsRemaining ont une durée
+      // suivie dans ce moteur ; sans effet sur tout le reste, RAW-limité mais
+      // documenté comme tel).
+      const baseRounds = Math.max(1, parseInt(roundsStr, 10) || 1);
       const newEffect = {
         id: effectId.toLowerCase(),
         label: definition.label,
         source: active?.id ?? null,
-        roundsRemaining: Math.max(1, parseInt(roundsStr, 10) || 1),
+        roundsRemaining: metamagic?.id === "extended-spell" ? baseRounds * 2 : baseRounds,
         mods: definition.mods,
       };
       effectTarget.activeEffects = effectTarget.activeEffects || [];
@@ -1314,7 +2121,7 @@ function parseTags(text, castSpell = null) {
       }
     }
 
-    const removeEffectMatches = text.matchAll(/\[ETAT\s+FIN:([^:\]]+):([-\w]+)\]/gi);
+    const removeEffectMatches = text.matchAll(/\[ETAT\s+FIN:([^:\]]+):\s*([-\w]+)\]/gi);
     for (const match of removeEffectMatches) {
       const [, rawTargetId, effectId] = match;
       const effectTarget = resolveCombatParticipant(rawTargetId.trim());
@@ -1341,6 +2148,8 @@ function parseTags(text, castSpell = null) {
   if (text.includes("[FIN]")) {
     gameState.finished = true;
   }
+
+  return auraNarration;
 }
 
 // Table de correspondance tolérante pour le champ caractéristique de
@@ -1358,6 +2167,35 @@ const ABILITY_ALIASES = {
   wis: "wis", wisdom: "wis", sagesse: "wis",
   cha: "cha", charisma: "cha", charisme: "cha",
 };
+
+// Table de correspondance tolérante pour le champ type de dégâts de
+// [ZONE:...] (docs/adr/classes/barbarian.md point 1b) — même principe que
+// ABILITY_ALIASES : le MJ IA narre en français et peut glisser un mot
+// français malgré la consigne du prompt système d'utiliser le terme SRD
+// anglais. Renvoie null si aucune correspondance, pour que l'appelant
+// traite l'effet de zone normalement sans résistance de type plutôt que de
+// deviner un type au hasard (contrairement à `ability`, ce champ reste
+// optionnel : son absence/non-reconnaissance ne bloque jamais la résolution
+// du jet de sauvegarde lui-même).
+const DAMAGE_TYPE_ALIASES = {
+  acid: "acid", acide: "acid",
+  bludgeoning: "bludgeoning", contondant: "bludgeoning", contondants: "bludgeoning",
+  cold: "cold", froid: "cold",
+  fire: "fire", feu: "fire",
+  force: "force",
+  lightning: "lightning", foudre: "lightning", eclair: "lightning", "éclair": "lightning",
+  necrotic: "necrotic", necrotique: "necrotic", "nécrotique": "necrotic",
+  piercing: "piercing", perforant: "piercing", perforants: "piercing",
+  poison: "poison",
+  psychic: "psychic", psychique: "psychic",
+  radiant: "radiant",
+  slashing: "slashing", tranchant: "slashing", tranchants: "slashing",
+  thunder: "thunder", tonnerre: "thunder",
+};
+
+function normalizeDamageType(raw) {
+  return DAMAGE_TYPE_ALIASES[String(raw || "").toLowerCase()] || null;
+}
 
 function normalizeAbility(raw) {
   return ABILITY_ALIASES[String(raw || "").toLowerCase()] || null;
@@ -1420,12 +2258,12 @@ function grantItem(player, catalogItem, quantity) {
  */
 function stripTags(text) {
   return text
-    .replace(/\[PV:[-\w]+:\d+\]/g, "")
+    .replace(/\[PV:\s*[-\w]+:\s*\d+\]/g, "")
     .replace(/\[JET\s+D20\s+REQUIS[^\]]*\]/gi, "")
     // Phase 5 : jet de compétence mécanisé, même oubli à éviter que pour les
     // balises listées ci-dessous (CIBLES SOIN/ETAT) lors des phases précédentes.
     .replace(/\[JET\s+DE\s+COMP[ÉE]TENCE[^\]]*\]/gi, "")
-    .replace(/\[OBJET:[-\w]+:[-\w]+:\d+\]/g, "")
+    .replace(/\[OBJET:\s*[-\w]+:\s*[-\w]+:\s*\d+\]/g, "")
     .replace(/\[COMBAT\s+DEBUT:[^\]]+\]/gi, "")
     .replace(/\[COMBAT\s+FIN\]/gi, "")
     // Phase 15 : oublié à l'époque, corrigé en préparant la phase 22 (repéré
@@ -1433,7 +2271,7 @@ function stripTags(text) {
     // narration joueur depuis la phase 15).
     .replace(/\[CIBLES\s+SOIN:[^\]]+\]/gi, "")
     .replace(/\[CIBLES:[^\]]+\]/gi, "")
-    .replace(/\[CIBLE:[-\w]+\]/gi, "")
+    .replace(/\[CIBLE:\s*[-\w]+\]/gi, "")
     // Phase 16 : même oubli que ci-dessus, corrigé en même temps.
     .replace(/\[ETAT\s+FIN:[^\]]+\]/gi, "")
     .replace(/\[ETAT:[^\]]+\]/gi, "")
@@ -1473,4 +2311,9 @@ module.exports = {
   resolveHideBonusAction,
   resolveRageBonusAction,
   resolveBardicInspirationBonusAction,
+  resolveSecondWindBonusAction,
+  resolveOffhandAttackBonusAction,
+  resolveMartialArtsStrikeBonusAction,
+  resolvePatientDefenseBonusAction,
+  resolveStepOfTheWindBonusAction,
 };

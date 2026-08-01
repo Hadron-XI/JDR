@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "name": "Frère Wu-Lin",
+  "class": "monk",
+  "level": 4,
+  "abilityScores": { "str": 10, "dex": 16, "con": 14, "int": 8, "wis": 15, "cha": 8 },
+  "hitPoints": { "max": 31 },
+  "equipment": [
+    { "itemId": "shortsword", "quantity": 1, "equipped": true },
+    { "itemId": "dart", "quantity": 10, "equipped": false },
+    { "itemId": "explorers-pack", "quantity": 1, "equipped": false },
+    { "itemId": "potion-of-healing", "quantity": 1, "equipped": false }
+  ]
+}

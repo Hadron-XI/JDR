@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "name": "Zap Fulgurant",
+  "class": "sorcerer",
+  "level": 4,
+  "abilityScores": { "str": 8, "dex": 14, "con": 14, "int": 10, "wis": 10, "cha": 16 },
+  "hitPoints": { "max": 26 },
+  "equipment": [
+    { "itemId": "dagger", "quantity": 1, "equipped": true },
+    { "itemId": "quarterstaff", "quantity": 1, "equipped": false },
+    { "itemId": "component-pouch", "quantity": 1, "equipped": false },
+    { "itemId": "explorers-pack", "quantity": 1, "equipped": false },
+    { "itemId": "potion-of-healing", "quantity": 2, "equipped": false }
+  ],
+  "spellsKnown": [
+    "fire-bolt",
+    "ray-of-frost",
+    "mage-hand",
+    "prestidigitation",
+    "minor-illusion",
+    "magic-missile",
+    "shield",
+    "mage-armor",
+    "burning-hands",
+    "scorching-ray"
+  ]
+}

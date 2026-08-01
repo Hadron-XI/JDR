@@ -238,6 +238,12 @@ body {
   opacity: 0.5;
 }
 
+.combat-auras {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
 /* --- Log --- */
 
 .log {
@@ -866,6 +872,27 @@ body {
   font-size: 0.8rem;
   font-style: italic;
   margin-top: -4px;
+}
+
+.sheet-subclass-features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.85rem;
+}
+
+.sheet-subclass-features li b {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.sheet-subclass-features li p {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.8rem;
 }
 
 /* Menu contextuel flottant par objet */

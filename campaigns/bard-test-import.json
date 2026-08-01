@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "name": "Trémolo le Troubadour",
+  "class": "bard",
+  "level": 4,
+  "abilityScores": { "str": 8, "dex": 14, "con": 12, "int": 10, "wis": 10, "cha": 16 },
+  "hitPoints": { "max": 27 },
+  "equipment": [
+    { "itemId": "rapier", "quantity": 1, "equipped": true },
+    { "itemId": "leather-armor", "quantity": 1, "equipped": true },
+    { "itemId": "lute", "quantity": 1, "equipped": false },
+    { "itemId": "dagger", "quantity": 2, "equipped": false },
+    { "itemId": "entertainers-pack", "quantity": 1, "equipped": false },
+    { "itemId": "potion-of-healing", "quantity": 1, "equipped": false }
+  ],
+  "spellsKnown": [
+    "vicious-mockery",
+    "minor-illusion",
+    "mage-hand",
+    "healing-word",
+    "charm-person",
+    "heroism",
+    "thunderwave",
+    "hold-person",
+    "invisibility",
+    "suggestion"
+  ]
+}

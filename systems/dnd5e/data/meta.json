@@ -1,6 +1,6 @@
 {
   "source": "5e-bits/5e-database (SRD 5.1, OGL 1.0a)",
-  "importedAt": "2026-07-20T22:26:59.355Z",
+  "importedAt": "2026-07-31T17:37:17.893Z",
   "categories": [
     "abilityScores",
     "skills",
@@ -11,10 +11,12 @@
     "spells",
     "monsters",
     "equipment",
-    "magicItems"
+    "magicItems",
+    "features"
   ],
   "feats": {
     "source": "5e-bits/5e-database (SRD 5.2.1, CC-BY-4.0) — Wizards of the Coast",
-    "count": 16
+    "count": 16,
+    "handAdded": ["dueling", "protection"]
   }
 }

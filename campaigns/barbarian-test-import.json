@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "name": "Grocmul Poing-de-Fer",
+  "class": "barbarian",
+  "level": 4,
+  "abilityScores": { "str": 16, "dex": 14, "con": 16, "int": 8, "wis": 10, "cha": 8 },
+  "hitPoints": { "max": 45 },
+  "equipment": [
+    { "itemId": "greataxe", "quantity": 1, "equipped": true },
+    { "itemId": "handaxe", "quantity": 2, "equipped": false },
+    { "itemId": "javelin", "quantity": 4, "equipped": false },
+    { "itemId": "hide-armor", "quantity": 1, "equipped": false },
+    { "itemId": "explorers-pack", "quantity": 1, "equipped": false },
+    { "itemId": "potion-of-healing", "quantity": 2, "equipped": false }
+  ]
+}

@@ -48,6 +48,15 @@
         <option value="">— Aucun sort —</option>
       </select>
       <select id="spell-slot-select" title="Niveau d'emplacement" disabled></select>
+      <select id="metamagic-select" title="Métamagie (Ensorceleur) — modifie le sort lancé" hidden>
+        <option value="">— Métamagie —</option>
+      </select>
+      <select id="metamagic-twin-target-select" title="Sort jumelé — 2e cible" hidden>
+        <option value="">— 2e cible —</option>
+      </select>
+      <label id="ritual-cast-label" title="Incantation rituelle — temps d'incantation allongé, aucun emplacement dépensé" hidden>
+        <input type="checkbox" id="ritual-cast-check" /> Rituel
+      </label>
       <select id="smite-select" title="Châtiment Divin (Paladin — dépense un emplacement sur une attaque à l'arme)" hidden>
         <option value="">— Châtiment Divin —</option>
       </select>
@@ -55,11 +64,69 @@
         <option value="">— Apposition des mains —</option>
       </select>
       <input id="loh-amount-input" type="number" min="1" title="Apposition des mains — PV à restaurer" hidden style="width: 4em" />
-      <label id="channel-divinity-label" hidden>
-        <input type="checkbox" id="channel-divinity-check" /> Conduit Divin
-      </label>
+      <select id="channel-divinity-select" title="Conduit Divin (Clerc)" hidden>
+        <option value="">— Conduit Divin —</option>
+      </select>
+      <select id="preserve-life-target-select" title="Préserver la vie — cible" hidden>
+        <option value="">— Préserver la vie —</option>
+      </select>
+      <input id="preserve-life-amount-input" type="number" min="1" title="Préserver la vie — PV à restaurer" hidden style="width: 4em" />
       <label id="hide-bonus-action-label" title="Action rusée — Se cacher (action bonus, phase 21)" hidden>
         <input type="checkbox" id="hide-bonus-action-check" /> Se cacher (bonus)
+      </label>
+      <label id="second-wind-label" title="Second souffle (Guerrier, action bonus) — 1d10 + niveau PV, 1 utilisation par repos" hidden>
+        <input type="checkbox" id="second-wind-check" /> Second souffle (bonus)
+      </label>
+      <label id="action-surge-label" title="Action Surge (Guerrier) — une action complète supplémentaire ce tour-ci, 1×/tour" hidden>
+        <input type="checkbox" id="action-surge-check" /> Action Surge
+      </label>
+      <label id="reckless-attack-label" title="Attaque téméraire (Barbare) — avantage à l'attaque, avantage aux attaquants contre vous jusqu'à votre prochain tour" hidden>
+        <input type="checkbox" id="reckless-attack-check" /> Attaque téméraire
+      </label>
+      <label id="hurl-through-hell-label" title="Précipité en Enfer (Occultiste Fiélon niv. 14+) — sur un coup touché, 10d10 dégâts psychiques (sauf contre un fiélon), 1×/repos long" hidden>
+        <input type="checkbox" id="hurl-through-hell-check" /> Précipité en Enfer
+      </label>
+      <select id="bardic-inspiration-select" title="Inspiration bardique (action bonus) — cible" hidden>
+        <option value="">— Inspiration bardique —</option>
+      </select>
+      <select id="offhand-attack-select" title="Attaque à l'arme secondaire (action bonus) — cible" hidden>
+        <option value="">— Attaque secondaire —</option>
+      </select>
+      <select id="martial-arts-strike-select" title="Frappe à mains nues (Arts martiaux, action bonus, gratuite) — cible" hidden>
+        <option value="">— Frappe bonus —</option>
+      </select>
+      <select id="flurry-of-blows-select" title="Rafale de coups (Moine, action bonus, 1 Ki) — cible" hidden>
+        <option value="">— Rafale de coups —</option>
+      </select>
+      <label id="patient-defense-label" title="Défense patiente (Moine, action bonus, 1 Ki) — désavantage aux attaques contre vous jusqu'à votre prochain tour" hidden>
+        <input type="checkbox" id="patient-defense-check" /> Défense patiente
+      </label>
+      <label id="step-of-the-wind-label" title="Pas du vent (Moine, action bonus, 1 Ki) — Se désengager/Foncer, distance de saut doublée" hidden>
+        <input type="checkbox" id="step-of-the-wind-check" /> Pas du vent
+      </label>
+      <select id="create-spell-slot-select" title="Créer un emplacement de sort (Ensorceleur, action bonus) — points de Sorcellerie → emplacement" hidden>
+        <option value="">— Créer un emplacement —</option>
+      </select>
+      <select id="convert-spell-slot-select" title="Convertir un emplacement en points (Ensorceleur, action bonus)" hidden>
+        <option value="">— Convertir un emplacement —</option>
+      </select>
+      <label id="countercharm-label" title="Contre-chant (Barde niv. 6+) — consomme l'action, avantage aux jets de sauvegarde des alliés jusqu'à votre prochain tour" hidden>
+        <input type="checkbox" id="countercharm-check" /> Contre-chant
+      </label>
+      <select id="cleansing-touch-target-select" title="Toucher purificateur (Paladin niv. 14+) — cible" hidden>
+        <option value="">— Toucher purificateur —</option>
+      </select>
+      <select id="cleansing-touch-effect-select" title="Toucher purificateur — effet à dissiper" hidden>
+        <option value="">— Effet —</option>
+      </select>
+      <select id="primeval-awareness-select" title="Conscience aiguë (Rôdeur niv. 3+) — emplacement dépensé, réponse narrative du MJ" hidden>
+        <option value="">— Conscience aiguë —</option>
+      </select>
+      <select id="wild-shape-select" title="Forme sauvage (Druide) — se transformer, consomme l'action" hidden>
+        <option value="">— Forme sauvage —</option>
+      </select>
+      <label id="wild-shape-revert-label" title="Reprendre forme humaine (action bonus, gratuit)" hidden>
+        <input type="checkbox" id="wild-shape-revert-check" /> Forme humaine (bonus)
       </label>
       <button type="submit">Envoyer</button>
     </form>

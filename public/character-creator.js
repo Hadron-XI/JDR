@@ -26,6 +26,15 @@ const SKILL_LABELS = {
   intimidation: "Intimidation", performance: "Représentation", persuasion: "Persuasion",
 };
 
+// Ennemi juré (Rôdeur, docs/adr/classes/ranger.md) — doublon client des 14
+// types de systems/dnd5e/favored-enemy.js#FAVORED_ENEMY_TYPES (liste stable,
+// pas de catalogue serveur dédié à exposer pour un simple libellé).
+const FAVORED_ENEMY_LABELS = {
+  aberration: "Aberration", beast: "Bête", celestial: "Céleste", construct: "Artificiel",
+  dragon: "Dragon", elemental: "Élémentaire", fey: "Fée", fiend: "Fiélon", giant: "Géant",
+  humanoid: "Humanoïde", monstrosity: "Monstruosité", ooze: "Vase", plant: "Plante", undead: "Mort-vivant",
+};
+
 // Regroupement de l'équipement de départ par catégories (voir
 // equipmentCategory.index sur chaque entrée d'equipment.json) — libellés
 // français uniquement, le regroupement lui-même réutilise directement les
@@ -80,6 +89,7 @@ let spellsData = {};
 let equipmentData = {};
 
 let chosenSkillIds = []; // compétences choisies via le(s) choose-N de la classe
+let chosenExpertiseIds = []; // Expertise (Voleur uniquement à la création)
 let selectedSpellIds = new Set();
 let selectedEquipmentIds = new Set();
 let portraitFile = null;
@@ -125,6 +135,7 @@ async function init() {
 
   els.classSelect.addEventListener("change", onClassChange);
   els.backgroundSelect.addEventListener("change", onBackgroundChange);
+  els.favoredEnemySelect.addEventListener("change", updateSubmitState);
   document.querySelectorAll('input[name="ability-method"]').forEach((r) => {
     r.addEventListener("change", () => {
       updateAbilityMethodVisibility();
@@ -150,6 +161,11 @@ function cacheElements() {
   els.classSkillChoice = document.getElementById("class-skill-choice");
   els.backgroundSelect = document.getElementById("background-select");
   els.backgroundInfo = document.getElementById("background-info");
+  els.expertiseSection = document.getElementById("expertise-section");
+  els.expertiseRemaining = document.getElementById("expertise-remaining");
+  els.expertiseList = document.getElementById("expertise-list");
+  els.favoredEnemySection = document.getElementById("favored-enemy-section");
+  els.favoredEnemySelect = document.getElementById("favored-enemy-select");
   els.abilityStandard = document.getElementById("ability-standard");
   els.abilityPointBuy = document.getElementById("ability-pointbuy");
   els.abilityBudgetLine = document.getElementById("ability-budget-line");
@@ -199,9 +215,29 @@ function currentClass() {
 function onClassChange() {
   chosenSkillIds = [];
   renderClassSkillChoice();
+  renderExpertiseChoice();
+  renderFavoredEnemyChoice();
   renderSpellSection();
   renderEquipmentList();
   updateSubmitState();
+}
+
+// --- Ennemi juré (Rôdeur uniquement à la création, docs/adr/classes/ranger.md) --
+function renderFavoredEnemyChoice() {
+  const isRanger = els.classSelect.value === "ranger";
+  els.favoredEnemySection.hidden = !isRanger;
+  if (!isRanger) return;
+  const previousValue = els.favoredEnemySelect.value;
+  els.favoredEnemySelect.innerHTML = "";
+  for (const [id, label] of Object.entries(FAVORED_ENEMY_LABELS)) {
+    const opt = document.createElement("option");
+    opt.value = id;
+    opt.textContent = label;
+    els.favoredEnemySelect.appendChild(opt);
+  }
+  if ([...els.favoredEnemySelect.options].some((o) => o.value === previousValue)) {
+    els.favoredEnemySelect.value = previousValue;
+  }
 }
 
 function renderClassSkillChoice() {
@@ -248,6 +284,67 @@ function onSkillChoiceChange(maxChoose, listEl) {
     c.disabled = !c.checked && checked.length >= maxChoose;
   }
   chosenSkillIds = [...document.querySelectorAll("#class-skill-choice input:checked")].map((c) => c.value);
+  renderExpertiseChoice();
+  updateSubmitState();
+}
+
+// --- Expertise (Voleur uniquement à la création — Barde niveaux 3/10 sont --
+// des choix de montée de niveau, hors périmètre de cet éditeur) -----------
+
+// Doublon client de systems/dnd5e/expertise.js#expertiseSlotsGrantedAtLevel
+// pour le seul cas utile ici (niveau 1) — le Barde n'a jamais Expertise à la
+// création, pas besoin de la table complète côté client.
+const EXPERTISE_SLOTS_AT_CREATION = { rogue: 2 };
+
+function expertiseSlotsAtCreation() {
+  return EXPERTISE_SLOTS_AT_CREATION[els.classSelect.value] || 0;
+}
+
+// Compétences déjà maîtrisées (background + choix de classe) — même union
+// que skillProficiencies côté serveur (server.js, POST .../characters/create).
+function masteredSkillIds() {
+  const bg = currentBackground();
+  return [...new Set([...(bg?.skillProficiencies || []), ...chosenSkillIds])];
+}
+
+function renderExpertiseChoice() {
+  const maxChoose = expertiseSlotsAtCreation();
+  els.expertiseSection.hidden = maxChoose === 0;
+  if (maxChoose === 0) {
+    chosenExpertiseIds = [];
+    updateSubmitState();
+    return;
+  }
+  const mastered = masteredSkillIds();
+  // Une compétence choisie précédemment peut ne plus être maîtrisée si le
+  // joueur a changé d'historique ou de choix de compétences de classe entre-temps.
+  chosenExpertiseIds = chosenExpertiseIds.filter((id) => mastered.includes(id));
+
+  els.expertiseList.innerHTML = "";
+  for (const skillId of mastered) {
+    const li = document.createElement("li");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = skillId;
+    checkbox.checked = chosenExpertiseIds.includes(skillId);
+    checkbox.addEventListener("change", () => onExpertiseChoiceChange(maxChoose));
+    const label = document.createElement("span");
+    label.textContent = SKILL_LABELS[skillId] || skillId;
+    li.appendChild(checkbox);
+    li.appendChild(label);
+    els.expertiseList.appendChild(li);
+  }
+  onExpertiseChoiceChange(maxChoose); // applique l'état disabled/le compteur initial
+}
+
+function onExpertiseChoiceChange(maxChoose) {
+  const checkboxes = [...els.expertiseList.querySelectorAll('input[type="checkbox"]')];
+  const checked = checkboxes.filter((c) => c.checked);
+  for (const c of checkboxes) {
+    c.disabled = !c.checked && checked.length >= maxChoose;
+  }
+  chosenExpertiseIds = checked.map((c) => c.value);
+  els.expertiseRemaining.textContent = `Choisissez ${maxChoose} compétence(s) déjà maîtrisée(s) (${chosenExpertiseIds.length}/${maxChoose}) :`;
   updateSubmitState();
 }
 
@@ -271,6 +368,7 @@ function onBackgroundChange() {
   const bg = currentBackground();
   if (!bg) {
     els.backgroundInfo.innerHTML = "";
+    renderExpertiseChoice();
     return;
   }
   const skillNames = (bg.skillProficiencies || []).map((id) => SKILL_LABELS[id] || id).join(", ");
@@ -281,6 +379,7 @@ function onBackgroundChange() {
     <p>Langues au choix : ${bg.languages || 0}</p>
     <p><span class="cc-feature-name">${bg.feature?.name || ""}</span> — ${bg.feature?.desc || ""}</p>
   `;
+  renderExpertiseChoice();
 }
 
 // --- Portrait --------------------------------------------------------------
@@ -667,8 +766,9 @@ function updateSubmitState() {
     return chosenForBlock.length === block.choose;
   });
   const spellsOk = selectedSpellIds.size <= startingSpellsKnown();
+  const expertiseOk = chosenExpertiseIds.length === expertiseSlotsAtCreation();
 
-  els.submitBtn.disabled = !(nameOk && abilityOk && equipmentOk && skillChoicesOk && spellsOk);
+  els.submitBtn.disabled = !(nameOk && abilityOk && equipmentOk && skillChoicesOk && spellsOk && expertiseOk);
 }
 
 async function onSubmit(event) {
@@ -682,6 +782,10 @@ async function onSubmit(event) {
   formData.append("abilityScoreMethod", currentAbilityMethod());
   formData.append("abilityScores", JSON.stringify(currentAbilityScores()));
   formData.append("chosenProficiencies", JSON.stringify(chosenSkillIds));
+  formData.append("expertiseChoices", JSON.stringify(chosenExpertiseIds));
+  if (els.classSelect.value === "ranger") {
+    formData.append("favoredEnemyChoice", els.favoredEnemySelect.value);
+  }
   formData.append("spellsKnown", JSON.stringify([...selectedSpellIds]));
   formData.append("equipment", JSON.stringify([...selectedEquipmentIds]));
   if (portraitFile) formData.append("portrait", portraitFile);

@@ -21,8 +21,11 @@ const {
   campaignDeathFields,
   clearDeathSaveState,
   applyHeal,
+  activateWildShape,
+  revertWildShape,
+  breakConcentration,
 } = require("./game-state");
-const { askGM, openingNarration, stripTags, resolveMonsterTurn, resolveTurnUndead, resolveHideBonusAction, resolveRageBonusAction, resolveBardicInspirationBonusAction } = require("./gm");
+const { askGM, openingNarration, stripTags, resolveMonsterTurn, resolveTurnUndead, resolveHideBonusAction, resolveRageBonusAction, resolveBardicInspirationBonusAction, resolveSecondWindBonusAction, resolveOffhandAttackBonusAction, resolveMartialArtsStrikeBonusAction, resolvePatientDefenseBonusAction, resolveStepOfTheWindBonusAction } = require("./gm");
 const mjProviders = require("./mj-providers");
 const { SCENARIOS } = require("./scenario");
 const legerSystem = require("./systems/leger");
@@ -30,6 +33,12 @@ const dnd5eSystem = require("./systems/dnd5e");
 const dnd5eData = require("./systems/dnd5e/data");
 const dnd5eRules = require("./systems/dnd5e/rules-engine");
 const dnd5eResources = require("./systems/dnd5e/resources");
+const dnd5eExpertise = require("./systems/dnd5e/expertise");
+const dnd5eFavoredEnemy = require("./systems/dnd5e/favored-enemy");
+const dnd5eMetamagic = require("./systems/dnd5e/metamagic");
+const dnd5eReactions = require("./systems/dnd5e/reactions");
+const dnd5eWildShape = require("./systems/dnd5e/wild-shape");
+const dnd5eSubclassFeatures = require("./systems/dnd5e/subclass-features");
 const { validateCharacterImport } = require("./systems/dnd5e/validate-character-import");
 const startingGold = require("./systems/dnd5e/data/starting-gold.json");
 const characterBuilder = require("./systems/dnd5e/character-builder");
@@ -173,6 +182,30 @@ app.get("/api/backgrounds", (req, res) => {
 // pas un import SRD (voir systems/dnd5e/data/invocations.json).
 app.get("/api/invocations", (_req, res) => {
   res.json(gameState.systemId === "dnd5e" ? dnd5eData.get("invocations") : {});
+});
+
+// Formes disponibles en Forme sauvage (Druide, docs/adr/classes/druid.md
+// volet 2) — contrairement aux autres catalogues ci-dessus, PAS un dump
+// intégral filtré côté client : data/monsters.json n'est jamais exposé tel
+// quel au client (spoilerait les stats des adversaires potentiels, ~1,3 Mo,
+// voir la remarque de conception docs/adr/systemes_jeu_multiples/01-*.md).
+// Réponse filtrée et allégée au niveau demandé, uniquement les champs utiles
+// à un sélecteur de forme.
+app.get("/api/wild-shape-forms", (req, res) => {
+  if (gameState.systemId !== "dnd5e") return res.json([]);
+  const level = parseInt(req.query.level, 10);
+  if (!Number.isInteger(level) || level < 1 || level > 20) {
+    return res.status(400).json({ error: "Paramètre level invalide." });
+  }
+  const forms = dnd5eWildShape.availableWildShapeForms(level).map((m) => ({
+    id: m.index,
+    name: m.name,
+    challengeRating: m.challengeRating,
+    hitPoints: m.hitPoints,
+    armorClass: m.armorClass?.[0]?.value ?? 10,
+    speed: m.speed,
+  }));
+  res.json(forms);
 });
 
 // Systèmes de jeu disponibles (contrat commun systems/*).
@@ -448,6 +481,45 @@ function atWillSpellsFor(player) {
     .map((effect) => effect.spellId);
 }
 
+// Classes qui préparent leurs sorts au jour le jour (POST /prepare-spells)
+// plutôt que d'en "apprendre" un sous-ensemble figé — voir docs/adr/classes/
+// wizard.md chantier 1. Le Magicien y figure aussi : knownSpells reste son
+// grimoire (croît via spellsLearnedAtLevel), preparedSpells en est un
+// sous-ensemble castable, distinct du grimoire complet.
+const PREPARED_SPELLS_CLASSES = new Set(["cleric", "druid", "paladin", "wizard"]);
+
+// Sorts effectivement lançables par ce joueur "aujourd'hui" — remplace la
+// lecture directe de player.knownSpells au gate de POST /action. Les classes
+// à sorts connus figés (hasFixedSpellsKnown) lancent depuis leur liste
+// complète ; les classes préparantes ne peuvent lancer que ce qu'elles ont
+// préparé, jamais tout le grimoire/toute la liste de classe d'un coup.
+function castableSpellsFor(player) {
+  if (dnd5eRules.hasFixedSpellsKnown(player.classId)) return player.knownSpells || [];
+  // Sorts signature (Magicien niveau 20, docs/adr/classes/wizard.md
+  // chantier 4) — RAW "always considered prepared", ne comptent jamais dans
+  // la limite de preparedSpellsCount ; ajoutés en plus, jamais à la place.
+  if (player.classId === "wizard") return [...(player.preparedSpells || []), ...(player.signatureSpells || [])];
+  if (PREPARED_SPELLS_CLASSES.has(player.classId)) return player.preparedSpells || [];
+  return player.knownSpells || [];
+}
+
+// Éligibilité à l'incantation rituelle (Barde/Clerc/Druide/Magicien, docs/adr/
+// classes/wizard.md chantier 2) — distincte de castableSpellsFor : le
+// Magicien peut lancer en rituel n'importe quel sort rituel de son grimoire
+// même non préparé (c'est justement l'intérêt RAW), Clerc/Druide seulement
+// s'il est actuellement préparé, Barde s'il est simplement connu (pas de
+// distinction préparé/non préparé pour cette classe). Ensorceleur/Occultiste :
+// non éligibles RAW sans talent/invocation dédiée, hors périmètre.
+function ritualEligible(player, spellId) {
+  if (player.classId === "wizard" || player.classId === "bard") {
+    return (player.knownSpells || []).includes(spellId);
+  }
+  if (player.classId === "cleric" || player.classId === "druid") {
+    return (player.preparedSpells || []).includes(spellId);
+  }
+  return false;
+}
+
 // Valide et importe un personnage (format JSON pivot, phase 2) dans une
 // campagne — crée la ligne `campaigns` au besoin, avant même que la campagne
 // soit finalisée par POST /admin/campaigns (ordre d'appel libre côté UI).
@@ -554,6 +626,49 @@ function validateSpellsKnownChoice(spellsKnown, classId) {
   return { valid: errors.length === 0, errors };
 }
 
+// Valide le choix d'Expertise à la création (Voleur niveau 1 uniquement — le
+// Barde n'a pas Expertise avant le niveau 3, jamais à la création) contre les
+// compétences déjà maîtrisées — appelée APRÈS résolution de
+// skillProficiencies (background + choix de classe), jamais avant, puisque le
+// choix d'Expertise doit en être un sous-ensemble. Voir docs/adr/classes/rogue.md.
+function validateExpertiseChoice(expertiseChoices, classId, skillProficiencies) {
+  const slotsAtCreation = dnd5eExpertise.expertiseSlotsGrantedAtLevel(classId, 1);
+  if (slotsAtCreation === 0) {
+    return (expertiseChoices || []).length > 0
+      ? { valid: false, errors: ["Cette classe n'a pas Expertise à la création."] }
+      : { valid: true, errors: [] };
+  }
+  const errors = [];
+  if (!Array.isArray(expertiseChoices) || expertiseChoices.length !== slotsAtCreation) {
+    errors.push(`Sélection de ${slotsAtCreation} compétence(s) en Expertise requise.`);
+  } else {
+    if (new Set(expertiseChoices).size !== expertiseChoices.length) {
+      errors.push("Compétences en Expertise en double.");
+    }
+    for (const id of expertiseChoices) {
+      if (!skillProficiencies.includes(id)) {
+        errors.push(`Expertise requiert une compétence déjà maîtrisée : "${id}".`);
+      }
+    }
+  }
+  return { valid: errors.length === 0, errors };
+}
+
+// Valide le choix d'ennemi juré à la création (Rôdeur niveau 1 uniquement —
+// les 2ᵉ et 3ᵉ choix arrivent en montée de niveau, POST /level-up). Voir
+// docs/adr/classes/ranger.md.
+function validateFavoredEnemyChoice(favoredEnemyChoice, classId) {
+  if (classId !== "ranger") {
+    return favoredEnemyChoice
+      ? { valid: false, errors: ["Seul le Rôdeur choisit un ennemi juré à la création."] }
+      : { valid: true, errors: [] };
+  }
+  if (!dnd5eFavoredEnemy.FAVORED_ENEMY_TYPES.includes(favoredEnemyChoice)) {
+    return { valid: false, errors: [`Type d'ennemi juré invalide : "${favoredEnemyChoice}".`] };
+  }
+  return { valid: true, errors: [] };
+}
+
 // Crée un personnage dnd5e via l'éditeur graphique (phase 4, distinct de
 // l'import JSON ci-dessus) — multipart/form-data : name, classId, backgroundId,
 // abilityScoreMethod, abilityScores/chosenProficiencies/spellsKnown/equipment
@@ -571,13 +686,14 @@ app.post("/admin/campaigns/:id/characters/create", characterPortraitUpload.singl
     return res.status(404).json({ error: "Campagne introuvable." });
   }
 
-  const { name, classId, backgroundId, abilityScoreMethod } = req.body || {};
-  let abilityScores, chosenProficiencies, spellsKnown, equipmentIds;
+  const { name, classId, backgroundId, abilityScoreMethod, favoredEnemyChoice } = req.body || {};
+  let abilityScores, chosenProficiencies, spellsKnown, equipmentIds, expertiseChoices;
   try {
     abilityScores = JSON.parse(req.body.abilityScores || "{}");
     chosenProficiencies = JSON.parse(req.body.chosenProficiencies || "[]");
     spellsKnown = JSON.parse(req.body.spellsKnown || "[]");
     equipmentIds = JSON.parse(req.body.equipment || "[]");
+    expertiseChoices = JSON.parse(req.body.expertiseChoices || "[]");
   } catch {
     cleanupUploadedFile();
     return res.status(400).json({ error: "Champs JSON invalides.", errors: ["Un des champs stringifiés (stats/compétences/sorts/équipement) n'est pas un JSON valide."] });
@@ -610,6 +726,20 @@ app.post("/admin/campaigns/:id/characters/create", characterPortraitUpload.singl
   const playerSlug = toSlug(name);
   const background = dnd5eData.get("backgrounds")[backgroundId];
   const skillProficiencies = [...new Set([...(background.skillProficiencies || []), ...chosenProficiencies])];
+  // Expertise (Voleur niveau 1 uniquement) — validée seulement maintenant,
+  // skillProficiencies devant être résolu au préalable (voir
+  // validateExpertiseChoice ci-dessus).
+  const expertiseErrors = validateExpertiseChoice(expertiseChoices, classId, skillProficiencies).errors;
+  if (expertiseErrors.length > 0) {
+    cleanupUploadedFile();
+    return res.status(400).json({ error: "Personnage invalide.", errors: expertiseErrors });
+  }
+  // Ennemi juré (Rôdeur niveau 1 uniquement) — docs/adr/classes/ranger.md.
+  const favoredEnemyErrors = validateFavoredEnemyChoice(favoredEnemyChoice, classId).errors;
+  if (favoredEnemyErrors.length > 0) {
+    cleanupUploadedFile();
+    return res.status(400).json({ error: "Personnage invalide.", errors: favoredEnemyErrors });
+  }
   // Équipement gratuit de l'historique (background.equipment, ex. outils,
   // pack, vêtements) — distinct du budget d'or dépensé sur equipmentIds
   // ci-dessous. Sans ça, un personnage créé démarre sans les outils que son
@@ -667,6 +797,8 @@ app.post("/admin/campaigns/:id/characters/create", characterPortraitUpload.singl
     source: "created",
     portraitUrl,
     skillProficiencies,
+    expertiseSkills: expertiseChoices,
+    favoredEnemies: classId === "ranger" ? [favoredEnemyChoice] : [],
   });
 
   res.json({ ok: true, playerSlug });
@@ -719,6 +851,18 @@ app.post("/admin/campaigns", (req, res) => {
       // campagne, sinon liste vide comme avant (personnage non lanceur, ou
       // sorts à choisir en jeu via la montée de niveau).
       knownSpells: pregen.spellsKnown || [],
+      // Sorts déjà préparés au démarrage (Clerc/Druide/Paladin/Magicien) —
+      // optionnel, mêmes conventions que spellsKnown ci-dessus ; sinon vide,
+      // à préparer en jeu via POST /prepare-spells.
+      preparedSpells: pregen.preparedSpells || [],
+      // Expertise (Voleur/Barde) — optionnel, même convention que
+      // preparedSpells ci-dessus (fichier de campagne écrit à la main, donc
+      // non revalidé contre skillProficiencies comme à la création).
+      expertiseSkills: pregen.expertiseSkills || [],
+      // Réactions activées au démarrage — optionnel, même convention.
+      reactionsEnabled: pregen.reactionsEnabled || [],
+      // Ennemis jurés (Rôdeur) — optionnel, même convention.
+      favoredEnemies: pregen.favoredEnemies || [],
       resources: initialResources(pregen.class, level, pregen.abilityScores),
       abilityScores: pregen.abilityScores,
       feats: [],
@@ -872,11 +1016,24 @@ function sanitizePlayersForBroadcast(players) {
         ]),
       );
     }
+    // Features de sous-classe débloquées (phase 26) — même logique que les
+    // libellés de ressources ci-dessus : calculées à la sérialisation à
+    // partir de data/levels + data/features, jamais stockées sur le joueur.
+    const subclassFeatures = rest.subclass
+      ? dnd5eSubclassFeatures.subclassFeaturesUpToLevel(rest.classId, rest.subclass, rest.level)
+      : [];
+    // Forme sauvage (Druide, docs/adr/classes/druid.md volet 7) : le nom de
+    // la forme est dérivé à la sérialisation depuis le catalogue de
+    // monstres, jamais stocké en double sur le joueur — même logique que
+    // subclassFeatures ci-dessus.
+    const wildShapeForm = rest.wildShapeForm
+      ? { monsterId: rest.wildShapeForm.monsterId, name: dnd5eData.get("monsters")[rest.wildShapeForm.monsterId]?.name }
+      : null;
     // Un choix de montée de niveau en attente doit survivre à une
     // reconnexion (rechargement de page) — annoté ici comme resources/label
     // ci-dessus plutôt que sur un canal dédié, pour circuler naturellement
     // dans chaque snapshot/hp_update sans code supplémentaire côté appelants.
-    copy[id] = { ...rest, pendingLevelUp: gameState.pendingLevelUp[id] || null };
+    copy[id] = { ...rest, subclassFeatures, wildShapeForm, pendingLevelUp: gameState.pendingLevelUp[id] || null };
   }
   return copy;
 }
@@ -1128,6 +1285,15 @@ function persistDeathState(playerId) {
     personalQuestStatus: player.personalQuestStatus,
     source: player.source,
     pendingLevelUp: gameState.pendingLevelUp[playerId] || null,
+    preparedSpells: player.preparedSpells || [],
+    expertiseSkills: player.expertiseSkills || [],
+    reactionsEnabled: player.reactionsEnabled || [],
+    favoredEnemies: player.favoredEnemies || [],
+    bonusSavingThrowProficiencies: player.bonusSavingThrowProficiencies || [],
+    knownMetamagic: player.knownMetamagic || [],
+    fiendishResilienceType: player.fiendishResilienceType || null,
+    spellMastery: player.spellMastery || null,
+    signatureSpells: player.signatureSpells || [],
     ...campaignDeathFields(player),
   });
 }
@@ -1137,7 +1303,7 @@ function persistDeathState(playerId) {
 let processing = false;
 
 app.post("/action", async (req, res) => {
-  const { player, text, spellId, slotLevel, smiteSlotLevel, layOnHands, channelDivinity, bonusAction, stunningStrike } = req.body || {};
+  const { player, text, spellId, slotLevel, ritual, smiteSlotLevel, layOnHands, channelDivinity, bonusAction, stunningStrike, wildShapeActivate, recklessAttack, countercharm, actionSurge, cleansingTouch, primevalAwareness, metamagic, hurlThroughHell } = req.body || {};
   if (!player || !text || !gameState.players[player]) {
     return res.status(400).json({ error: "Paramètres invalides" });
   }
@@ -1164,9 +1330,70 @@ app.post("/action", async (req, res) => {
 
   // Au plus un champ d'action structurée par requête (phases 7/13/14/24) —
   // combiner plusieurs mécaniques dans le même tour n'a pas de sens RAW.
-  const structuredFieldsCount = [spellId != null, smiteSlotLevel != null, layOnHands != null, channelDivinity != null, stunningStrike === true].filter(Boolean).length;
+  const structuredFieldsCount = [spellId != null, smiteSlotLevel != null, layOnHands != null, channelDivinity != null, stunningStrike === true, wildShapeActivate != null, countercharm === true, cleansingTouch != null, primevalAwareness != null].filter(Boolean).length;
   if (structuredFieldsCount > 1) {
-    return res.status(400).json({ error: "Impossible de combiner plusieurs actions structurées (sort, Châtiment Divin, Apposition des mains, Conduit Divin, Frappe étourdissante) dans la même action." });
+    return res.status(400).json({ error: "Impossible de combiner plusieurs actions structurées (sort, Châtiment Divin, Apposition des mains, Conduit Divin, Frappe étourdissante, Forme sauvage, Contre-chant, Toucher purificateur, Conscience aiguë) dans la même action." });
+  }
+
+  // Conscience aiguë (Primeval Awareness, Rôdeur niveau 3+, docs/adr/classes/
+  // ranger.md) — décompte mécaniquement l'emplacement de sort choisi (même
+  // validation qu'un sort normal), mais la RÉPONSE reste interprétative : le
+  // MJ IA répond en s'appuyant sur le contexte du scénario, sans état de
+  // monde/carte vérifiable en code (aucune position/portée modélisée).
+  let primevalAwarenessSpend = null;
+  if (primevalAwareness != null) {
+    const p = gameState.players[player];
+    if (p.classId !== "ranger" || p.level < 3) {
+      return res.status(400).json({ error: "Conscience aiguë est réservée au Rôdeur de niveau 3+." });
+    }
+    const { slotLevel: awarenessSlotLevel } = primevalAwareness;
+    const slot = p.resources?.[`spellSlot${awarenessSlotLevel}`];
+    if (!slot || slot.current <= 0) {
+      return res.status(400).json({ error: `Aucun emplacement de niveau ${awarenessSlotLevel} disponible.` });
+    }
+    primevalAwarenessSpend = { slot, slotLevel: awarenessSlotLevel };
+  }
+
+  // Toucher purificateur (Cleansing Touch, Paladin niveau 14, docs/adr/
+  // classes/paladin.md) — consomme l'action entière (mutuellement exclusif
+  // ci-dessus), met fin à un sort actif sur soi ou un allié consentant (pas
+  // de mécanique de consentement modélisée, comme Préserver la vie/Contre-chant).
+  let cleansingTouchSpend = null;
+  if (cleansingTouch != null) {
+    const p = gameState.players[player];
+    if (p.classId !== "paladin" || p.level < 14) {
+      return res.status(400).json({ error: "Le Toucher purificateur est réservé au Paladin de niveau 14+." });
+    }
+    if (!p.resources?.cleansingTouch || p.resources.cleansingTouch.current <= 0) {
+      return res.status(400).json({ error: "Aucune charge de Toucher purificateur disponible." });
+    }
+    if (!gameState.combat.active) {
+      return res.status(400).json({ error: "Le Toucher purificateur ne peut être invoqué qu'en combat." });
+    }
+    const targetParticipant = gameState.combat.participants.find((pt) => pt.id === cleansingTouch.targetId && pt.kind === "player");
+    if (!targetParticipant) {
+      return res.status(400).json({ error: "Cible invalide pour le Toucher purificateur." });
+    }
+    const effect = (targetParticipant.activeEffects || []).find((e) => e.id === cleansingTouch.effectId);
+    if (!effect) {
+      return res.status(400).json({ error: `${targetParticipant.name} ne porte aucun effet "${cleansingTouch.effectId}" à dissiper.` });
+    }
+    cleansingTouchSpend = { targetParticipant, effect };
+  }
+
+  // Contre-chant (Barde niveau 6+, docs/adr/classes/bard.md chantier F,
+  // option F2) — consomme l'action entière (mutuellement exclusif ci-dessus),
+  // aucune ressource à décompter. Pose l'avantage aux jets de sauvegarde sur
+  // tous les alliés vivants du combat (simplification F2 : toute sauvegarde,
+  // pas seulement peur/charme — voir doc), résolu plus bas après le verrou
+  // processing.
+  if (countercharm === true) {
+    if (gameState.players[player].classId !== "bard" || gameState.players[player].level < 6) {
+      return res.status(400).json({ error: "Seul un Barde de niveau 6+ peut entamer un Contre-chant." });
+    }
+    if (!gameState.combat.active) {
+      return res.status(400).json({ error: "Le Contre-chant ne peut être entamé qu'en combat." });
+    }
   }
 
   // Frappe étourdissante (Moine, phase 24) : validation seule ici, décompte
@@ -1179,6 +1406,55 @@ app.post("/action", async (req, res) => {
     const pool = gameState.players[player].resources?.ki;
     if (!pool || pool.current <= 0) {
       return res.status(400).json({ error: "Aucun point de Ki disponible." });
+    }
+  }
+
+  // Attaque téméraire (Barbare, docs/adr/classes/barbarian.md point 2) — pas
+  // une action structurée mutuellement exclusive avec les autres (pas une
+  // action bonus, pas de coût en ressource) : une simple déclaration libre au
+  // moment d'une attaque normale, aux côtés de spellId. Sans effet si combinée
+  // avec un sort (gm.js#resolvePlayerAttack l'ignore alors, !castSpell).
+  if (recklessAttack === true) {
+    const p = gameState.players[player];
+    if (p.classId !== "barbarian" || p.level < 2) {
+      return res.status(400).json({ error: "Seul un Barbare de niveau 2+ peut attaquer avec témérité." });
+    }
+  }
+
+  // Précipité en Enfer (Hurl Through Hell, Occultiste Fiélon niveau 14,
+  // docs/adr/classes/warlock.md 2d) — même registre que smiteSlotLevel/
+  // stunningStrike : déclaration libre sur une attaque, décomptée seulement
+  // sur un coup confirmé touché (voir gm.js#resolvePlayerAttack), jamais sur
+  // une attaque ratée.
+  if (hurlThroughHell === true) {
+    const p = gameState.players[player];
+    if (p.classId !== "warlock" || p.subclass !== "fiend" || p.level < 14) {
+      return res.status(400).json({ error: "Précipité en Enfer est réservé à l'Occultiste Fiélon de niveau 14+." });
+    }
+    if (!p.resources?.hurlThroughHell || p.resources.hurlThroughHell.current <= 0) {
+      return res.status(400).json({ error: "Aucune charge de Précipité en Enfer disponible." });
+    }
+  }
+
+  // Action Surge (Guerrier, docs/adr/classes/fighter.md chantier 2) — une
+  // action complète supplémentaire sur le même tour, pas une action bonus ni
+  // une action structurée mutuellement exclusive (se combine avec n'importe
+  // quelle action normale). Garde-fou RAW "une seule fois par tour même avec
+  // 2 charges" (niveau 17+) via actionSurgeUsedThisTurn, distinct du décompte
+  // de charges lui-même.
+  if (actionSurge === true) {
+    const p = gameState.players[player];
+    if (p.classId !== "fighter") {
+      return res.status(400).json({ error: "Seul un Guerrier peut utiliser Action Surge." });
+    }
+    if (!gameState.combat.active) {
+      return res.status(400).json({ error: "Action Surge ne peut être déclenchée qu'en combat." });
+    }
+    if (gameState.combat.actionSurgeUsedThisTurn) {
+      return res.status(400).json({ error: "Action Surge déjà utilisée ce tour-ci." });
+    }
+    if (!p.resources?.actionSurges || p.resources.actionSurges.current <= 0) {
+      return res.status(400).json({ error: "Aucune charge d'Action Surge disponible." });
     }
   }
 
@@ -1218,6 +1494,79 @@ app.post("/action", async (req, res) => {
         return res.status(400).json({ error: "Aucune Inspiration bardique disponible." });
       }
     }
+    // Second Wind (Guerrier, docs/adr/classes/fighter.md chantier 1) — même
+    // principe que Rage ci-dessus.
+    if (bonusAction.id === "second-wind" && (!gameState.players[player].resources?.secondWind || gameState.players[player].resources.secondWind.current <= 0)) {
+      return res.status(400).json({ error: "Second souffle déjà utilisé." });
+    }
+    // Attaque à l'arme secondaire (Combat à deux armes, docs/adr/classes/
+    // fighter.md chantier 5) : cible structurée requise, en plus du
+    // prérequis d'équipement déjà vérifié dans le registre — même principe
+    // que l'Inspiration bardique ci-dessus (seul autre champ bonus-action à
+    // porter un paramètre de ciblage), mais contre un monstre vivant du
+    // combat, pas un allié.
+    if (bonusAction.id === "offhand-attack") {
+      const offhandTarget = gameState.combat.participants.find(
+        (p) => p.id === bonusAction.targetId && p.kind === "monster" && p.hp > 0,
+      );
+      if (!offhandTarget) {
+        return res.status(400).json({ error: "Cible invalide pour l'attaque à l'arme secondaire." });
+      }
+    }
+    // Arts martiaux — frappe bonus gratuite (Moine, docs/adr/classes/monk.md
+    // point 1, bénéfice 3) : cible requise, même principe que ci-dessus,
+    // AUCUN coût en Ki (contrairement à Rafale de coups juste en dessous).
+    if (bonusAction.id === "martial-arts-strike") {
+      const strikeTarget = gameState.combat.participants.find(
+        (p) => p.id === bonusAction.targetId && p.kind === "monster" && p.hp > 0,
+      );
+      if (!strikeTarget) {
+        return res.status(400).json({ error: "Cible invalide pour la frappe à mains nues." });
+      }
+    }
+    // Rafale de coups / Défense patiente / Pas du vent (docs/adr/classes/
+    // monk.md chantier 2) — 1 Ki chacune, même principe que la ressource
+    // Rage vérifiée plus haut. Rafale de coups porte en plus une cible
+    // (comme Arts martiaux ci-dessus, Défense patiente/Pas du vent n'en ont
+    // pas besoin — ni attaque, ni ciblage RAW).
+    if (["flurry-of-blows", "patient-defense", "step-of-the-wind"].includes(bonusAction.id)) {
+      if (!gameState.players[player].resources?.ki || gameState.players[player].resources.ki.current <= 0) {
+        return res.status(400).json({ error: `Aucun point de Ki disponible pour ${bonusActionDefinition.label}.` });
+      }
+    }
+    if (bonusAction.id === "flurry-of-blows") {
+      const flurryTarget = gameState.combat.participants.find(
+        (p) => p.id === bonusAction.targetId && p.kind === "monster" && p.hp > 0,
+      );
+      if (!flurryTarget) {
+        return res.status(400).json({ error: "Cible invalide pour Rafale de coups." });
+      }
+    }
+    // Flexible Casting (Ensorceleur, docs/adr/classes/sorcerer.md chantier 1)
+    // — migré depuis POST /create-spell-slot (retirée), même logique de coût
+    // exact + sa version symétrique emplacement→points, désormais utilisables
+    // en et hors combat (RAW, action bonus).
+    if (bonusAction.id === "create-spell-slot") {
+      const p = gameState.players[player];
+      const table = dnd5eResources.levelEntry("sorcerer", p.level).classSpecific.creatingSpellSlots;
+      const entry = table.find((e) => e.spellSlotLevel === bonusAction.slotLevel);
+      if (!entry) {
+        return res.status(400).json({ error: `Impossible de créer un emplacement de niveau ${bonusAction.slotLevel} à ce niveau de personnage.` });
+      }
+      if (!p.resources.sorceryPoints || p.resources.sorceryPoints.current < entry.sorceryPointCost) {
+        return res.status(400).json({ error: "Réserve de points de sorcellerie insuffisante." });
+      }
+      if (!p.resources[`spellSlot${bonusAction.slotLevel}`]) {
+        return res.status(400).json({ error: `Emplacement de niveau ${bonusAction.slotLevel} inexistant pour ce personnage.` });
+      }
+    }
+    if (bonusAction.id === "convert-spell-slot") {
+      const p = gameState.players[player];
+      const slot = p.resources[`spellSlot${bonusAction.slotLevel}`];
+      if (!slot || slot.current <= 0) {
+        return res.status(400).json({ error: `Aucun emplacement de niveau ${bonusAction.slotLevel} disponible à convertir.` });
+      }
+    }
   }
 
   // Dépense d'un emplacement de sort (phase 7) — sélection structurée
@@ -1228,14 +1577,32 @@ app.post("/action", async (req, res) => {
   if (spellId != null) {
     const spell = dnd5eData.get("spells")[spellId];
     if (!spell) return res.status(400).json({ error: `Sort inconnu : ${spellId}` });
-    if (atWillSpellsFor(gameState.players[player]).includes(spellId)) {
+    if (ritual === true) {
+      // Incantation rituelle (docs/adr/classes/wizard.md chantier 2) —
+      // court-circuite entièrement la cascade normale (préparé/connu +
+      // emplacement) : aucun emplacement décompté, temps d'incantation
+      // allongé (narratif ici, pas de minuteur en jeu). slotLevel ignoré.
+      if (!spell.ritual) return res.status(400).json({ error: `${spell.name} n'est pas un sort rituel.` });
+      if (!ritualEligible(gameState.players[player], spellId)) {
+        return res.status(400).json({ error: `${spell.name} ne peut pas être lancé en rituel par ce personnage.` });
+      }
+      castSpell = { spell, slotLevel: spell.level, slot: null, ritual: true };
+    } else if (atWillSpellsFor(gameState.players[player]).includes(spellId)) {
       // Sort à volonté accordé par une invocation occulte (Occultiste, phase
       // 19, ex. Armure des ombres → Mage Armor) : contourne knownSpells (pas
       // forcément un sort de la liste de la classe — Mage Armor n'est même
       // pas un sort d'Occultiste) et tout emplacement, comme un cantrip.
       castSpell = { spell, slotLevel: spell.level, slot: null };
-    } else if (!(gameState.players[player].knownSpells || []).includes(spellId)) {
-      return res.status(400).json({ error: "Ce sort n'est pas connu de ce personnage." });
+    } else if (
+      // Initié à la magie (Magic Initiate, phase 20) reste castable même pour
+      // une classe préparante dont ce sort précis n'a pas été préparé — le
+      // sort est ajouté à knownSpells au choix du talent (server.js#POST
+      // /level-up) mais jamais à preparedSpells, ce n'est pas un oubli du
+      // joueur, c'est une capacité distincte du système de préparation.
+      !castableSpellsFor(gameState.players[player]).includes(spellId) &&
+      spellId !== gameState.players[player].resources?.magicInitiateCast?.spellId
+    ) {
+      return res.status(400).json({ error: "Ce sort n'est pas connu ou préparé par ce personnage." });
     } else if (spell.level === 0) {
       // Cantrip (phase 11) : pas d'emplacement à valider ni à consommer.
       castSpell = { spell, slotLevel: 0, slot: null };
@@ -1263,6 +1630,32 @@ app.post("/action", async (req, res) => {
         return res.status(400).json({ error: `Arcanum mystique de niveau ${spell.level} non disponible.` });
       }
       castSpell = { spell, slotLevel, slot };
+    } else if (
+      // Spell Mastery (Magicien niveau 18, docs/adr/classes/wizard.md
+      // chantier 3) — castable à volonté à son niveau de BASE uniquement
+      // (slotLevel === spell.level, un surclassement redevient payant en
+      // emplacement RAW, géré par le repli sur la branche générique
+      // ci-dessous si cette condition n'est pas remplie). "Tant qu'il est
+      // préparé" est déjà garanti : sans ça, la vérification castableSpellsFor
+      // plus haut aurait rejeté ce sort avant d'atteindre cette branche.
+      gameState.players[player].classId === "wizard" &&
+      gameState.players[player].spellMastery &&
+      (spellId === gameState.players[player].spellMastery.level1 || spellId === gameState.players[player].spellMastery.level2) &&
+      slotLevel === spell.level
+    ) {
+      castSpell = { spell, slotLevel, slot: null };
+    } else if (
+      // Sort signature (Magicien niveau 20, docs/adr/classes/wizard.md
+      // chantier 4) — castable à son niveau de BASE (3) via le pool de
+      // charges signatureSpellUses plutôt qu'un emplacement, tant qu'il en
+      // reste. Un surclassement ou des charges épuisées retombent sur la
+      // branche générique (emplacement de niveau 3 normal), pas d'erreur ici.
+      gameState.players[player].classId === "wizard" &&
+      (gameState.players[player].signatureSpells || []).includes(spellId) &&
+      slotLevel === 3 &&
+      (gameState.players[player].resources?.signatureSpellUses?.current ?? 0) > 0
+    ) {
+      castSpell = { spell, slotLevel, slot: gameState.players[player].resources.signatureSpellUses };
     } else {
       if (!Number.isInteger(slotLevel) || slotLevel < spell.level || slotLevel > 9) {
         return res.status(400).json({ error: `Niveau d'emplacement invalide pour ${spell.name} (minimum ${spell.level}).` });
@@ -1275,6 +1668,90 @@ app.post("/action", async (req, res) => {
     }
   }
 
+  // Métamagie (Ensorceleur, docs/adr/classes/sorcerer.md chantier 2) —
+  // structurée aux côtés de spellId (modifie un sort lancé, ne le remplace
+  // pas), pas dans le groupe mutuellement exclusif structuredFieldsCount.
+  // Coût décompté plus bas, symétriquement au décompte d'emplacement déjà
+  // fait pour castSpell (avant résolution, jamais conditionné à la réussite).
+  let metamagicSpend = null;
+  if (metamagic != null) {
+    const p = gameState.players[player];
+    if (!castSpell) {
+      return res.status(400).json({ error: "La Métamagie nécessite de lancer un sort." });
+    }
+    const def = dnd5eMetamagic.metamagicDefinition(metamagic.id);
+    if (!def) {
+      return res.status(400).json({ error: `Option de Métamagie inconnue : ${metamagic.id}` });
+    }
+    if (!(p.knownMetamagic || []).includes(metamagic.id)) {
+      return res.status(400).json({ error: `${def.label} n'est pas connue par ce personnage.` });
+    }
+    const cost = def.cost(castSpell.spell);
+    if (!p.resources?.sorceryPoints || p.resources.sorceryPoints.current < cost) {
+      return res.status(400).json({ error: "Réserve de points de sorcellerie insuffisante pour cette Métamagie." });
+    }
+    // Sort accéléré (Quickened Spell) : RAW ne fait sens que sur un sort dont
+    // le temps d'incantation normal est 1 action (raccourci en action bonus).
+    if (metamagic.id === "quickened-spell" && castSpell.spell.castingTime !== "1 action") {
+      return res.status(400).json({ error: `${castSpell.spell.name} n'a pas un temps d'incantation d'1 action — Sort accéléré n'a pas d'effet.` });
+    }
+    // Sort jumelé (Twinned Spell) : 2e cible désignée par le joueur (pas par
+    // le MJ), validée ici comme n'importe quel autre ciblage structuré.
+    if (metamagic.id === "twinned-spell") {
+      const extraTarget = gameState.combat.participants.find((pt) => pt.id === metamagic.extraTargetId && pt.kind === "monster" && pt.hp > 0);
+      if (!extraTarget) {
+        return res.status(400).json({ error: "Cible secondaire invalide pour Sort jumelé." });
+      }
+    }
+    metamagicSpend = { def, cost };
+  }
+
+  // Restriction de lancer de sort en Forme sauvage (Druide, docs/adr/classes/
+  // druid.md volet 6) — RAW aucun sort castable en forme bestiale (hors Beast
+  // Spells niveau 18, hors périmètre). La concentration déjà active n'a besoin
+  // d'aucun traitement particulier : elle vit sur gameState.players[id],
+  // indépendante de la forme — un Druide transformé qui concentrait déjà un
+  // sort le garde normalement.
+  if (castSpell && gameState.players[player].wildShapeForm) {
+    return res.status(400).json({ error: "Impossible de lancer un sort sous Forme sauvage." });
+  }
+
+  // Forme sauvage (Druide, docs/adr/classes/druid.md volets 3/5) — validation
+  // seule ici (comme les autres sous-actions structurées), résolution après
+  // le verrou processing. Fusionné dans POST /action (coûte l'action du tour,
+  // RAW) plutôt qu'une route séparée façon /rest : contrairement à
+  // /rest/POST /arcane-recovery (strictement hors combat), la Forme sauvage
+  // est utilisable en ET hors combat, un seul point d'entrée couvre les deux
+  // cas. Convention : monsterId absent/null = reprise de forme humaine (volet
+  // 5) — reprendre forme humaine reste RAW gratuit (action bonus normalement,
+  // voir bonus-actions.js "wild-shape-revert" pour ce cas-là ; ce champ
+  // structuré couvre le cas où le joueur le déclare via son action principale).
+  let wildShapeActivation = null;
+  if (wildShapeActivate != null) {
+    const p = gameState.players[player];
+    if (p.classId !== "druid") {
+      return res.status(400).json({ error: "Seul un Druide peut utiliser la Forme sauvage." });
+    }
+    const { monsterId } = wildShapeActivate;
+    if (monsterId == null) {
+      if (!p.wildShapeForm) {
+        return res.status(400).json({ error: "Pas de Forme sauvage active à quitter." });
+      }
+      wildShapeActivation = { revert: true };
+    } else {
+      if (p.wildShapeForm) {
+        return res.status(400).json({ error: "Reprenez d'abord forme humaine avant de changer de forme." });
+      }
+      if (!dnd5eWildShape.isValidWildShapeForm(monsterId, p.level)) {
+        return res.status(400).json({ error: `Forme non disponible : ${monsterId}` });
+      }
+      if (!p.resources?.wildShape || p.resources.wildShape.current <= 0) {
+        return res.status(400).json({ error: "Aucune charge de Forme sauvage disponible." });
+      }
+      wildShapeActivation = { monsterId };
+    }
+  }
+
   // Économie d'action bonus unifiée (phase 23) — un sort dont castingTime
   // vaut "1 bonus action" (Soin en mot, Faveur divine...) consomme le même
   // emplacement de tour qu'une activité du registre bonusAction (Se
@@ -1282,7 +1759,13 @@ app.post("/action", async (req, res) => {
   // jusqu'ici. Calculé ici, après castSpell, pour pouvoir croiser les deux :
   // impossible de les combiner dans la même requête, et impossible d'utiliser
   // l'un si l'autre a déjà pris l'emplacement ce tour.
-  const castSpellIsBonusAction = castSpell != null && dnd5eSystem.bonusActions.isBonusActionSpell(castSpell.spell);
+  // Sort accéléré (Quickened Spell, Ensorceleur, docs/adr/classes/sorcerer.md
+  // chantier 2) — même emplacement d'action bonus qu'un sort dont le temps
+  // d'incantation est nativement "1 bonus action" (Soin en mot...), voir
+  // isBonusActionSpell ci-dessous.
+  const castSpellIsBonusAction =
+    castSpell != null &&
+    (dnd5eSystem.bonusActions.isBonusActionSpell(castSpell.spell) || metamagic?.id === "quickened-spell");
   if (castSpellIsBonusAction && bonusAction != null) {
     return res.status(400).json({
       error: `${castSpell.spell.name} (sort à action bonus) et ${bonusActionDefinition.label} se disputent le même emplacement d'action bonus — impossible de combiner les deux dans la même action.`,
@@ -1335,7 +1818,12 @@ app.post("/action", async (req, res) => {
   // Conduit Divin (Clerc, phase 14) — validation seule ici, décompte après le
   // verrou processing. Effet de jeu réel (Renvoi des morts-vivants) laissé à
   // la phase 16 (fondation des conditions de combat), pas un oubli.
+  // Depuis docs/adr/classes/cleric.md point 3 : channelDivinity est un objet
+  // à effet choisi ({ effect: "turn-undead" } | { effect: "preserve-life",
+  // targets: [{id, amount}] }), plus un simple booléen — Préserver la vie
+  // (sous-classe Vie) partage la même ressource de charges.
   let channelDivinitySpend = null;
+  let preserveLifeSpend = null;
   if (channelDivinity != null) {
     if (gameState.players[player].classId !== "cleric") {
       return res.status(400).json({ error: "Seul un Clerc peut invoquer son Conduit Divin." });
@@ -1344,7 +1832,41 @@ app.post("/action", async (req, res) => {
     if (!pool || pool.current <= 0) {
       return res.status(400).json({ error: "Aucune charge de Conduit Divin disponible." });
     }
-    channelDivinitySpend = { pool };
+    if (!["turn-undead", "preserve-life"].includes(channelDivinity.effect)) {
+      return res.status(400).json({ error: `Effet de Conduit Divin inconnu : ${channelDivinity.effect}` });
+    }
+    if (channelDivinity.effect === "preserve-life") {
+      if (gameState.players[player].subclass !== "life") {
+        return res.status(400).json({ error: "Préserver la vie est réservé au Clerc de la sous-classe Vie." });
+      }
+      const targets = channelDivinity.targets;
+      if (!Array.isArray(targets) || targets.length === 0) {
+        return res.status(400).json({ error: "Préserver la vie requiert au moins une cible." });
+      }
+      const budget = 5 * gameState.players[player].level;
+      let total = 0;
+      const resolvedTargets = [];
+      for (const { id: targetId, amount } of targets) {
+        const target = gameState.players[targetId];
+        if (!target || !target.alive) {
+          return res.status(400).json({ error: `Cible invalide pour Préserver la vie : ${targetId}` });
+        }
+        if (!Number.isInteger(amount) || amount <= 0) {
+          return res.status(400).json({ error: `Montant de soin invalide pour ${target.name}.` });
+        }
+        const cap = Math.max(0, Math.floor(target.maxHp / 2) - target.hp);
+        if (amount > cap) {
+          return res.status(400).json({ error: `${target.name} ne peut pas recevoir plus de ${cap} PV via Préserver la vie (plafond : moitié des PV max).` });
+        }
+        total += amount;
+        resolvedTargets.push({ target, amount });
+      }
+      if (total > budget) {
+        return res.status(400).json({ error: `Préserver la vie : ${total} PV répartis dépassent le budget disponible (${budget}).` });
+      }
+      preserveLifeSpend = { targets: resolvedTargets, total };
+    }
+    channelDivinitySpend = { pool, effect: channelDivinity.effect };
   }
 
   if (processing) {
@@ -1352,6 +1874,20 @@ app.post("/action", async (req, res) => {
   }
 
   if (castSpell?.slot) castSpell.slot.current -= 1;
+  if (metamagicSpend) gameState.players[player].resources.sorceryPoints.current -= metamagicSpend.cost;
+
+  let wildShapeResult = null;
+  if (wildShapeActivation) {
+    const p = gameState.players[player];
+    if (wildShapeActivation.revert) {
+      const participant = gameState.combat.participants.find((pt) => pt.id === player);
+      revertWildShape(p, participant);
+      wildShapeResult = { reverted: true };
+    } else {
+      activateWildShape(p, wildShapeActivation.monsterId);
+      wildShapeResult = { name: dnd5eData.get("monsters")[wildShapeActivation.monsterId]?.name };
+    }
+  }
   // Économie d'action bonus (phase 23) — indépendant du décompte
   // d'emplacement de sort ci-dessus : un sort à action bonus lancé sans
   // emplacement (à volonté via une invocation occulte, castSpell.slot ===
@@ -1373,13 +1909,25 @@ app.post("/action", async (req, res) => {
 
   let channelDivinityResult = null;
   let turnUndeadNarration = "";
+  let preserveLifeResult = null;
   if (channelDivinitySpend) {
     channelDivinitySpend.pool.current -= 1;
-    channelDivinityResult = { current: channelDivinitySpend.pool.current, max: channelDivinitySpend.pool.max };
-    // Renvoi des morts-vivants (phase 16) : résolu en code dès l'invocation,
-    // jamais par le MJ — voir gm.js#resolveTurnUndead. Chaîne vide si aucun
-    // mort-vivant n'est présent dans le combat en cours.
-    turnUndeadNarration = resolveTurnUndead(gameState.players[player]);
+    channelDivinityResult = { current: channelDivinitySpend.pool.current, max: channelDivinitySpend.pool.max, effect: channelDivinitySpend.effect };
+    if (channelDivinitySpend.effect === "turn-undead") {
+      // Renvoi des morts-vivants (phase 16) : résolu en code dès l'invocation,
+      // jamais par le MJ — voir gm.js#resolveTurnUndead. Chaîne vide si aucun
+      // mort-vivant n'est présent dans le combat en cours.
+      turnUndeadNarration = resolveTurnUndead(gameState.players[player]);
+    } else if (channelDivinitySpend.effect === "preserve-life") {
+      // Préserver la vie (Clerc Vie, docs/adr/classes/cleric.md point 3) —
+      // répartition déjà validée (budget total + plafond par cible) avant le
+      // verrou processing, applyHeal réutilisé tel quel (Apposition des
+      // mains/soins de sort).
+      for (const { target, amount } of preserveLifeSpend.targets) {
+        applyHeal(target, amount);
+      }
+      preserveLifeResult = { targets: preserveLifeSpend.targets, total: preserveLifeSpend.total };
+    }
   }
 
   // Action bonus (phases 21/24) — résolue déterministiquement avant l'action
@@ -1395,7 +1943,129 @@ app.post("/action", async (req, res) => {
     } else if (bonusAction.id === "bardic-inspiration") {
       gameState.players[player].resources.bardicInspiration.current -= 1;
       bonusActionNarration = resolveBardicInspirationBonusAction(gameState.players[player], gameState.players[bonusAction.targetId]);
+    } else if (bonusAction.id === "second-wind") {
+      gameState.players[player].resources.secondWind.current -= 1;
+      bonusActionNarration = resolveSecondWindBonusAction(gameState.players[player]);
+    } else if (bonusAction.id === "offhand-attack") {
+      bonusActionNarration = resolveOffhandAttackBonusAction(gameState.players[player], bonusAction.targetId);
+    } else if (bonusAction.id === "martial-arts-strike") {
+      bonusActionNarration = resolveMartialArtsStrikeBonusAction(gameState.players[player], bonusAction.targetId, 1);
+    } else if (bonusAction.id === "flurry-of-blows") {
+      gameState.players[player].resources.ki.current -= 1;
+      bonusActionNarration = resolveMartialArtsStrikeBonusAction(gameState.players[player], bonusAction.targetId, 2);
+    } else if (bonusAction.id === "patient-defense") {
+      gameState.players[player].resources.ki.current -= 1;
+      bonusActionNarration = resolvePatientDefenseBonusAction(gameState.players[player]);
+    } else if (bonusAction.id === "step-of-the-wind") {
+      gameState.players[player].resources.ki.current -= 1;
+      bonusActionNarration = resolveStepOfTheWindBonusAction(gameState.players[player]);
+    } else if (bonusAction.id === "wild-shape-revert") {
+      // Gratuit (aucune ressource décomptée), voir bonus-actions.js.
+      const p = gameState.players[player];
+      const participant = gameState.combat.participants.find((pt) => pt.id === player);
+      revertWildShape(p, participant);
+      bonusActionNarration = `\n\n🐾 ${p.name} reprend forme humaine.`;
+    } else if (bonusAction.id === "create-spell-slot") {
+      const p = gameState.players[player];
+      const table = dnd5eResources.levelEntry("sorcerer", p.level).classSpecific.creatingSpellSlots;
+      const entry = table.find((e) => e.spellSlotLevel === bonusAction.slotLevel);
+      p.resources.sorceryPoints.current -= entry.sorceryPointCost;
+      // RAW : pas de plafond au maximum normal — un emplacement créé ainsi
+      // peut dépasser slot.max, il disparaît de toute façon au prochain
+      // repos long (/rest écrase déjà current = max sans condition).
+      p.resources[`spellSlot${bonusAction.slotLevel}`].current += 1;
+      bonusActionNarration = `\n\n✨ ${p.name} façonne un emplacement de sort de niveau ${bonusAction.slotLevel} (${entry.sorceryPointCost} points de Sorcellerie dépensés).`;
+    } else if (bonusAction.id === "convert-spell-slot") {
+      const p = gameState.players[player];
+      p.resources[`spellSlot${bonusAction.slotLevel}`].current -= 1;
+      // Symétrie assumée avec create-spell-slot : pas de plafond au maximum
+      // normal de sorceryPoints non plus (écart RAW documenté, voir
+      // docs/adr/classes/sorcerer.md chantier 1).
+      p.resources.sorceryPoints.current += bonusAction.slotLevel;
+      bonusActionNarration = `\n\n✨ ${p.name} dissout un emplacement de sort de niveau ${bonusAction.slotLevel} en ${bonusAction.slotLevel} points de Sorcellerie.`;
     }
+  }
+
+  // Attaque téméraire (Barbare, docs/adr/classes/barbarian.md point 2) — pose
+  // l'effet "avantage aux attaquants contre lui" dès la déclaration (pas
+  // seulement en cas de coup réussi, RAW), jusqu'à son prochain tour
+  // (roundsRemaining: 2, même convention que Frappe étourdissante, phase 24).
+  if (recklessAttack === true && gameState.combat.active) {
+    const recklessParticipant = gameState.combat.participants.find((pt) => pt.id === player);
+    if (recklessParticipant) {
+      recklessParticipant.activeEffects = recklessParticipant.activeEffects || [];
+      recklessParticipant.activeEffects.push({
+        id: "reckless",
+        label: "Attaque téméraire",
+        source: player,
+        roundsRemaining: 2,
+        mods: { advantageForAttackersAgainst: true },
+      });
+    }
+  }
+
+  // Contre-chant (Barde, docs/adr/classes/bard.md chantier F) — pose l'effet
+  // sur tous les participants joueurs vivants du combat (allié à portée,
+  // simplifié : pas de suivi de distance dans ce moteur, voir Béni pour le
+  // même écart assumé), y compris le Barde lui-même (RAW : "any friendly
+  // creature"). roundsRemaining: 2 = jusqu'à la fin de son prochain tour,
+  // même convention que Frappe étourdissante/Attaque téméraire.
+  let countercharmNarration = "";
+  if (countercharm === true) {
+    const alliesAffected = [];
+    for (const pt of gameState.combat.participants) {
+      if (pt.kind !== "player" || pt.hp <= 0) continue;
+      pt.activeEffects = pt.activeEffects || [];
+      pt.activeEffects.push({
+        id: "countercharm",
+        label: "Contre-chant",
+        source: player,
+        roundsRemaining: 2,
+        mods: { advantageOnSavingThrows: true },
+      });
+      alliesAffected.push(gameState.players[pt.id]?.name || pt.name);
+    }
+    countercharmNarration = `\n\n🎶 ${gameState.players[player].name} entame un Contre-chant — avantage aux jets de sauvegarde pour ${alliesAffected.join(", ")} jusqu'à la fin de son prochain tour.`;
+  }
+
+  // Action Surge (Guerrier, docs/adr/classes/fighter.md chantier 2) —
+  // décompte la charge et pose les deux flags consultés aux points d'appel
+  // d'advanceTurn() (server.js, POST /action et POST /roll) : actionSurgeActive
+  // fait sauter le prochain avancement de tour, actionSurgeUsedThisTurn
+  // empêche une 2ᵉ déclaration le même tour même avec des charges restantes.
+  let actionSurgeNarration = "";
+  if (actionSurge === true) {
+    gameState.players[player].resources.actionSurges.current -= 1;
+    gameState.combat.actionSurgeUsedThisTurn = true;
+    gameState.combat.actionSurgeActive = true;
+    actionSurgeNarration = `\n\n⚡ ${gameState.players[player].name} invoque Action Surge — une action complète supplémentaire ce tour-ci.`;
+  }
+
+  // Toucher purificateur — décompte la charge, retire l'effet désigné de
+  // TOUTES les cibles qui le portent depuis la même source (met fin au sort
+  // dans son ensemble, pas seulement sur la cible touchée — RAW, "end one
+  // spell"), puis rompt la concentration du lanceur d'origine si cet effet
+  // en faisait partie (game-state.js#breakConcentration, déjà existant).
+  let cleansingTouchNarration = "";
+  if (cleansingTouchSpend) {
+    gameState.players[player].resources.cleansingTouch.current -= 1;
+    const { targetParticipant, effect } = cleansingTouchSpend;
+    const sourcePlayer = gameState.players[effect.source];
+    for (const pt of gameState.combat.participants) {
+      pt.activeEffects = (pt.activeEffects || []).filter((e) => !(e.id === effect.id && e.source === effect.source));
+    }
+    if (sourcePlayer?.concentration?.effectRefs?.some((ref) => ref.effectId === effect.id)) {
+      breakConcentration(sourcePlayer);
+    }
+    cleansingTouchNarration = `\n\n✨ ${gameState.players[player].name} dissipe "${effect.label || effect.id}" sur ${targetParticipant.name} (Toucher purificateur).`;
+  }
+
+  // Conscience aiguë — décompte seul, aucune narration mécanique déterministe
+  // (contrairement aux autres champs structurés ci-dessus) : la réponse est
+  // entièrement déléguée au MJ IA via l'invite dédiée ajoutée à actionText
+  // plus bas, pas de résultat vérifié en code à annoncer ici.
+  if (primevalAwarenessSpend) {
+    primevalAwarenessSpend.slot.current -= 1;
   }
 
   processing = true;
@@ -1415,17 +2085,40 @@ app.post("/action", async (req, res) => {
     const combatActiveBefore = gameState.combat.active;
 
     let actionText = text;
-    if (castSpell) actionText += `\n[Sort lancé : ${castSpell.spell.name}, emplacement de niveau ${castSpell.slotLevel}]`;
+    if (castSpell) {
+      actionText += castSpell.ritual
+        ? `\n[Sort lancé en rituel : ${castSpell.spell.name} — temps d'incantation allongé, aucun emplacement dépensé]`
+        : `\n[Sort lancé : ${castSpell.spell.name}, emplacement de niveau ${castSpell.slotLevel}]`;
+    }
     if (layOnHandsResult) {
       actionText += `\n[Apposition des mains : ${layOnHandsResult.amount} PV déjà appliqués mécaniquement sur ${layOnHandsResult.targetName} — ne retague pas de PV pour cette action, le soin est déjà résolu.]`;
     }
-    if (channelDivinityResult) {
+    if (channelDivinityResult?.effect === "turn-undead") {
       actionText += turnUndeadNarration
         ? `\n[Conduit Divin invoqué — Renvoi des morts-vivants déjà résolu mécaniquement contre les morts-vivants présents, ne le retague pas.]`
         : `\n[Conduit Divin invoqué — charge décomptée, aucun effet de jeu supplémentaire à narrer mécaniquement pour l'instant.]`;
+    } else if (channelDivinityResult?.effect === "preserve-life") {
+      actionText += `\n[Conduit Divin — Préserver la vie invoqué : PV déjà restaurés mécaniquement sur les cibles désignées, ne retague pas de PV pour cette action.]`;
     }
     if (bonusActionNarration) {
       actionText += `\n[Action bonus "${bonusActionDefinition.label}" déjà résolue mécaniquement — ne retague pas de jet correspondant pour cette action.]`;
+    }
+    if (wildShapeResult) {
+      actionText += wildShapeResult.reverted
+        ? `\n[Reprend forme humaine — déjà résolu mécaniquement, ne retague pas de PV/CA.]`
+        : `\n[Forme sauvage activée : ${wildShapeResult.name} — déjà résolu mécaniquement, ne retague pas de PV/CA.]`;
+    }
+    if (countercharmNarration) {
+      actionText += `\n[Contre-chant entamé — avantage aux jets de sauvegarde des alliés déjà résolu mécaniquement, ne retague pas d'effet correspondant.]`;
+    }
+    if (actionSurgeNarration) {
+      actionText += `\n[Action Surge déclenché — décompte de charge déjà résolu mécaniquement ; le tour ne passera pas au participant suivant après cette action, une action complète supplémentaire suit immédiatement.]`;
+    }
+    if (cleansingTouchNarration) {
+      actionText += `\n[Toucher purificateur invoqué — dissipation déjà résolue mécaniquement, ne retague pas d'effet correspondant.]`;
+    }
+    if (primevalAwarenessSpend) {
+      actionText += `\n[Conscience aiguë invoquée (emplacement de niveau ${primevalAwarenessSpend.slotLevel} déjà décompté mécaniquement) — réponds UNIQUEMENT sur la PRÉSENCE ou l'ABSENCE de créatures aberrantes/célestes/dragons/élémentaires/fées/fiélonnes/mortes-vivantes dans les environs, jamais leur position ni leur nombre exact, en t'appuyant sur le contexte du scénario ci-dessus — une interprétation narrative cohérente, pas un résultat mécaniquement vérifié.]`;
     }
 
     let narration = await askGM(
@@ -1435,15 +2128,43 @@ app.post("/action", async (req, res) => {
       castSpell,
       smiteSlotLevel ?? null,
       stunningStrike === true,
+      recklessAttack === true,
+      metamagic,
+      hurlThroughHell === true,
     );
+    if (metamagicSpend && !metamagicSpend.def.wired) {
+      // Careful/Distant/Subtle Spell : décompte du coût déjà résolu ci-dessus
+      // (pool de points de sorcellerie), aucun effet mécanique tant que la
+      // brique sous-jacente (ciblage allié/portée/composants) n'existe pas —
+      // documenté explicitement dans la narration plutôt que de faire
+      // semblant, voir docs/adr/classes/sorcerer.md chantier 2.
+      narration += `\n\n✨ ${gameState.players[player].name} tisse "${metamagicSpend.def.label}" (${metamagicSpend.cost} points de Sorcellerie) — effet purement narratif, aucune mécanique supplémentaire dans ce moteur.`;
+    }
     if (layOnHandsResult) {
       narration += `\n\n✋ ${gameState.players[player].name} pose les mains sur ${layOnHandsResult.targetName} — ${layOnHandsResult.amount} PV restaurés (Apposition des mains : ${layOnHandsResult.current}/${layOnHandsResult.max} restants).`;
     }
-    if (channelDivinityResult) {
+    if (channelDivinityResult?.effect === "turn-undead") {
       narration += `\n\n✨ ${gameState.players[player].name} invoque son Conduit Divin (${channelDivinityResult.current}/${channelDivinityResult.max} charges restantes).${turnUndeadNarration}`;
+    } else if (channelDivinityResult?.effect === "preserve-life" && preserveLifeResult) {
+      const detail = preserveLifeResult.targets.map(({ target, amount }) => `${target.name} +${amount} PV (${target.hp}/${target.maxHp})`).join(", ");
+      narration += `\n\n✨ ${gameState.players[player].name} invoque Préserver la vie (${channelDivinityResult.current}/${channelDivinityResult.max} charges restantes) — ${preserveLifeResult.total} PV répartis : ${detail}.`;
     }
     if (bonusActionNarration) {
       narration += bonusActionNarration;
+    }
+    if (wildShapeResult) {
+      narration += wildShapeResult.reverted
+        ? `\n\n🐾 ${gameState.players[player].name} reprend forme humaine.`
+        : `\n\n🐾 ${gameState.players[player].name} se transforme en ${wildShapeResult.name} !`;
+    }
+    if (countercharmNarration) {
+      narration += countercharmNarration;
+    }
+    if (actionSurgeNarration) {
+      narration += actionSurgeNarration;
+    }
+    if (cleansingTouchNarration) {
+      narration += cleansingTouchNarration;
     }
     // Jet de compétence (phase 5) : le vrai jet est déjà résolu dans askGM
     // (rules-engine), ce d20 est purement cosmétique côté client (bouton de
@@ -1479,10 +2200,20 @@ app.post("/action", async (req, res) => {
     // l'avancement lui-même) ou si son action était une action gratuite.
     if (gameState.combat.active) {
       broadcast({ type: "combat_update", combat: gameState.combat });
+      // Action Surge (Guerrier, docs/adr/classes/fighter.md chantier 2) —
+      // une action complète supplémentaire sur le MÊME tour : au point où le
+      // tour aurait normalement avancé, on consomme le flag et on saute
+      // l'avancement UNE FOIS plutôt que d'avancer (voir POST /action, champ
+      // actionSurge, pour la pose du flag). Le joueur soumet alors une
+      // nouvelle POST /action qui, elle, avance normalement.
       if (combatActiveBefore && !gameState.pendingRollFor && !freeAction) {
-        advanceTurn();
-        broadcast({ type: "combat_update", combat: gameState.combat });
-        await runMonsterTurnsIfNeeded();
+        if (gameState.combat.actionSurgeActive) {
+          gameState.combat.actionSurgeActive = false;
+        } else {
+          advanceTurn();
+          broadcast({ type: "combat_update", combat: gameState.combat });
+          await runMonsterTurnsIfNeeded();
+        }
       }
     }
     if (gameState.finished) {
@@ -1609,10 +2340,18 @@ app.post("/roll", async (req, res) => {
       gameState.freeAction = false;
       if (gameState.combat.active) {
         broadcast({ type: "combat_update", combat: gameState.combat });
+        // Action Surge — même garde qu'au-dessus (POST /action) : ce bloc
+        // conclut la résolution d'un tour déclenché par une action requérant
+        // un jet de dé, potentiellement le même tour qu'une Action Surge
+        // déclarée avant que le jet ne soit demandé.
         if (combatActiveBefore && !gameState.pendingRollFor && !freeAction) {
-          advanceTurn();
-          broadcast({ type: "combat_update", combat: gameState.combat });
-          await runMonsterTurnsIfNeeded();
+          if (gameState.combat.actionSurgeActive) {
+            gameState.combat.actionSurgeActive = false;
+          } else {
+            advanceTurn();
+            broadcast({ type: "combat_update", combat: gameState.combat });
+            await runMonsterTurnsIfNeeded();
+          }
         }
       }
       if (gameState.finished) {
@@ -1670,9 +2409,28 @@ app.post("/rest", (req, res) => {
 
   if (type === "short") {
     gameState.shortRestsRemaining -= 1;
+    // Repos du chant (Song of Rest, Barde, docs/adr/classes/bard.md chantier
+    // A) — dé de soin supplémentaire pour tout allié qui récupère au moins 1
+    // PV via des dés de vie pendant ce repos. Ce moteur ne modélise pas de
+    // choix individuel de dés de vie : le soin automatique ci-dessous EST le
+    // mécanisme de dé de vie de ce jeu, donc "a dépensé un dé de vie" se
+    // traduit par "n'était pas déjà à PV max" (sinon le soin de base est un
+    // no-op). RAW s'applique au groupe entier, le Barde y compris.
+    const bard = livingPlayers.find((p) => p.classId === "bard");
+    const songOfRestDie = bard
+      ? dnd5eResources.levelEntry("bard", bard.level).classSpecific.songOfRestDie
+      : 0;
     for (const p of livingPlayers) {
+      const hpBeforeRest = p.hp;
       p.hp = Math.min(p.maxHp, p.hp + Math.ceil(p.maxHp / 2));
+      if (songOfRestDie > 0 && p.hp > hpBeforeRest) {
+        p.hp = Math.min(p.maxHp, p.hp + dnd5eRules.rollDice(`1d${songOfRestDie}`));
+      }
       if (p.hp > 0 && (p.dying || p.stable)) clearDeathSaveState(p);
+      // Rage implacable (Barbare, docs/adr/classes/barbarian.md point 4) —
+      // DD remise à 10 après un repos court OU long (RAW), sans effet pour
+      // les autres classes.
+      p.relentlessRageUsesSinceRest = 0;
       // restoredBy n'existe QUE dans la sérialisation broadcast (phase 8) —
       // jamais sur l'objet resources en mémoire, il faut le redériver ici.
       const defsByKey = Object.fromEntries(
@@ -1680,6 +2438,17 @@ app.post("/rest", (req, res) => {
       );
       for (const [key, r] of Object.entries(p.resources || {})) {
         if (defsByKey[key]?.restoredBy === "short") r.current = r.max;
+      }
+      // Sorcerous Restoration (Ensorceleur niveau 20, docs/adr/classes/
+      // sorcerer.md chantier 3) — +4 points de Sorcellerie fixes au repos
+      // court, RÉSERVÉ au niveau 20 (sorceryPoints est repassé à
+      // restoredBy: "long", donc pas déjà couvert par la boucle générique
+      // ci-dessus pour les autres niveaux — RAW strict, décision actée avec
+      // Nathan après que la house rule précédente rendait cette feature
+      // structurellement invisible).
+      if (p.classId === "sorcerer" && p.level >= 20 && p.resources?.sorceryPoints) {
+        const pool = p.resources.sorceryPoints;
+        pool.current = Math.min(pool.max, pool.current + 4);
       }
     }
     text = "🏕️ Le groupe prend un repos court.";
@@ -1697,6 +2466,8 @@ app.post("/rest", (req, res) => {
 
       p.hp = fed ? p.maxHp : Math.min(p.maxHp, p.hp + Math.ceil(p.maxHp / 2));
       if (p.hp > 0 && (p.dying || p.stable)) clearDeathSaveState(p);
+      // Rage implacable (Barbare, docs/adr/classes/barbarian.md point 4).
+      p.relentlessRageUsesSinceRest = 0;
 
       for (const [key, r] of Object.entries(p.resources || {})) {
         if (key.startsWith("spellSlot")) {
@@ -1723,50 +2494,214 @@ app.post("/rest", (req, res) => {
   res.json({ ok: true, shortRestsRemaining: gameState.shortRestsRemaining });
 });
 
-// Flexible Casting (Ensorceleur, phase 24) — conversion de points de
-// sorcellerie en emplacement de sort, calquée sur /rest (hors tour de
-// combat). Ne couvre que cette moitié de Flexible Casting (conversion en
-// emplacement) ; la Métamagie proprement dite reste hors périmètre (phase
-// 25/G, catalogue d'options à créer). Body: { player, slotLevel }.
-app.post("/create-spell-slot", (req, res) => {
+// Sorts préparés (Clerc/Druide/Paladin/Magicien, docs/adr/classes/wizard.md
+// chantier 1) — remplace intégralement player.preparedSpells (pas un ajout
+// incrémental, RAW : on repart d'une liste fraîche à chaque préparation).
+// Pour le Magicien, la sélection doit être un sous-ensemble du grimoire
+// (player.knownSpells) ; pour Clerc/Druide/Paladin, un sous-ensemble de toute
+// la liste de sorts de la classe accessible au niveau du personnage (ils
+// n'ont pas de grimoire). Calquée sur /rest (hors tour de combat). Body:
+// { player, spellIds }.
+app.post("/prepare-spells", (req, res) => {
   if (gameState.systemId !== "dnd5e") {
     return res.status(400).json({ error: "Fonctionnalité réservée au système dnd5e." });
   }
-  const { player, slotLevel } = req.body || {};
+  const { player, spellIds } = req.body || {};
   if (!player || !gameState.players[player]) {
     return res.status(400).json({ error: "Paramètres invalides" });
   }
   const p = gameState.players[player];
-  if (p.classId !== "sorcerer") {
-    return res.status(400).json({ error: "Seul un Ensorceleur peut convertir des points de sorcellerie." });
+  if (!PREPARED_SPELLS_CLASSES.has(p.classId)) {
+    return res.status(400).json({ error: "Cette classe ne prépare pas de sorts." });
   }
   if (gameState.combat.active) {
-    return res.status(400).json({ error: "Impossible en plein combat." });
+    return res.status(400).json({ error: "Impossible de préparer des sorts en plein combat." });
   }
   if (processing) {
     return res.status(429).json({ error: "Le MJ écrit déjà…" });
   }
-  const table = dnd5eResources.levelEntry("sorcerer", p.level).classSpecific.creatingSpellSlots;
-  const entry = table.find((e) => e.spellSlotLevel === slotLevel);
-  if (!entry) {
-    return res.status(400).json({ error: `Impossible de créer un emplacement de niveau ${slotLevel} à ce niveau de personnage.` });
+  if (!Array.isArray(spellIds)) {
+    return res.status(400).json({ error: "Sélection de sorts invalide." });
   }
-  const pool = p.resources.sorceryPoints;
-  if (!pool || pool.current < entry.sorceryPointCost) {
-    return res.status(400).json({ error: "Réserve de points de sorcellerie insuffisante." });
+  if (new Set(spellIds).size !== spellIds.length) {
+    return res.status(400).json({ error: "Sélection de sorts en double." });
   }
-  const slot = p.resources[`spellSlot${slotLevel}`];
-  if (!slot) {
-    return res.status(400).json({ error: `Emplacement de niveau ${slotLevel} inexistant pour ce personnage.` });
+  const maxPrepared = dnd5eRules.preparedSpellsCount(p.classId, p.level, p.abilityScores);
+  if (spellIds.length > maxPrepared) {
+    return res.status(400).json({ error: `Trop de sorts sélectionnés : ${spellIds.length} sur ${maxPrepared} autorisés.` });
   }
-  pool.current -= entry.sorceryPointCost;
-  // RAW : pas de plafond au maximum normal — un emplacement créé ainsi peut
-  // dépasser slot.max, il disparaît de toute façon au prochain repos long
-  // (/rest écrase déjà current = max sans condition, cf. plus haut).
-  slot.current += 1;
+  const spellsCatalog = dnd5eData.get("spells");
+  const maxTier = highestAccessibleSpellTier(p.classId, p.level, p.abilityScores);
+  for (const id of spellIds) {
+    const spell = spellsCatalog[id];
+    if (!spell) return res.status(400).json({ error: `Sort inconnu : ${id}` });
+    if (p.classId === "wizard") {
+      if (!(p.knownSpells || []).includes(id)) {
+        return res.status(400).json({ error: `${spell.name} n'est pas dans le grimoire de ce Magicien.` });
+      }
+    } else {
+      if (!spell.classes?.some((c) => c.index === p.classId)) {
+        return res.status(400).json({ error: `${spell.name} n'est pas accessible à cette classe.` });
+      }
+      if (spell.level > maxTier) {
+        return res.status(400).json({ error: `${spell.name} (niveau ${spell.level}) dépasse les emplacements accessibles.` });
+      }
+    }
+  }
+  p.preparedSpells = spellIds;
   broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
-  res.json({ ok: true, sorceryPoints: pool, slot });
+  res.json({ ok: true, preparedSpells: p.preparedSpells, maxPrepared });
 });
+
+// Spell Mastery (Magicien niveau 18, docs/adr/classes/wizard.md chantier 3)
+// — choix (ou échange, pas de délai de 8h suivi, voir le document source)
+// d'un sort de niveau 1 et d'un sort de niveau 2 du grimoire, castables à
+// volonté à leur niveau de base tant qu'ils restent préparés (le gate de
+// cast lui-même vit dans POST /action). Body : { player, level1, level2 }.
+app.post("/spell-mastery", (req, res) => {
+  if (gameState.systemId !== "dnd5e") {
+    return res.status(400).json({ error: "Fonctionnalité réservée au système dnd5e." });
+  }
+  const { player, level1, level2 } = req.body || {};
+  if (!player || !gameState.players[player]) {
+    return res.status(400).json({ error: "Paramètres invalides" });
+  }
+  const p = gameState.players[player];
+  if (p.classId !== "wizard" || p.level < 18) {
+    return res.status(400).json({ error: "Spell Mastery est réservé au Magicien de niveau 18+." });
+  }
+  if (gameState.combat.active) {
+    return res.status(400).json({ error: "Impossible de choisir Spell Mastery en plein combat." });
+  }
+  if (processing) {
+    return res.status(429).json({ error: "Le MJ écrit déjà…" });
+  }
+  const spellsCatalog = dnd5eData.get("spells");
+  const spell1 = spellsCatalog[level1];
+  const spell2 = spellsCatalog[level2];
+  if (!spell1 || spell1.level !== 1 || !spell1.classes?.some((c) => c.index === "wizard")) {
+    return res.status(400).json({ error: "Le premier sort doit être un sort de Magicien de niveau 1." });
+  }
+  if (!spell2 || spell2.level !== 2 || !spell2.classes?.some((c) => c.index === "wizard")) {
+    return res.status(400).json({ error: "Le second sort doit être un sort de Magicien de niveau 2." });
+  }
+  if (!(p.knownSpells || []).includes(level1) || !(p.knownSpells || []).includes(level2)) {
+    return res.status(400).json({ error: "Les deux sorts doivent faire partie du grimoire de ce Magicien." });
+  }
+  p.spellMastery = { level1, level2 };
+  broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
+  res.json({ ok: true, spellMastery: p.spellMastery });
+});
+
+// Signature Spell (Magicien niveau 20, docs/adr/classes/wizard.md chantier
+// 4) — choix (ou échange) de deux sorts de niveau 3 du grimoire, toujours
+// considérés comme préparés (voir castableSpellsFor), castables gratuitement
+// via un pool de 2 charges partagées (resources.signatureSpellUses). Body :
+// { player, spellIds: [id1, id2] }.
+app.post("/signature-spells", (req, res) => {
+  if (gameState.systemId !== "dnd5e") {
+    return res.status(400).json({ error: "Fonctionnalité réservée au système dnd5e." });
+  }
+  const { player, spellIds } = req.body || {};
+  if (!player || !gameState.players[player]) {
+    return res.status(400).json({ error: "Paramètres invalides" });
+  }
+  const p = gameState.players[player];
+  if (p.classId !== "wizard" || p.level < 20) {
+    return res.status(400).json({ error: "Les sorts signature sont réservés au Magicien de niveau 20+." });
+  }
+  if (gameState.combat.active) {
+    return res.status(400).json({ error: "Impossible de choisir ses sorts signature en plein combat." });
+  }
+  if (processing) {
+    return res.status(429).json({ error: "Le MJ écrit déjà…" });
+  }
+  if (!Array.isArray(spellIds) || spellIds.length !== 2) {
+    return res.status(400).json({ error: "Exactement deux sorts doivent être sélectionnés." });
+  }
+  if (new Set(spellIds).size !== spellIds.length) {
+    return res.status(400).json({ error: "Sélection de sorts en double." });
+  }
+  const spellsCatalog = dnd5eData.get("spells");
+  for (const id of spellIds) {
+    const spell = spellsCatalog[id];
+    if (!spell || spell.level !== 3 || !spell.classes?.some((c) => c.index === "wizard")) {
+      return res.status(400).json({ error: `${spell?.name || id} doit être un sort de Magicien de niveau 3.` });
+    }
+    if (!(p.knownSpells || []).includes(id)) {
+      return res.status(400).json({ error: `${spell.name} n'est pas dans le grimoire de ce Magicien.` });
+    }
+  }
+  p.signatureSpells = spellIds;
+  broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
+  res.json({ ok: true, signatureSpells: p.signatureSpells });
+});
+
+// Résilience infernale (Fiendish Resilience, Occultiste Fiélon niveau 10,
+// docs/adr/classes/warlock.md 2c) — choix d'un type de dégâts hors combat,
+// changeable à chaque repos court ou long (RAW), calquée sur /prepare-spells.
+// Body: { player, damageType }.
+app.post("/fiendish-resilience", (req, res) => {
+  if (gameState.systemId !== "dnd5e") {
+    return res.status(400).json({ error: "Fonctionnalité réservée au système dnd5e." });
+  }
+  const { player, damageType } = req.body || {};
+  if (!player || !gameState.players[player]) {
+    return res.status(400).json({ error: "Paramètres invalides" });
+  }
+  const p = gameState.players[player];
+  if (p.classId !== "warlock" || p.subclass !== "fiend" || p.level < 10) {
+    return res.status(400).json({ error: "Résilience infernale est réservée à l'Occultiste Fiélon de niveau 10+." });
+  }
+  if (gameState.combat.active) {
+    return res.status(400).json({ error: "Impossible de choisir un type de dégâts en plein combat." });
+  }
+  if (processing) {
+    return res.status(429).json({ error: "Le MJ écrit déjà…" });
+  }
+  if (!dnd5eData.get("damageTypes")[damageType]) {
+    return res.status(400).json({ error: `Type de dégâts invalide : ${damageType}` });
+  }
+  p.fiendishResilienceType = damageType;
+  broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
+  res.json({ ok: true, fiendishResilienceType: p.fiendishResilienceType });
+});
+
+// Réactions à cases à cocher (docs/adr/classes/rogue.md chantier
+// "Réactions") — active/désactive une réaction à l'avance, appliquée
+// automatiquement par le serveur quand son déclencheur survient (voir
+// gm.js#resolveMonsterTurn pour Esquive expéditive). Utilisable à tout
+// moment, en et hors combat — ce n'est pas une action qui consomme un tour.
+// Body: { player, reactionId, enabled }.
+app.post("/reactions", (req, res) => {
+  if (gameState.systemId !== "dnd5e") {
+    return res.status(400).json({ error: "Fonctionnalité réservée au système dnd5e." });
+  }
+  const { player, reactionId, enabled } = req.body || {};
+  if (!player || !gameState.players[player]) {
+    return res.status(400).json({ error: "Paramètres invalides" });
+  }
+  const p = gameState.players[player];
+  const definition = dnd5eReactions.reactionDefinition(reactionId);
+  if (!definition) {
+    return res.status(400).json({ error: `Réaction inconnue : ${reactionId}` });
+  }
+  if (!definition.requires(p)) {
+    return res.status(400).json({ error: `Prérequis non rempli pour ${definition.label}.` });
+  }
+  const current = new Set(p.reactionsEnabled || []);
+  if (enabled) current.add(reactionId);
+  else current.delete(reactionId);
+  p.reactionsEnabled = [...current];
+  broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
+  res.json({ ok: true, reactionsEnabled: p.reactionsEnabled });
+});
+
+// Flexible Casting (Ensorceleur) — retirée d'ici, migrée vers le registre
+// bonusAction de POST /action (docs/adr/classes/sorcerer.md chantier 1) :
+// les deux sens (create-spell-slot/convert-spell-slot) sont RAW une action
+// bonus, utilisable en et hors combat, pas une action hors-tour calquée sur
+// /rest — voir bonus-actions.js et le bloc bonusAction de POST /action.
 
 // Récupération arcanique (Magicien, phase 24) — restaure des emplacements de
 // sorts dépensés totalisant un nombre de niveaux <= resources.arcaneRecovery.current,
@@ -1820,6 +2755,54 @@ app.post("/arcane-recovery", (req, res) => {
   res.json({ ok: true, resources: p.resources });
 });
 
+// Natural Recovery (Druide Cercle de la Terre, docs/adr/classes/druid.md) —
+// calquée sur /arcane-recovery ci-dessus (même mécanique de budget de
+// niveaux cumulés), seules la classe/sous-classe et la ressource diffèrent.
+// Body: { player, slots: [{level, count}, ...] }.
+app.post("/natural-recovery", (req, res) => {
+  if (gameState.systemId !== "dnd5e") {
+    return res.status(400).json({ error: "Fonctionnalité réservée au système dnd5e." });
+  }
+  const { player, slots } = req.body || {};
+  if (!player || !gameState.players[player]) {
+    return res.status(400).json({ error: "Paramètres invalides" });
+  }
+  const p = gameState.players[player];
+  if (p.classId !== "druid" || p.subclass !== "land") {
+    return res.status(400).json({ error: "Natural Recovery est réservé au Druide du Cercle de la Terre." });
+  }
+  if (gameState.combat.active) {
+    return res.status(400).json({ error: "Impossible en plein combat." });
+  }
+  if (processing) {
+    return res.status(429).json({ error: "Le MJ écrit déjà…" });
+  }
+  if (!Array.isArray(slots) || slots.length === 0) {
+    return res.status(400).json({ error: "Aucun emplacement sélectionné." });
+  }
+  if (slots.some((s) => !Number.isInteger(s.level) || s.level < 1 || s.level >= 6 || !Number.isInteger(s.count) || s.count <= 0)) {
+    return res.status(400).json({ error: "Sélection invalide (niveaux 1-5 uniquement, quantités positives)." });
+  }
+  const totalLevels = slots.reduce((sum, s) => sum + s.level * s.count, 0);
+  const pool = p.resources.naturalRecovery;
+  if (!pool || pool.current < totalLevels) {
+    return res.status(400).json({ error: "Budget de Natural Recovery insuffisant." });
+  }
+  // Validation complète AVANT toute mutation (même pattern que /arcane-recovery).
+  for (const { level, count } of slots) {
+    const slot = p.resources[`spellSlot${level}`];
+    if (!slot || slot.current + count > slot.max) {
+      return res.status(400).json({ error: `Récupération de niveau ${level} dépasse le maximum disponible.` });
+    }
+  }
+  for (const { level, count } of slots) {
+    p.resources[`spellSlot${level}`].current += count;
+  }
+  pool.current -= totalLevels;
+  broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
+  res.json({ ok: true, resources: p.resources });
+});
+
 // --- Montée de niveau (campagnes dnd5e) -------------------------------------
 
 // Résout une montée de niveau en attente (voir game-state.js#checkLevelUp).
@@ -1836,6 +2819,10 @@ app.post("/level-up", (req, res) => {
     asiChoice,
     arcanumChoices,
     chosenInvocations,
+    expertiseChoices,
+    chosenMagicalSecrets,
+    chosenFavoredEnemy,
+    chosenMetamagic,
   } = req.body || {};
   if (!gameState.campaignId) {
     return res.status(400).json({ error: "Fonctionnalité réservée aux campagnes dnd5e." });
@@ -1887,6 +2874,82 @@ app.post("/level-up", (req, res) => {
     const validIds = (pending.availableSubclasses || []).map((s) => s.index);
     if (!chosenSubclass || !validIds.includes(chosenSubclass)) {
       return res.status(400).json({ error: "Sous-classe invalide ou manquante." });
+    }
+  }
+
+  // Expertise (Voleur niveau 6, Barde niveaux 3/10) — docs/adr/classes/rogue.md.
+  // Sous-ensemble des compétences déjà maîtrisées, disjoint de ce qui est déjà
+  // Expertise (pas un re-choix des mêmes compétences).
+  if (pending.expertiseChoiceRequired) {
+    if (!Array.isArray(expertiseChoices) || expertiseChoices.length !== pending.expertiseSlotsToChoose) {
+      return res.status(400).json({ error: `Sélection de ${pending.expertiseSlotsToChoose} compétence(s) en Expertise requise.` });
+    }
+    if (new Set(expertiseChoices).size !== expertiseChoices.length) {
+      return res.status(400).json({ error: "Compétences en Expertise en double." });
+    }
+    for (const id of expertiseChoices) {
+      if (!(player.skillProficiencies || []).includes(id)) {
+        return res.status(400).json({ error: `Expertise requiert une compétence déjà maîtrisée : "${id}".` });
+      }
+      if ((player.expertiseSkills || []).includes(id)) {
+        return res.status(400).json({ error: `"${id}" est déjà en Expertise.` });
+      }
+    }
+  }
+
+  // Ennemi juré (Favored Enemy, Rôdeur niveaux 6/14, docs/adr/classes/
+  // ranger.md) — 1 type par occurrence, parmi les 14 types SRD, jamais déjà choisi.
+  if (pending.favoredEnemyChoiceRequired) {
+    if (!dnd5eFavoredEnemy.FAVORED_ENEMY_TYPES.includes(chosenFavoredEnemy)) {
+      return res.status(400).json({ error: `Type d'ennemi juré invalide : ${chosenFavoredEnemy}` });
+    }
+    if ((player.favoredEnemies || []).includes(chosenFavoredEnemy)) {
+      return res.status(400).json({ error: `"${chosenFavoredEnemy}" est déjà un ennemi juré.` });
+    }
+  }
+
+  // Métamagie (Ensorceleur niveaux 3/10/17, docs/adr/classes/sorcerer.md
+  // chantier 2) — N options par occurrence (2 au niveau 3, 1 aux niveaux
+  // 10/17), disjointes de celles déjà connues.
+  if (pending.metamagicChoiceRequired) {
+    if (!Array.isArray(chosenMetamagic) || chosenMetamagic.length !== pending.metamagicSlotsToChoose) {
+      return res.status(400).json({ error: `Sélection de ${pending.metamagicSlotsToChoose} option(s) de Métamagie requise.` });
+    }
+    if (new Set(chosenMetamagic).size !== chosenMetamagic.length) {
+      return res.status(400).json({ error: "Options de Métamagie en double." });
+    }
+    for (const id of chosenMetamagic) {
+      if (!dnd5eMetamagic.metamagicDefinition(id)) {
+        return res.status(400).json({ error: `Option de Métamagie inconnue : ${id}` });
+      }
+      if ((player.knownMetamagic || []).includes(id)) {
+        return res.status(400).json({ error: `"${dnd5eMetamagic.metamagicDefinition(id).label}" est déjà connue.` });
+      }
+    }
+  }
+
+  // Secrets magiques (Magical Secrets, Barde niveaux 10/14/18, docs/adr/
+  // classes/bard.md chantier E) — 2 sorts dans N'IMPORTE QUELLE classe
+  // (contrairement au choix de sorts normal ci-dessus), niveau ≤ plus haut
+  // palier accessible au Barde à ce niveau, jamais déjà connu.
+  if (pending.magicalSecretsChoiceRequired) {
+    if (!Array.isArray(chosenMagicalSecrets) || chosenMagicalSecrets.length !== 2) {
+      return res.status(400).json({ error: "Sélection de 2 sorts (Secrets magiques) requise." });
+    }
+    if (new Set(chosenMagicalSecrets).size !== chosenMagicalSecrets.length) {
+      return res.status(400).json({ error: "Sélection de Secrets magiques en double." });
+    }
+    const spellsCatalog = dnd5eData.get("spells");
+    const maxTier = highestAccessibleSpellTier(player.classId, pending.toLevel, player.abilityScores);
+    for (const id of chosenMagicalSecrets) {
+      const spell = spellsCatalog[id];
+      if (!spell) return res.status(400).json({ error: `Sort inconnu : ${id}` });
+      if (spell.level > maxTier) {
+        return res.status(400).json({ error: `${spell.name} (niveau ${spell.level}) dépasse les emplacements accessibles.` });
+      }
+      if ((player.knownSpells || []).includes(id) || chosenMagicalSecrets.filter((x) => x === id).length > 1) {
+        return res.status(400).json({ error: `${spell.name} est déjà connu.` });
+      }
     }
   }
 
@@ -2053,6 +3116,12 @@ app.post("/level-up", (req, res) => {
   // stabilisé (0 PV, hors combat) — les PV gagnés le font remonter au-dessus
   // de 0, il n'a plus de raison de rester marqué comme tel.
   if (player.hp > 0 && (player.dying || player.stable)) clearDeathSaveState(player);
+  // Slippery Mind (Voleur niveau 15, docs/adr/classes/rogue.md) — maîtrise
+  // automatique aux jets de sauvegarde SAG, pas un choix joueur (RAW fixe),
+  // appliquée directement au passage de niveau plutôt que via un pending.
+  if (player.classId === "rogue" && pending.toLevel === 15) {
+    player.bonusSavingThrowProficiencies = [...new Set([...(player.bonusSavingThrowProficiencies || []), "wis"])];
+  }
   if (pending.spellChoiceRequired) {
     player.knownSpells = [...(player.knownSpells || []), ...chosenSpells];
   }
@@ -2064,6 +3133,18 @@ app.post("/level-up", (req, res) => {
   }
   if (pending.subclassChoiceRequired) {
     player.subclass = chosenSubclass;
+  }
+  if (pending.expertiseChoiceRequired) {
+    player.expertiseSkills = [...(player.expertiseSkills || []), ...expertiseChoices];
+  }
+  if (pending.magicalSecretsChoiceRequired) {
+    player.knownSpells = [...(player.knownSpells || []), ...chosenMagicalSecrets];
+  }
+  if (pending.favoredEnemyChoiceRequired) {
+    player.favoredEnemies = [...(player.favoredEnemies || []), chosenFavoredEnemy];
+  }
+  if (pending.metamagicChoiceRequired) {
+    player.knownMetamagic = [...(player.knownMetamagic || []), ...chosenMetamagic];
   }
   if (spellSwap) {
     player.knownSpells = player.knownSpells.filter((id) => id !== spellSwap.oldSpellId).concat(spellSwap.newSpellId);
@@ -2115,6 +3196,15 @@ app.post("/level-up", (req, res) => {
       personalQuestStatus: player.personalQuestStatus,
       source: player.source,
       pendingLevelUp: null,
+      preparedSpells: player.preparedSpells || [],
+      expertiseSkills: player.expertiseSkills || [],
+      reactionsEnabled: player.reactionsEnabled || [],
+      favoredEnemies: player.favoredEnemies || [],
+      bonusSavingThrowProficiencies: player.bonusSavingThrowProficiencies || [],
+      knownMetamagic: player.knownMetamagic || [],
+      fiendishResilienceType: player.fiendishResilienceType || null,
+      spellMastery: player.spellMastery || null,
+      signatureSpells: player.signatureSpells || [],
       ...campaignDeathFields(player),
     });
     db.touchCampaign(gameState.campaignId);
@@ -2639,6 +3729,15 @@ function performAutosave() {
         personalQuestStatus: p.personalQuestStatus,
         source: p.source,
         pendingLevelUp: gameState.pendingLevelUp[playerSlug] || null,
+        preparedSpells: p.preparedSpells || [],
+        expertiseSkills: p.expertiseSkills || [],
+        reactionsEnabled: p.reactionsEnabled || [],
+        favoredEnemies: p.favoredEnemies || [],
+        bonusSavingThrowProficiencies: p.bonusSavingThrowProficiencies || [],
+        knownMetamagic: p.knownMetamagic || [],
+        fiendishResilienceType: p.fiendishResilienceType || null,
+        spellMastery: p.spellMastery || null,
+        signatureSpells: p.signatureSpells || [],
         ...campaignDeathFields(p),
       });
     }

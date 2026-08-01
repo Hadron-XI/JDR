@@ -101,6 +101,24 @@ ensureColumn("campaign_characters", "invocations", "invocations TEXT");
 // Éditeur de création de personnage (docs/adr/creations-et-niveaux/).
 ensureColumn("campaign_characters", "portrait_url", "portrait_url TEXT");
 ensureColumn("campaign_characters", "skill_proficiencies", "skill_proficiencies TEXT");
+// Sorts préparés (Clerc/Druide/Paladin/Magicien) — voir docs/adr/classes/wizard.md
+// chantier 1, distinct de known_spells (sorts connus/grimoire).
+ensureColumn("campaign_characters", "prepared_spells", "prepared_spells TEXT");
+// Expertise (Voleur/Barde) — voir docs/adr/classes/rogue.md chantier "Expertise".
+ensureColumn("campaign_characters", "expertise_skills", "expertise_skills TEXT");
+// Réactions activées (Voleur — Esquive expéditive, etc.) — voir docs/adr/classes/rogue.md chantier "Réactions".
+ensureColumn("campaign_characters", "reactions_enabled", "reactions_enabled TEXT");
+// Ennemis jurés (Rôdeur) — voir docs/adr/classes/ranger.md chantier "Ennemi juré".
+ensureColumn("campaign_characters", "favored_enemies", "favored_enemies TEXT");
+// Maîtrises de sauvegarde bonus (Slippery Mind, Voleur) — voir docs/adr/classes/rogue.md.
+ensureColumn("campaign_characters", "bonus_saving_throw_proficiencies", "bonus_saving_throw_proficiencies TEXT");
+// Métamagie connue (Ensorceleur) — voir docs/adr/classes/sorcerer.md chantier 2.
+ensureColumn("campaign_characters", "known_metamagic", "known_metamagic TEXT");
+// Résilience infernale (Occultiste Fiélon) — voir docs/adr/classes/warlock.md 2c.
+ensureColumn("campaign_characters", "fiendish_resilience_type", "fiendish_resilience_type TEXT");
+// Spell Mastery / Signature Spell (Magicien niveau 18/20) — voir docs/adr/classes/wizard.md chantiers 3/4.
+ensureColumn("campaign_characters", "spell_mastery", "spell_mastery TEXT");
+ensureColumn("campaign_characters", "signature_spells", "signature_spells TEXT");
 
 // --- Sauvegardes -----------------------------------------------------------
 
@@ -234,6 +252,15 @@ function deserializeCharacterRow(row) {
     pendingLevelUp: row.pending_level_up ? JSON.parse(row.pending_level_up) : null,
     portraitUrl: row.portrait_url || null,
     skillProficiencies: JSON.parse(row.skill_proficiencies || "[]"),
+    preparedSpells: JSON.parse(row.prepared_spells || "[]"),
+    expertiseSkills: JSON.parse(row.expertise_skills || "[]"),
+    reactionsEnabled: JSON.parse(row.reactions_enabled || "[]"),
+    favoredEnemies: JSON.parse(row.favored_enemies || "[]"),
+    bonusSavingThrowProficiencies: JSON.parse(row.bonus_saving_throw_proficiencies || "[]"),
+    knownMetamagic: JSON.parse(row.known_metamagic || "[]"),
+    fiendishResilienceType: row.fiendish_resilience_type || null,
+    spellMastery: row.spell_mastery ? JSON.parse(row.spell_mastery) : null,
+    signatureSpells: JSON.parse(row.signature_spells || "[]"),
   };
 }
 
@@ -259,8 +286,8 @@ function upsertCampaignCharacter(c) {
     `INSERT INTO campaign_characters
       (id, campaign_id, player_slug, name, class, level, xp, hp_max, hp_current,
        alive, death_state, inventory, known_spells, subclass, resources, ability_scores, feats, invocations, personal_quest_status, source,
-       pending_level_up, portrait_url, skill_proficiencies, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       pending_level_up, portrait_url, skill_proficiencies, prepared_spells, expertise_skills, reactions_enabled, favored_enemies, bonus_saving_throw_proficiencies, known_metamagic, fiendish_resilience_type, spell_mastery, signature_spells, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        player_slug = excluded.player_slug, name = excluded.name, class = excluded.class,
        level = excluded.level, xp = excluded.xp, hp_max = excluded.hp_max,
@@ -270,7 +297,15 @@ function upsertCampaignCharacter(c) {
        ability_scores = excluded.ability_scores, feats = excluded.feats, invocations = excluded.invocations,
        personal_quest_status = excluded.personal_quest_status, source = excluded.source,
        pending_level_up = excluded.pending_level_up, portrait_url = excluded.portrait_url,
-       skill_proficiencies = excluded.skill_proficiencies, updated_at = excluded.updated_at`,
+       skill_proficiencies = excluded.skill_proficiencies, prepared_spells = excluded.prepared_spells,
+       expertise_skills = excluded.expertise_skills, reactions_enabled = excluded.reactions_enabled,
+       favored_enemies = excluded.favored_enemies,
+       bonus_saving_throw_proficiencies = excluded.bonus_saving_throw_proficiencies,
+       known_metamagic = excluded.known_metamagic,
+       fiendish_resilience_type = excluded.fiendish_resilience_type,
+       spell_mastery = excluded.spell_mastery,
+       signature_spells = excluded.signature_spells,
+       updated_at = excluded.updated_at`,
   ).run(
     c.id,
     c.campaignId,
@@ -295,6 +330,15 @@ function upsertCampaignCharacter(c) {
     c.pendingLevelUp ? JSON.stringify(c.pendingLevelUp) : null,
     c.portraitUrl || null,
     JSON.stringify(c.skillProficiencies || []),
+    JSON.stringify(c.preparedSpells || []),
+    JSON.stringify(c.expertiseSkills || []),
+    JSON.stringify(c.reactionsEnabled || []),
+    JSON.stringify(c.favoredEnemies || []),
+    JSON.stringify(c.bonusSavingThrowProficiencies || []),
+    JSON.stringify(c.knownMetamagic || []),
+    c.fiendishResilienceType || null,
+    c.spellMastery ? JSON.stringify(c.spellMastery) : null,
+    JSON.stringify(c.signatureSpells || []),
     now,
   );
 }

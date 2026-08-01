@@ -62,6 +62,22 @@ function setThinking(thinking) {
 // Construit/rafraîchit le panneau d'ordre d'initiative et de tour actif.
 function renderCombat(combat) {
   combatState = combat || null;
+  // Action Surge (docs/adr/classes/fighter.md chantier 2) : actionSurgeUsedThisTurn
+  // vit dans combatState, pas dans allPlayers[me] — resynchronisé à chaque
+  // combat_update (avancée de tour comprise), pas seulement à chaque hp_update.
+  populateActionSurgeCheckbox();
+  // Attaque à l'arme secondaire : la liste de cibles (monstres vivants) vit
+  // aussi dans combatState — resynchronisée pour refléter un monstre vaincu
+  // pendant le tour.
+  populateOffhandAttackSelect();
+  // Frappe bonus Arts martiaux / Rafale de coups : même besoin de
+  // resynchronisation sur la liste de monstres vivants.
+  populateMonkStrikeSelects();
+  // Toucher purificateur : la liste d'effets actifs par cible vit aussi dans
+  // combatState (activeEffects par participant).
+  populateCleansingTouchSelect();
+  // Sort jumelé : la 2e cible (monstre vivant) vit aussi dans combatState.
+  populateMetamagicTwinTargetSelect();
   if (!combatState || !combatState.active) {
     combatStatusEl.hidden = true;
     combatStatusEl.innerHTML = "";
@@ -88,9 +104,11 @@ function renderCombat(combat) {
     else if (player?.stable) statusLabel = " (stabilisé)";
     else if (player?.dying) statusLabel = " (agonisant)";
     // Effets actifs (états/conditions/buffs, phase 16) — badges courts avec
-    // durée restante en rounds, ex. "[Béni:8] [Entravé:2]".
+    // durée restante en rounds, ex. "[Béni:8] [Entravé:2]". roundsRemaining
+    // null (Rage persistante, Barbare niveau 15, docs/adr/classes/barbarian.md
+    // point 4) : sans limite de durée, affiché "∞" plutôt que "null".
     const effectsLabel = (p.activeEffects || []).length
-      ? ` ${p.activeEffects.map((e) => `[${e.label}:${e.roundsRemaining}]`).join(" ")}`
+      ? ` ${p.activeEffects.map((e) => `[${e.label}:${e.roundsRemaining === null ? "∞" : e.roundsRemaining}]`).join(" ")}`
       : "";
     const li = document.createElement("li");
     li.className = "combat-participant" + (isCurrent ? " active" : "") + (p.hp <= 0 ? " down" : "");
@@ -99,7 +117,41 @@ function renderCombat(combat) {
   }
   combatStatusEl.appendChild(list);
 
+  // --- Auras du Paladin (Serment Sacré, docs/adr/classes/paladin.md) -------
+  // Bandeau de GROUPE en lecture seule (les auras concernent tout le monde,
+  // pas seulement le Paladin), pas un panneau de fiche personnelle — dérivé
+  // ici côté client à partir de combatState/allPlayers déjà disponibles
+  // (même doublon de logique d'affichage que DND5E_REACTIONS/DND5E_PREPARED_CLASSES) ;
+  // l'effet mécanique réel reste entièrement calculé côté serveur
+  // (gm.js#auraOfProtectionBonusFor/auraBlockingCondition), ce bandeau
+  // n'influence jamais la résolution.
+  const auras = activePaladinAuras();
+  if (auras.length > 0) {
+    const auraBar = document.createElement("p");
+    auraBar.className = "combat-auras";
+    auraBar.textContent = "🛡️ " + auras.map((a) => `${a.label} (${a.paladinName})`).join(" · ");
+    combatStatusEl.appendChild(auraBar);
+  }
+
   updateActionFormState();
+}
+
+// Doublon d'affichage de gm.js#auraOfProtectionBonusFor/auraBlockingCondition
+// (docs/adr/classes/paladin.md) — lecture seule, l'effet mécanique réel est
+// entièrement calculé côté serveur quel que soit ce que ce bandeau affiche.
+function activePaladinAuras() {
+  if (!combatState?.active) return [];
+  const auras = [];
+  for (const participant of combatState.participants) {
+    const pl = allPlayers[participant.id];
+    if (pl?.classId !== "paladin") continue;
+    const conscious = pl.alive && participant.hp > 0 && !pl.dying;
+    if (!conscious) continue;
+    if (pl.level >= 6) auras.push({ label: "Aura de protection", paladinName: pl.name });
+    if (pl.level >= 10) auras.push({ label: "Aura de courage", paladinName: pl.name });
+    if (pl.subclass === "devotion" && pl.level >= 7) auras.push({ label: "Aura de dévotion", paladinName: pl.name });
+  }
+  return auras;
 }
 
 function appendEntry({ kind, speaker, text, color }) {
@@ -180,8 +232,22 @@ function renderPlayers(players) {
   // rafraîchis indépendamment.
   populateSmiteSelect();
   populateLayOnHandsSelect();
-  populateChannelDivinityCheckbox();
+  populateChannelDivinitySelect();
   populateHideBonusActionCheckbox();
+  populateSecondWindCheckbox();
+  populateActionSurgeCheckbox();
+  populateOffhandAttackSelect();
+  populateMonkStrikeSelects();
+  populateMonkNoTargetBonusActions();
+  populateRecklessAttackCheckbox();
+  populateHurlThroughHellCheckbox();
+  populateBardicInspirationSelect();
+  populateCountercharmCheckbox();
+  populateWildShapeSelect();
+  populateCleansingTouchSelect();
+  populatePrimevalAwarenessSelect();
+  populateMetamagicSelect();
+  populateFlexibleCastingSelects();
 }
 
 function buildPlayerCard(id, p) {
@@ -252,8 +318,22 @@ function updateHP(players) {
   // ressource n'est jamais consommée.
   populateSmiteSelect();
   populateLayOnHandsSelect();
-  populateChannelDivinityCheckbox();
+  populateChannelDivinitySelect();
   populateHideBonusActionCheckbox();
+  populateSecondWindCheckbox();
+  populateActionSurgeCheckbox();
+  populateOffhandAttackSelect();
+  populateMonkStrikeSelects();
+  populateMonkNoTargetBonusActions();
+  populateRecklessAttackCheckbox();
+  populateHurlThroughHellCheckbox();
+  populateBardicInspirationSelect();
+  populateCountercharmCheckbox();
+  populateWildShapeSelect();
+  populateCleansingTouchSelect();
+  populatePrimevalAwarenessSelect();
+  populateMetamagicSelect();
+  populateFlexibleCastingSelects();
   updateActionFormState();
 }
 
@@ -488,9 +568,13 @@ form.addEventListener("submit", async (e) => {
 
   const spellId = spellSelect.value || undefined;
   const selectedSpell = spellId ? spellCatalog[spellId] : null;
+  // Incantation rituelle (docs/adr/classes/wizard.md chantier 2) : aucun
+  // emplacement à envoyer, même pour un sort de niveau ≥ 1 (voir la case
+  // "Rituel", visible seulement si le sort sélectionné le permet).
+  const ritual = spellId && !ritualCastLabel.hidden && ritualCastCheck.checked ? true : undefined;
   // Un cantrip n'a pas d'emplacement à envoyer (slotSelect est désactivé et
   // vide pour lui, voir updateSlotSelect) — seul un sort de niveau ≥ 1 en a un.
-  const slotLevel = selectedSpell && selectedSpell.level >= 1 ? parseInt(slotSelect.value, 10) : undefined;
+  const slotLevel = selectedSpell && selectedSpell.level >= 1 && !ritual ? parseInt(slotSelect.value, 10) : undefined;
   // Châtiment Divin / Apposition des mains / Conduit Divin : mutuellement
   // exclusifs entre eux et avec spellId (déjà désélectionnés côté UI, voir
   // clearStructuredActionFields — garde défensive ici, cohérente avec le rejet
@@ -499,11 +583,109 @@ form.addEventListener("submit", async (e) => {
   const lohTargetId = !spellId && !smiteSlotLevel && lohTargetSelect.value ? lohTargetSelect.value : undefined;
   const lohAmount = lohTargetId && lohAmountInput.value ? parseInt(lohAmountInput.value, 10) : undefined;
   const layOnHands = lohTargetId && lohAmount ? { targetId: lohTargetId, amount: lohAmount } : undefined;
-  const channelDivinity =
-    !spellId && !smiteSlotLevel && !layOnHands && channelDivinityCheck.checked ? true : undefined;
+  const channelDivinityEffect =
+    !spellId && !smiteSlotLevel && !layOnHands && channelDivinitySelect.value ? channelDivinitySelect.value : "";
+  let channelDivinity;
+  if (channelDivinityEffect === "turn-undead") {
+    channelDivinity = { effect: "turn-undead" };
+  } else if (channelDivinityEffect === "preserve-life") {
+    const preserveLifeTargetId = preserveLifeTargetSelect.value;
+    const preserveLifeAmount = preserveLifeAmountInput.value ? parseInt(preserveLifeAmountInput.value, 10) : undefined;
+    channelDivinity =
+      preserveLifeTargetId && preserveLifeAmount
+        ? { effect: "preserve-life", targets: [{ id: preserveLifeTargetId, amount: preserveLifeAmount }] }
+        : undefined;
+  }
+  // Forme sauvage (docs/adr/classes/druid.md) : consomme l'action, donc
+  // mutuellement exclusive avec les champs ci-dessus (déjà désélectionnés
+  // côté UI, voir clearStructuredActionFields — garde défensive ici).
+  const wildShapeMonsterId =
+    !spellId && !smiteSlotLevel && !layOnHands && !channelDivinity && wildShapeSelect.value
+      ? wildShapeSelect.value
+      : undefined;
+  const wildShapeActivate = wildShapeMonsterId ? { monsterId: wildShapeMonsterId } : undefined;
+  // Contre-chant (docs/adr/classes/bard.md chantier F) : même groupe
+  // mutuellement exclusif que ci-dessus (consomme l'action).
+  const countercharm =
+    !spellId && !smiteSlotLevel && !layOnHands && !channelDivinity && !wildShapeActivate && countercharmCheck.checked
+      ? true
+      : undefined;
+  // Toucher purificateur (Paladin, docs/adr/classes/paladin.md) : même
+  // groupe mutuellement exclusif (consomme l'action).
+  const cleansingTouch =
+    !spellId &&
+    !smiteSlotLevel &&
+    !layOnHands &&
+    !channelDivinity &&
+    !wildShapeActivate &&
+    !countercharm &&
+    cleansingTouchTargetSelect.value &&
+    cleansingTouchEffectSelect.value
+      ? { targetId: cleansingTouchTargetSelect.value, effectId: cleansingTouchEffectSelect.value }
+      : undefined;
+  // Conscience aiguë (Rôdeur, docs/adr/classes/ranger.md) : même groupe
+  // mutuellement exclusif (consomme l'action).
+  const primevalAwareness =
+    !spellId &&
+    !smiteSlotLevel &&
+    !layOnHands &&
+    !channelDivinity &&
+    !wildShapeActivate &&
+    !countercharm &&
+    !cleansingTouch &&
+    primevalAwarenessSelect.value
+      ? { slotLevel: parseInt(primevalAwarenessSelect.value, 10) }
+      : undefined;
+  // Métamagie (Ensorceleur, docs/adr/classes/sorcerer.md chantier 2) : rides
+  // aux côtés de spellId, PAS dans le groupe mutuellement exclusif ci-dessus
+  // (modifie le sort lancé, ne le remplace pas) — nécessite spellId présent
+  // (revalidé côté serveur).
+  const metamagic =
+    spellId && metamagicSelect.value
+      ? metamagicSelect.value === "twinned-spell" && metamagicTwinTargetSelect.value
+        ? { id: metamagicSelect.value, extraTargetId: metamagicTwinTargetSelect.value }
+        : metamagicSelect.value === "twinned-spell"
+          ? undefined // Sort jumelé nécessite une 2e cible choisie
+          : { id: metamagicSelect.value }
+      : undefined;
   // Action bonus (phase 21) : indépendante du groupe mutuellement exclusif
-  // ci-dessus, peut se combiner avec n'importe laquelle d'entre elles.
-  const bonusAction = hideBonusActionCheck.checked ? { id: "hide" } : undefined;
+  // ci-dessus, peut se combiner avec n'importe laquelle d'entre elles. "Se
+  // cacher" et "Reprendre forme humaine" ne sont jamais simultanément
+  // proposés (classes différentes), mais restent écrits en chaîne exclusive
+  // par cohérence avec l'unique emplacement d'action bonus par tour.
+  const bonusAction = hideBonusActionCheck.checked
+    ? { id: "hide" }
+    : wildShapeRevertCheck.checked
+      ? { id: "wild-shape-revert" }
+      : bardicInspirationSelect.value
+        ? { id: "bardic-inspiration", targetId: bardicInspirationSelect.value }
+        : secondWindCheck.checked
+          ? { id: "second-wind" }
+          : offhandAttackSelect.value
+            ? { id: "offhand-attack", targetId: offhandAttackSelect.value }
+            : martialArtsStrikeSelect.value
+              ? { id: "martial-arts-strike", targetId: martialArtsStrikeSelect.value }
+              : flurryOfBlowsSelect.value
+                ? { id: "flurry-of-blows", targetId: flurryOfBlowsSelect.value }
+                : patientDefenseCheck.checked
+                  ? { id: "patient-defense" }
+                  : stepOfTheWindCheck.checked
+                    ? { id: "step-of-the-wind" }
+                    : createSpellSlotSelect.value
+                      ? { id: "create-spell-slot", slotLevel: parseInt(createSpellSlotSelect.value, 10) }
+                      : convertSpellSlotSelect.value
+                        ? { id: "convert-spell-slot", slotLevel: parseInt(convertSpellSlotSelect.value, 10) }
+                        : undefined;
+  // Attaque téméraire (Barbare, docs/adr/classes/barbarian.md point 2) : pas
+  // une action bonus, une déclaration libre — se combine avec n'importe
+  // quelle attaque normale (aucun sort/action structurée requis).
+  const recklessAttack = recklessAttackCheck.checked ? true : undefined;
+  // Précipité en Enfer (docs/adr/classes/warlock.md 2d) : même principe.
+  const hurlThroughHell = hurlThroughHellCheck.checked ? true : undefined;
+  // Action Surge (Guerrier, docs/adr/classes/fighter.md chantier 2) : même
+  // principe qu'Attaque téméraire — déclaration libre, se combine avec
+  // n'importe quelle action de ce tour.
+  const actionSurge = actionSurgeCheck.checked ? true : undefined;
 
   input.value = "";
   submitBtn.disabled = true;
@@ -512,7 +694,7 @@ form.addEventListener("submit", async (e) => {
     const res = await fetch("/action", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ player: PLAYER_ID, text, spellId, slotLevel, smiteSlotLevel, layOnHands, channelDivinity, bonusAction }),
+      body: JSON.stringify({ player: PLAYER_ID, text, spellId, slotLevel, ritual, smiteSlotLevel, layOnHands, channelDivinity, bonusAction, wildShapeActivate, recklessAttack, countercharm, actionSurge, cleansingTouch, primevalAwareness, metamagic, hurlThroughHell }),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -523,8 +705,43 @@ form.addEventListener("submit", async (e) => {
       smiteSelect.value = "";
       lohTargetSelect.value = "";
       lohAmountInput.value = "";
-      channelDivinityCheck.checked = false;
+      channelDivinitySelect.value = "";
+      preserveLifeTargetSelect.value = "";
+      preserveLifeAmountInput.value = "";
+      preserveLifeTargetSelect.hidden = true;
+      preserveLifeAmountInput.hidden = true;
       hideBonusActionCheck.checked = false;
+      wildShapeSelect.value = "";
+      wildShapeRevertCheck.checked = false;
+      recklessAttackCheck.checked = false;
+      hurlThroughHellCheck.checked = false;
+      bardicInspirationSelect.value = "";
+      countercharmCheck.checked = false;
+      secondWindCheck.checked = false;
+      actionSurgeCheck.checked = false;
+      offhandAttackSelect.value = "";
+      martialArtsStrikeSelect.value = "";
+      flurryOfBlowsSelect.value = "";
+      patientDefenseCheck.checked = false;
+      stepOfTheWindCheck.checked = false;
+      cleansingTouchTargetSelect.value = "";
+      populateCleansingTouchEffectSelect();
+      primevalAwarenessSelect.value = "";
+      metamagicSelect.value = "";
+      metamagicTwinTargetSelect.value = "";
+      createSpellSlotSelect.value = "";
+      convertSpellSlotSelect.value = "";
+      populateWildShapeSelect();
+      populateBardicInspirationSelect();
+      populateSecondWindCheckbox();
+      populateActionSurgeCheckbox();
+      populateOffhandAttackSelect();
+      populateMonkStrikeSelects();
+      populateMonkNoTargetBonusActions();
+      populateCleansingTouchSelect();
+      populatePrimevalAwarenessSelect();
+      populateMetamagicSelect();
+      populateFlexibleCastingSelects();
     }
   } catch {
     appendSystem("⚠️ Impossible d'envoyer l'action.");
@@ -660,6 +877,57 @@ function dnd5eProficiencyBonus(level) {
   return 2 + Math.floor((Math.max(1, level) - 1) / 4);
 }
 
+// Classes qui préparent leurs sorts (POST /prepare-spells) plutôt que d'en
+// connaître un sous-ensemble figé — doublon client de
+// server.js#PREPARED_SPELLS_CLASSES, voir docs/adr/classes/wizard.md
+// chantier 1.
+const DND5E_PREPARED_CLASSES = new Set(["cleric", "druid", "paladin", "wizard"]);
+
+// Réactions à cases à cocher, doublon client de
+// systems/dnd5e/reactions.js#REACTION_DEFINITIONS — voir docs/adr/classes/rogue.md
+// chantier "Réactions". Le prérequis fait foi côté serveur (POST /reactions) ;
+// ce doublon ne sert qu'à décider quelles cases afficher.
+const DND5E_REACTIONS = [
+  { id: "uncanny-dodge", label: "Esquive expéditive", eligible: (me) => me.classId === "rogue" && me.level >= 5 },
+  {
+    id: "indomitable",
+    label: "Indomptable",
+    eligible: (me) => me.classId === "fighter" && (me.resources?.indomitable?.current ?? 0) > 0,
+  },
+  {
+    id: "protection",
+    label: "Protection",
+    eligible: (me) => me.classId === "fighter" && (me.feats || []).includes("protection"),
+  },
+  {
+    id: "deflect-missiles",
+    label: "Déviation de projectiles",
+    eligible: (me) => me.classId === "monk" && me.level >= 3,
+  },
+  {
+    id: "stroke-of-luck",
+    label: "Coup de chance",
+    eligible: (me) => me.classId === "rogue" && me.level >= 20,
+  },
+  {
+    id: "dark-ones-own-luck",
+    label: "Chance du Sombre Mécène",
+    eligible: (me) => me.classId === "warlock" && me.subclass === "fiend" && me.level >= 6,
+  },
+];
+
+// Nombre de sorts préparés, doublon d'affichage de
+// dnd5eRules.preparedSpellsCount (systems/dnd5e/rules-engine.js) — même
+// registre que dnd5eProficiencyBonus ci-dessus.
+const PREPARED_SPELLS_ABILITY_BY_CLASS = { cleric: "wis", druid: "wis", paladin: "cha", wizard: "int" };
+function preparedSpellsCountClient(classId, level, abilityScores) {
+  const abilityKey = PREPARED_SPELLS_ABILITY_BY_CLASS[classId];
+  if (!abilityKey) return 0;
+  const mod = abilityModifier(abilityScores[abilityKey]);
+  const base = classId === "paladin" ? mod + Math.floor(level / 2) : mod + level;
+  return Math.max(1, base);
+}
+
 // Liste des 18 compétences SRD et leur caractéristique associée (voir
 // systems/dnd5e/data/skills.json). Le bonus de maîtrise n'est ajouté que si
 // la compétence figure dans me.skillProficiencies (phase 4/5, éditeur de
@@ -685,6 +953,34 @@ const DND5E_SKILLS = [
   { id: "performance", name: "Représentation", ability: "cha" },
   { id: "persuasion", name: "Persuasion", ability: "cha" },
 ];
+
+// Ennemi juré (Rôdeur, docs/adr/classes/ranger.md) — doublon client des 14
+// types de systems/dnd5e/favored-enemy.js#FAVORED_ENEMY_TYPES, même principe
+// que character-creator.js#FAVORED_ENEMY_LABELS.
+const FAVORED_ENEMY_LABELS = {
+  aberration: "Aberration", beast: "Bête", celestial: "Céleste", construct: "Artificiel",
+  dragon: "Dragon", elemental: "Élémentaire", fey: "Fée", fiend: "Fiélon", giant: "Géant",
+  humanoid: "Humanoïde", monstrosity: "Monstruosité", ooze: "Vase", plant: "Plante", undead: "Mort-vivant",
+};
+
+// Métamagie (Ensorceleur, docs/adr/classes/sorcerer.md chantier 2) — doublon
+// client de systems/dnd5e/metamagic.js#METAMAGIC_OPTIONS (libellés seulement,
+// le serveur reste seul juge de la connaissance/du coût réel).
+const METAMAGIC_LABELS = {
+  "careful-spell": "Sort prudent", "distant-spell": "Sort distant", "empowered-spell": "Sort amplifié",
+  "extended-spell": "Sort prolongé", "heightened-spell": "Sort intensifié", "quickened-spell": "Sort accéléré",
+  "subtle-spell": "Sort discret", "twinned-spell": "Sort jumelé",
+};
+
+// Types de dégâts SRD, doublon client de systems/dnd5e/data/damage-types.json
+// (libellés seulement) — sert uniquement au sélecteur de Résilience infernale
+// (Occultiste Fiélon, docs/adr/classes/warlock.md 2c) ; le serveur reste seul
+// juge de la validité (POST /fiendish-resilience).
+const DND5E_DAMAGE_TYPE_LABELS = {
+  acid: "Acide", bludgeoning: "Contondant", cold: "Froid", fire: "Feu", force: "Force",
+  lightning: "Foudre", necrotic: "Nécrotique", piercing: "Perforant", poison: "Poison",
+  psychic: "Psychique", radiant: "Radiant", slashing: "Tranchant", thunder: "Tonnerre",
+};
 
 function renderSheet() {
   sheetContent.innerHTML = "";
@@ -720,7 +1016,10 @@ function renderSheet() {
 
   const hpBlock = document.createElement("div");
   hpBlock.className = "sheet-block";
-  hpBlock.innerHTML = `<h4>Points de vie</h4><p>${Math.max(0, me.hp)} / ${me.maxHp}</p>`;
+  // PV temporaires (Occultiste Fiélon, docs/adr/classes/warlock.md 2a) —
+  // pool distinct des PV réels, affiché en plus sans jamais s'y additionner.
+  const tempHpLabel = me.tempHp > 0 ? ` (+${me.tempHp} temp.)` : "";
+  hpBlock.innerHTML = `<h4>Points de vie</h4><p>${Math.max(0, me.hp)} / ${me.maxHp}${tempHpLabel}</p>`;
   sheetContent.appendChild(hpBlock);
 
   const abilBlock = document.createElement("div");
@@ -745,13 +1044,46 @@ function renderSheet() {
   for (const skill of DND5E_SKILLS) {
     const score = me.abilityScores[skill.ability];
     const proficient = (me.skillProficiencies || []).includes(skill.id);
-    const modifier = abilityModifier(score) + (proficient ? dnd5eProficiencyBonus(me.level) : 0);
+    // Expertise (Voleur/Barde, docs/adr/classes/rogue.md) : double le bonus
+    // de maîtrise plutôt que de l'ajouter deux fois — même règle que
+    // rules-engine.js#resolveSkillCheck.
+    const expert = proficient && (me.expertiseSkills || []).includes(skill.id);
+    const modifier = abilityModifier(score) + (expert ? 2 : proficient ? 1 : 0) * dnd5eProficiencyBonus(me.level);
+    const marker = expert ? "◆ " : proficient ? "● " : "";
     const li = document.createElement("li");
-    li.innerHTML = `<span>${proficient ? "● " : ""}${skill.name} <i>(${DND5E_ABILITY_LABELS[skill.ability]})</i></span><b>${fmtModifier(modifier)}</b>`;
+    li.innerHTML = `<span>${marker}${skill.name} <i>(${DND5E_ABILITY_LABELS[skill.ability]})</i></span><b>${fmtModifier(modifier)}</b>`;
     skillList.appendChild(li);
   }
   skillBlock.appendChild(skillList);
   sheetContent.appendChild(skillBlock);
+
+  // Ennemis jurés (Rôdeur, docs/adr/classes/ranger.md) — lecture seule,
+  // même registre d'affichage que les capacités de sous-classe ci-dessous.
+  if ((me.favoredEnemies || []).length > 0) {
+    const favoredEnemyBlock = document.createElement("div");
+    favoredEnemyBlock.className = "sheet-block";
+    const labels = me.favoredEnemies.map((id) => FAVORED_ENEMY_LABELS[id] || id).join(", ");
+    favoredEnemyBlock.innerHTML = `<h4>Ennemis jurés</h4><p>${labels}</p>`;
+    sheetContent.appendChild(favoredEnemyBlock);
+  }
+
+  // --- Capacités de sous-classe débloquées (phase 26) — texte SRD en
+  // lecture seule, calculé côté serveur (subclassFeaturesUpToLevel) et
+  // envoyé dans chaque snapshot joueur ; aucune mécanique n'y est câblée.
+  if ((me.subclassFeatures || []).length > 0) {
+    const subclassBlock = document.createElement("div");
+    subclassBlock.className = "sheet-block";
+    subclassBlock.innerHTML = "<h4>Capacités de sous-classe</h4>";
+    const list = document.createElement("ul");
+    list.className = "sheet-subclass-features";
+    for (const f of me.subclassFeatures) {
+      const li = document.createElement("li");
+      li.innerHTML = `<b>${f.name}</b><p>${f.desc.join(" ")}</p>`;
+      list.appendChild(li);
+    }
+    subclassBlock.appendChild(list);
+    sheetContent.appendChild(subclassBlock);
+  }
 
   // --- Ressources de classe (Rage, Ki, Conduit Divin...) — hors emplacements
   // de sorts, et uniquement les entrées débloquées (max > 0 : les ressources
@@ -776,6 +1108,268 @@ function renderSheet() {
     }
     resBlock.appendChild(list);
     sheetContent.appendChild(resBlock);
+  }
+
+  // --- Réactions (Voleur — Esquive expéditive, docs/adr/classes/rogue.md
+  // chantier "Réactions") — panneau à cases à cocher : le joueur active/
+  // désactive à l'avance, le serveur applique automatiquement le déclencheur
+  // quand il survient (voir gm.js#resolveMonsterTurn). Le catalogue de
+  // définitions n'a pas besoin d'être exposé côté client au-delà de ce qui
+  // est déjà dans `me` — même logique que les autres blocs conditionnels de
+  // la fiche (Conduit Divin, Se cacher...).
+  const eligibleReactions = DND5E_REACTIONS.filter((r) => r.eligible(me));
+  if (eligibleReactions.length > 0) {
+    const reactBlock = document.createElement("div");
+    reactBlock.className = "sheet-block";
+    reactBlock.innerHTML = "<h4>Réactions</h4>";
+    const list = document.createElement("ul");
+    list.className = "sheet-skills";
+    for (const r of eligibleReactions) {
+      const li = document.createElement("li");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = (me.reactionsEnabled || []).includes(r.id);
+      checkbox.addEventListener("change", async () => {
+        const desired = checkbox.checked;
+        checkbox.disabled = true;
+        try {
+          const res = await fetch("/reactions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ player: PLAYER_ID, reactionId: r.id, enabled: desired }),
+          });
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            appendSystem(`⚠️ ${data.error || "Réaction refusée."}`);
+            checkbox.checked = !desired;
+          }
+        } catch {
+          appendSystem("⚠️ Impossible de mettre à jour la réaction.");
+          checkbox.checked = !desired;
+        } finally {
+          checkbox.disabled = false;
+        }
+      });
+      const label = document.createElement("label");
+      label.textContent = r.label;
+      li.appendChild(checkbox);
+      li.appendChild(label);
+      list.appendChild(li);
+    }
+    reactBlock.appendChild(list);
+    sheetContent.appendChild(reactBlock);
+  }
+
+  // --- Résilience infernale (Fiendish Resilience, Occultiste Fiélon niv. 10+,
+  // docs/adr/classes/warlock.md 2c) — choix d'un type de dégâts hors combat
+  // (POST /fiendish-resilience), même schéma que le bloc "Préparation des
+  // sorts" ci-dessous (select + bouton de validation), mais un seul champ
+  // donc pas de compteur de sélection à afficher.
+  if (me.classId === "warlock" && me.subclass === "fiend" && me.level >= 10) {
+    const resilBlock = document.createElement("div");
+    resilBlock.className = "sheet-block";
+    resilBlock.innerHTML = "<h4>Résilience infernale</h4>";
+    const currentLabel = document.createElement("p");
+    currentLabel.className = "sheet-sub";
+    currentLabel.textContent = me.fiendishResilienceType
+      ? `Type actuel : ${DND5E_DAMAGE_TYPE_LABELS[me.fiendishResilienceType] || me.fiendishResilienceType}`
+      : "Aucun type choisi.";
+    resilBlock.appendChild(currentLabel);
+
+    const select = document.createElement("select");
+    const emptyOpt = document.createElement("option");
+    emptyOpt.value = "";
+    emptyOpt.textContent = "— Choisir un type —";
+    select.appendChild(emptyOpt);
+    for (const [id, label] of Object.entries(DND5E_DAMAGE_TYPE_LABELS)) {
+      const opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = label;
+      if (id === me.fiendishResilienceType) opt.selected = true;
+      select.appendChild(opt);
+    }
+    resilBlock.appendChild(select);
+
+    const submitBtn = document.createElement("button");
+    submitBtn.type = "button";
+    submitBtn.className = "sheet-levelup-btn";
+    submitBtn.textContent = "Choisir";
+    submitBtn.addEventListener("click", async () => {
+      if (!select.value) return;
+      submitBtn.disabled = true;
+      try {
+        const res = await fetch("/fiendish-resilience", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ player: PLAYER_ID, damageType: select.value }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          appendSystem(`⚠️ ${data.error || "Choix refusé."}`);
+        } else {
+          currentLabel.textContent = `Type actuel : ${DND5E_DAMAGE_TYPE_LABELS[select.value] || select.value}`;
+        }
+      } catch {
+        appendSystem("⚠️ Impossible d'envoyer le choix de résilience infernale.");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+    resilBlock.appendChild(submitBtn);
+    sheetContent.appendChild(resilBlock);
+  }
+
+  // --- Spell Mastery (Magicien niveau 18+, docs/adr/classes/wizard.md
+  // chantier 3) — choix (ou échange) d'un sort de niveau 1 et d'un sort de
+  // niveau 2 du grimoire, castables à volonté à leur niveau de base tant
+  // qu'ils restent préparés (le compteur "préparé" est affiché dans le bloc
+  // "Préparation des sorts" ci-dessous, pas dupliqué ici). Même schéma que
+  // Résilience infernale ci-dessus : 2 select + bouton de validation.
+  if (me.classId === "wizard" && me.level >= 18) {
+    const grimoire = (me.knownSpells || []).map((id) => spellCatalog[id]).filter(Boolean);
+    const level1Spells = grimoire.filter((s) => s.level === 1);
+    const level2Spells = grimoire.filter((s) => s.level === 2);
+
+    const masteryBlock = document.createElement("div");
+    masteryBlock.className = "sheet-block";
+    masteryBlock.innerHTML = "<h4>Spell Mastery</h4>";
+    const currentLabel = document.createElement("p");
+    currentLabel.className = "sheet-sub";
+    currentLabel.textContent = me.spellMastery
+      ? `Actuel : ${spellCatalog[me.spellMastery.level1]?.name || me.spellMastery.level1} / ${spellCatalog[me.spellMastery.level2]?.name || me.spellMastery.level2}`
+      : "Aucun sort choisi.";
+    masteryBlock.appendChild(currentLabel);
+
+    function buildSpellSelect(spells, currentId) {
+      const select = document.createElement("select");
+      const emptyOpt = document.createElement("option");
+      emptyOpt.value = "";
+      emptyOpt.textContent = "— Choisir un sort —";
+      select.appendChild(emptyOpt);
+      for (const s of spells) {
+        const opt = document.createElement("option");
+        opt.value = s.index;
+        opt.textContent = `${s.name} (niv. ${s.level})`;
+        if (s.index === currentId) opt.selected = true;
+        select.appendChild(opt);
+      }
+      return select;
+    }
+
+    const level1Select = buildSpellSelect(level1Spells, me.spellMastery?.level1);
+    const level2Select = buildSpellSelect(level2Spells, me.spellMastery?.level2);
+    masteryBlock.appendChild(level1Select);
+    masteryBlock.appendChild(level2Select);
+
+    const masterySubmitBtn = document.createElement("button");
+    masterySubmitBtn.type = "button";
+    masterySubmitBtn.className = "sheet-levelup-btn";
+    masterySubmitBtn.textContent = "Choisir";
+    masterySubmitBtn.addEventListener("click", async () => {
+      if (!level1Select.value || !level2Select.value) return;
+      masterySubmitBtn.disabled = true;
+      try {
+        const res = await fetch("/spell-mastery", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ player: PLAYER_ID, level1: level1Select.value, level2: level2Select.value }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          appendSystem(`⚠️ ${data.error || "Choix refusé."}`);
+        } else {
+          currentLabel.textContent = `Actuel : ${spellCatalog[level1Select.value]?.name} / ${spellCatalog[level2Select.value]?.name}`;
+        }
+      } catch {
+        appendSystem("⚠️ Impossible d'envoyer le choix de Spell Mastery.");
+      } finally {
+        masterySubmitBtn.disabled = false;
+      }
+    });
+    masteryBlock.appendChild(masterySubmitBtn);
+    sheetContent.appendChild(masteryBlock);
+  }
+
+  // --- Sorts signature (Signature Spell, Magicien niveau 20+, docs/adr/
+  // classes/wizard.md chantier 4) — choix (ou échange) de deux sorts de
+  // niveau 3 du grimoire, toujours considérés comme préparés, castables via
+  // le pool de charges signatureSpellUses (affiché dans le bloc "Ressources"
+  // ci-dessus comme toute autre ressource à charges).
+  if (me.classId === "wizard" && me.level >= 20) {
+    const grimoire = (me.knownSpells || []).map((id) => spellCatalog[id]).filter(Boolean);
+    const level3Spells = grimoire.filter((s) => s.level === 3);
+
+    const sigBlock = document.createElement("div");
+    sigBlock.className = "sheet-block";
+    sigBlock.innerHTML = "<h4>Sorts signature</h4>";
+    const currentLabel = document.createElement("p");
+    currentLabel.className = "sheet-sub";
+    currentLabel.textContent =
+      (me.signatureSpells || []).length === 2
+        ? `Actuel : ${me.signatureSpells.map((id) => spellCatalog[id]?.name || id).join(" / ")}`
+        : "Aucun sort choisi.";
+    sigBlock.appendChild(currentLabel);
+
+    function buildLevel3Select(currentId) {
+      const select = document.createElement("select");
+      const emptyOpt = document.createElement("option");
+      emptyOpt.value = "";
+      emptyOpt.textContent = "— Choisir un sort —";
+      select.appendChild(emptyOpt);
+      for (const s of level3Spells) {
+        const opt = document.createElement("option");
+        opt.value = s.index;
+        opt.textContent = s.name;
+        if (s.index === currentId) opt.selected = true;
+        select.appendChild(opt);
+      }
+      return select;
+    }
+
+    const spellASelect = buildLevel3Select(me.signatureSpells?.[0]);
+    const spellBSelect = buildLevel3Select(me.signatureSpells?.[1]);
+    sigBlock.appendChild(spellASelect);
+    sigBlock.appendChild(spellBSelect);
+
+    const sigSubmitBtn = document.createElement("button");
+    sigSubmitBtn.type = "button";
+    sigSubmitBtn.className = "sheet-levelup-btn";
+    sigSubmitBtn.textContent = "Choisir";
+    sigSubmitBtn.addEventListener("click", async () => {
+      if (!spellASelect.value || !spellBSelect.value || spellASelect.value === spellBSelect.value) return;
+      sigSubmitBtn.disabled = true;
+      try {
+        const res = await fetch("/signature-spells", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ player: PLAYER_ID, spellIds: [spellASelect.value, spellBSelect.value] }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          appendSystem(`⚠️ ${data.error || "Choix refusé."}`);
+        } else {
+          currentLabel.textContent = `Actuel : ${spellCatalog[spellASelect.value]?.name} / ${spellCatalog[spellBSelect.value]?.name}`;
+        }
+      } catch {
+        appendSystem("⚠️ Impossible d'envoyer le choix de sorts signature.");
+      } finally {
+        sigSubmitBtn.disabled = false;
+      }
+    });
+    sigBlock.appendChild(sigSubmitBtn);
+    sheetContent.appendChild(sigBlock);
+  }
+
+  // --- Forme sauvage active (Druide, docs/adr/classes/druid.md) — affichage
+  // informationnel seul ; l'activation/la reprise de forme humaine se font
+  // depuis la barre d'action (wild-shape-select/wild-shape-revert-check),
+  // pas ici, pour rester le seul chemin qui passe par POST /action (l'action
+  // du tour est consommée à l'activation, RAW).
+  if (me.wildShapeForm) {
+    const wsBlock = document.createElement("div");
+    wsBlock.className = "sheet-block";
+    wsBlock.innerHTML = `<h4>Forme sauvage</h4><p class="sheet-sub">Forme actuelle : ${me.wildShapeForm.name || me.wildShapeForm.monsterId}</p>`;
+    sheetContent.appendChild(wsBlock);
   }
 
   // --- Sorts : emplacements par niveau (max > 0 uniquement) + sorts connus
@@ -819,6 +1413,78 @@ function renderSheet() {
     }
     spellBlock.appendChild(list);
     sheetContent.appendChild(spellBlock);
+  }
+
+  // --- Préparation des sorts (Clerc/Druide/Paladin/Magicien, docs/adr/classes/
+  // wizard.md chantier 1) — sélection parmi le grimoire (Magicien) ou toute
+  // la liste de classe accessible au niveau (Clerc/Druide/Paladin), distincte
+  // du bloc "Sorts" ci-dessus qui n'affiche que ce qui est déjà préparé.
+  if (DND5E_PREPARED_CLASSES.has(me.classId)) {
+    const prepBlock = document.createElement("div");
+    prepBlock.className = "sheet-block";
+    const maxTier = spellSlotEntries.reduce((max, [key]) => Math.max(max, parseInt(key.slice(9), 10)), 0);
+    const maxPrepared = preparedSpellsCountClient(me.classId, me.level, me.abilityScores);
+    const eligible =
+      me.classId === "wizard"
+        ? (me.knownSpells || []).map((id) => spellCatalog[id]).filter(Boolean)
+        : Object.values(spellCatalog).filter(
+            (s) => s.level <= maxTier && s.classes?.some((c) => c.index === me.classId),
+          );
+    eligible.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+    const prepared = new Set(me.preparedSpells || []);
+
+    const countLabel = document.createElement("p");
+    countLabel.className = "sheet-sub";
+    countLabel.textContent = `${prepared.size} / ${maxPrepared} préparés`;
+    prepBlock.innerHTML = "<h4>Préparation des sorts</h4>";
+    prepBlock.appendChild(countLabel);
+
+    const list = document.createElement("ul");
+    list.className = "sheet-skills";
+    eligible.forEach((spell) => {
+      const li = document.createElement("li");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = spell.index;
+      checkbox.checked = prepared.has(spell.index);
+      checkbox.addEventListener("change", () => {
+        const count = list.querySelectorAll("input:checked").length;
+        countLabel.textContent = `${count} / ${maxPrepared} préparés`;
+      });
+      const label = document.createElement("label");
+      label.textContent = spell.level === 0 ? `${spell.name} (mineur)` : `${spell.name} (niv. ${spell.level})`;
+      li.appendChild(checkbox);
+      li.appendChild(label);
+      list.appendChild(li);
+    });
+    prepBlock.appendChild(list);
+
+    const submitBtn = document.createElement("button");
+    submitBtn.type = "button";
+    submitBtn.className = "sheet-levelup-btn";
+    submitBtn.textContent = "Valider la préparation";
+    submitBtn.addEventListener("click", async () => {
+      const spellIds = [...list.querySelectorAll("input:checked")].map((cb) => cb.value);
+      submitBtn.disabled = true;
+      try {
+        const res = await fetch("/prepare-spells", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ player: PLAYER_ID, spellIds }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          appendSystem(`⚠️ ${data.error || "Préparation refusée."}`);
+        }
+      } catch {
+        appendSystem("⚠️ Impossible d'envoyer la préparation de sorts.");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+    prepBlock.appendChild(submitBtn);
+
+    sheetContent.appendChild(prepBlock);
   }
 }
 
@@ -922,6 +1588,17 @@ function loadSpellCatalog() {
 
 const spellSelect = document.getElementById("spell-select");
 const slotSelect = document.getElementById("spell-slot-select");
+const ritualCastLabel = document.getElementById("ritual-cast-label");
+const ritualCastCheck = document.getElementById("ritual-cast-check");
+
+// Éligibilité à l'incantation rituelle, doublon client de
+// server.js#ritualEligible — voir docs/adr/classes/wizard.md chantier 2.
+function ritualEligibleClient(me, spellId) {
+  if (!me) return false;
+  if (me.classId === "wizard" || me.classId === "bard") return (me.knownSpells || []).includes(spellId);
+  if (me.classId === "cleric" || me.classId === "druid") return (me.preparedSpells || []).includes(spellId);
+  return false;
+}
 
 // Sorts connus du joueur courant, résolus dans le catalogue et triés par
 // niveau (cantrips inclus, niveau 0) — logique commune au sélecteur d'action
@@ -929,7 +1606,22 @@ const slotSelect = document.getElementById("spell-slot-select");
 // tous niveaux).
 function knownSpellsSorted() {
   const me = allPlayers[PLAYER_ID];
-  const known = me?.knownSpells || [];
+  // Classes préparantes (Clerc/Druide/Paladin/Magicien) : seuls les sorts
+  // préparés sont castables "aujourd'hui", jamais tout le grimoire/toute la
+  // liste de classe d'un coup — même distinction que server.js#castableSpellsFor.
+  // La liste complète (grimoire/liste de classe) reste visible dans le
+  // panneau "Préparation des sorts" de la fiche.
+  // Sorts signature (Magicien niveau 20, docs/adr/classes/wizard.md
+  // chantier 4) — "toujours considérés comme préparés" RAW, ajoutés en plus
+  // de preparedSpells plutôt qu'à sa place, même distinction que
+  // server.js#castableSpellsFor (sans ça, un sort signature non manuellement
+  // préparé n'apparaîtrait jamais dans ce sélecteur).
+  const known =
+    me?.classId === "wizard"
+      ? [...new Set([...(me?.preparedSpells || []), ...(me?.signatureSpells || [])])]
+      : DND5E_PREPARED_CLASSES.has(me?.classId)
+        ? me?.preparedSpells || []
+        : me?.knownSpells || [];
   // Sorts à volonté accordés par une invocation occulte (Occultiste, phase
   // 19, ex. Armure des ombres -> Mage Armor) : pas dans knownSpells (le
   // serveur les contourne aussi, voir server.js#atWillSpellsFor), mais
@@ -938,7 +1630,20 @@ function knownSpellsSorted() {
     .map((id) => invocationCatalog[id]?.effect)
     .filter((effect) => effect?.type === "at-will-spell")
     .map((effect) => effect.spellId);
-  const ids = [...new Set([...known, ...atWill])];
+  // Initié à la magie (Magic Initiate, phase 20) : castable même pour une
+  // classe préparante sans être dans preparedSpells, voir server.js#POST /action.
+  const magicInitiateSpell = me?.resources?.magicInitiateCast?.spellId;
+  // Incantation rituelle (docs/adr/classes/wizard.md chantier 2) : pour le
+  // Magicien, un sort rituel du grimoire reste castable même non préparé —
+  // sans cet ajout, il n'apparaîtrait même pas dans le sélecteur une fois
+  // `known` restreint aux sorts préparés ci-dessus. Sans objet pour les
+  // autres classes préparantes (Clerc/Druide : rituel seulement si préparé,
+  // donc déjà inclus dans `known`).
+  const ritualGrimoireSpells =
+    me?.classId === "wizard" ? (me?.knownSpells || []).filter((id) => spellCatalog[id]?.ritual) : [];
+  const ids = [
+    ...new Set([...known, ...atWill, ...(magicInitiateSpell ? [magicInitiateSpell] : []), ...ritualGrimoireSpells]),
+  ];
   return ids
     .map((id) => spellCatalog[id])
     .filter(Boolean)
@@ -962,6 +1667,52 @@ function populateSpellSelect() {
   updateSlotSelect();
 }
 
+// --- Métamagie (Ensorceleur, docs/adr/classes/sorcerer.md chantier 2) ------
+// Rides aux côtés de spellId (modifie le sort lancé, ne le remplace pas) —
+// pas dans le groupe mutuellement exclusif des actions structurées. Sort
+// jumelé ajoute un sélecteur de 2e cible (monstre), rempli comme les autres
+// cibles de monstre de ce formulaire (offhandAttackSelect...).
+const metamagicSelect = document.getElementById("metamagic-select");
+const metamagicTwinTargetSelect = document.getElementById("metamagic-twin-target-select");
+
+function populateMetamagicSelect() {
+  const me = allPlayers[PLAYER_ID];
+  const known = me?.knownMetamagic || [];
+  const isEligible = me?.classId === "sorcerer" && known.length > 0;
+  metamagicSelect.hidden = !isEligible;
+  if (!isEligible) return;
+  const previousValue = metamagicSelect.value;
+  metamagicSelect.innerHTML = '<option value="">— Métamagie —</option>';
+  for (const id of known) {
+    const opt = document.createElement("option");
+    opt.value = id;
+    opt.textContent = METAMAGIC_LABELS[id] || id;
+    metamagicSelect.appendChild(opt);
+  }
+  if ([...metamagicSelect.options].some((o) => o.value === previousValue)) metamagicSelect.value = previousValue;
+  populateMetamagicTwinTargetSelect();
+}
+
+function populateMetamagicTwinTargetSelect() {
+  const isTwinned = metamagicSelect.value === "twinned-spell";
+  const isCombatActive = !!combatState?.active;
+  metamagicTwinTargetSelect.hidden = !isTwinned || !isCombatActive;
+  if (!isTwinned || !isCombatActive) return;
+  const previousValue = metamagicTwinTargetSelect.value;
+  metamagicTwinTargetSelect.innerHTML = '<option value="">— 2e cible —</option>';
+  for (const p of combatState.participants) {
+    if (p.kind !== "monster" || p.hp <= 0) continue;
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = p.name;
+    metamagicTwinTargetSelect.appendChild(opt);
+  }
+  if ([...metamagicTwinTargetSelect.options].some((o) => o.value === previousValue)) {
+    metamagicTwinTargetSelect.value = previousValue;
+  }
+}
+metamagicSelect.addEventListener("change", populateMetamagicTwinTargetSelect);
+
 // Niveaux d'emplacement proposés pour le sort sélectionné : de son niveau de
 // base à 9 (surclassement autorisé), sans filtrer sur les emplacements
 // réellement possédés — le serveur reste seul juge de la disponibilité
@@ -970,8 +1721,16 @@ function populateSpellSelect() {
 // désactivé, aucune option de niveau à choisir.
 function updateSlotSelect() {
   const spell = spellCatalog[spellSelect.value];
+  // Incantation rituelle (docs/adr/classes/wizard.md chantier 2) : case à
+  // cocher visible seulement si le sort sélectionné est marqué `ritual` ET
+  // castable en rituel par ce personnage précis (grimoire pour le Magicien,
+  // préparé pour Clerc/Druide, connu pour le Barde).
+  const canRitual = !!spell && spell.ritual === true && ritualEligibleClient(allPlayers[PLAYER_ID], spell.index);
+  ritualCastLabel.hidden = !canRitual;
+  if (!canRitual) ritualCastCheck.checked = false;
+
   slotSelect.innerHTML = "";
-  slotSelect.disabled = !spell || spell.level === 0;
+  slotSelect.disabled = !spell || spell.level === 0 || ritualCastCheck.checked;
   if (!spell || spell.level === 0) return;
   for (let n = spell.level; n <= 9; n++) {
     const opt = document.createElement("option");
@@ -982,6 +1741,7 @@ function updateSlotSelect() {
 }
 
 spellSelect.addEventListener("change", updateSlotSelect);
+ritualCastCheck.addEventListener("change", updateSlotSelect);
 spellCatalogReady.then(populateSpellSelect);
 
 // --- Châtiment Divin (Paladin, phase 13) ------------------------------------
@@ -1011,6 +1771,31 @@ function populateSmiteSelect() {
       opt.value = tier;
       opt.textContent = `Châtiment Divin — emplacement niv. ${tier} (${r.current}/${r.max})`;
       smiteSelect.appendChild(opt);
+    });
+}
+
+// --- Conscience aiguë (Primeval Awareness, Rôdeur niv. 3+, docs/adr/classes/
+// ranger.md) — consomme l'action (même groupe mutuellement exclusif que
+// Châtiment Divin/Conduit Divin/etc.), décompte un emplacement de sort de
+// Rôdeur ; la réponse elle-même reste narrative (MJ), aucun résultat
+// mécanique vérifié côté client.
+const primevalAwarenessSelect = document.getElementById("primeval-awareness-select");
+
+function populatePrimevalAwarenessSelect() {
+  const me = allPlayers[PLAYER_ID];
+  const isEligibleRanger = me?.classId === "ranger" && (me?.level ?? 1) >= 3;
+  primevalAwarenessSelect.hidden = !isEligibleRanger;
+  primevalAwarenessSelect.innerHTML = '<option value="">— Conscience aiguë —</option>';
+  if (!isEligibleRanger) return;
+  Object.entries(me.resources || {})
+    .filter(([key, r]) => key.startsWith("spellSlot") && r.max > 0)
+    .sort((a, b) => parseInt(a[0].slice(9), 10) - parseInt(b[0].slice(9), 10))
+    .forEach(([key, r]) => {
+      const tier = parseInt(key.slice(9), 10);
+      const opt = document.createElement("option");
+      opt.value = tier;
+      opt.textContent = `Conscience aiguë — emplacement niv. ${tier} (${r.current}/${r.max})`;
+      primevalAwarenessSelect.appendChild(opt);
     });
 }
 
@@ -1045,21 +1830,54 @@ function populateLayOnHandsSelect() {
   lohAmountInput.title = `Apposition des mains — PV à restaurer (${pool?.current ?? 0}/${pool?.max ?? 0} restants)`;
 }
 
-// --- Conduit Divin (Clerc, phase 14) ----------------------------------------
-// Décompte de charge seul pour l'instant — l'effet de jeu réel (Renvoi des
-// morts-vivants) est laissé à la phase 16 (voir server.js POST /action,
-// paramètre `channelDivinity: true`).
-const channelDivinityLabel = document.getElementById("channel-divinity-label");
-const channelDivinityCheck = document.getElementById("channel-divinity-check");
+// --- Conduit Divin (Clerc, phase 14 + docs/adr/classes/cleric.md point 3) --
+// Sélecteur d'effet (Renvoi des morts-vivants toujours ; Préserver la vie
+// réservé à la sous-classe Vie) — envoyé comme objet `{ effect, targets? }`
+// (voir server.js POST /action). Simplification assumée par rapport au RAW
+// strict : Préserver la vie cible UN allié par invocation (comme Apposition
+// des mains) plutôt qu'une répartition libre entre plusieurs cibles en un
+// seul jet — cohérent avec le reste de l'UI de ce formulaire (pas de liste
+// dynamique multi-lignes ailleurs), le serveur plafonne quand même chaque
+// cible à la moitié de son maximum de PV.
+const channelDivinitySelect = document.getElementById("channel-divinity-select");
+const preserveLifeTargetSelect = document.getElementById("preserve-life-target-select");
+const preserveLifeAmountInput = document.getElementById("preserve-life-amount-input");
 
-function populateChannelDivinityCheckbox() {
+function populateChannelDivinitySelect() {
   const me = allPlayers[PLAYER_ID];
   const isCleric = me?.classId === "cleric";
-  channelDivinityLabel.hidden = !isCleric;
+  const isLife = me?.subclass === "life";
+  channelDivinitySelect.hidden = !isCleric;
+  preserveLifeTargetSelect.hidden = !isCleric || channelDivinitySelect.value !== "preserve-life";
+  preserveLifeAmountInput.hidden = !isCleric || channelDivinitySelect.value !== "preserve-life";
   if (!isCleric) return;
   const pool = me.resources?.channelDivinity;
-  channelDivinityCheck.disabled = !pool || pool.current <= 0;
-  channelDivinityLabel.title = `Conduit Divin (${pool?.current ?? 0}/${pool?.max ?? 0} charges restantes)`;
+  const previousValue = channelDivinitySelect.value;
+  channelDivinitySelect.innerHTML = '<option value="">— Conduit Divin —</option><option value="turn-undead">Renvoi des morts-vivants</option>';
+  if (isLife) {
+    const opt = document.createElement("option");
+    opt.value = "preserve-life";
+    opt.textContent = "Préserver la vie";
+    channelDivinitySelect.appendChild(opt);
+  }
+  channelDivinitySelect.disabled = !pool || pool.current <= 0;
+  channelDivinitySelect.title = `Conduit Divin (${pool?.current ?? 0}/${pool?.max ?? 0} charges restantes)`;
+  if ([...channelDivinitySelect.options].some((o) => o.value === previousValue)) {
+    channelDivinitySelect.value = previousValue;
+  }
+
+  const budget = 5 * (me.level ?? 1);
+  preserveLifeTargetSelect.innerHTML = '<option value="">— Cible —</option>';
+  Object.entries(allPlayers)
+    .filter(([, p]) => p.alive)
+    .forEach(([id, p]) => {
+      const opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = id === PLAYER_ID ? `${p.name} (soi-même)` : p.name;
+      preserveLifeTargetSelect.appendChild(opt);
+    });
+  preserveLifeAmountInput.max = budget;
+  preserveLifeAmountInput.title = `Préserver la vie — PV à restaurer (budget ${budget}, plafonné à la moitié des PV max de la cible)`;
 }
 
 // --- Action rusée — Se cacher (Voleur, phase 21, fondation économie d'action
@@ -1073,12 +1891,329 @@ const hideBonusActionCheck = document.getElementById("hide-bonus-action-check");
 function populateHideBonusActionCheckbox() {
   const me = allPlayers[PLAYER_ID];
   const isEligibleRogue = me?.classId === "rogue" && (me?.level ?? 1) >= 2;
-  hideBonusActionLabel.hidden = !isEligibleRogue;
+  // Vanish (Rôdeur niveau 14, docs/adr/classes/ranger.md) — même case que le Voleur.
+  const isEligibleRanger = me?.classId === "ranger" && (me?.level ?? 1) >= 14;
+  hideBonusActionLabel.hidden = !isEligibleRogue && !isEligibleRanger;
+}
+
+// --- Second souffle (Guerrier, docs/adr/classes/fighter.md chantier 1) -----
+// Action bonus, même registre que Se cacher ci-dessus — case simple, 1
+// utilisation par repos court/long (resources.secondWind).
+const secondWindLabel = document.getElementById("second-wind-label");
+const secondWindCheck = document.getElementById("second-wind-check");
+
+function populateSecondWindCheckbox() {
+  const me = allPlayers[PLAYER_ID];
+  const isFighter = me?.classId === "fighter";
+  secondWindLabel.hidden = !isFighter;
+  if (!isFighter) return;
+  const pool = me.resources?.secondWind;
+  secondWindCheck.disabled = !pool || pool.current <= 0;
+  secondWindLabel.title = `Second souffle (${pool?.current ?? 0}/${pool?.max ?? 0} — 1d10 + niveau PV)`;
+}
+
+// --- Action Surge (Guerrier, docs/adr/classes/fighter.md chantier 2) -------
+// Déclaration libre (comme Attaque téméraire) : pas une action structurée ni
+// une action bonus. Désactivée si déjà utilisée ce tour-ci (combatState,
+// même garde que server.js#actionSurgeUsedThisTurn), même avec des charges
+// restantes (RAW, niveau 17+).
+const actionSurgeLabel = document.getElementById("action-surge-label");
+const actionSurgeCheck = document.getElementById("action-surge-check");
+
+function populateActionSurgeCheckbox() {
+  const me = allPlayers[PLAYER_ID];
+  const isFighter = me?.classId === "fighter";
+  actionSurgeLabel.hidden = !isFighter;
+  if (!isFighter) return;
+  const pool = me.resources?.actionSurges;
+  actionSurgeCheck.disabled = !pool || pool.current <= 0 || !!combatState?.actionSurgeUsedThisTurn;
+  actionSurgeLabel.title = `Action Surge (${pool?.current ?? 0}/${pool?.max ?? 0} charges restantes)`;
+}
+
+// --- Attaque téméraire (Barbare, docs/adr/classes/barbarian.md point 2) ----
+// Pas une action bonus : une déclaration libre au moment d'une attaque
+// normale, sans coût — case visible dès le niveau 2.
+const recklessAttackLabel = document.getElementById("reckless-attack-label");
+const recklessAttackCheck = document.getElementById("reckless-attack-check");
+
+function populateRecklessAttackCheckbox() {
+  const me = allPlayers[PLAYER_ID];
+  const isEligibleBarbarian = me?.classId === "barbarian" && (me?.level ?? 1) >= 2;
+  recklessAttackLabel.hidden = !isEligibleBarbarian;
+}
+
+// --- Précipité en Enfer (Hurl Through Hell, Occultiste Fiélon niv. 14+,
+// docs/adr/classes/warlock.md 2d) — même principe qu'Attaque téméraire :
+// déclaration libre sur une attaque normale, décomptée seulement sur un coup
+// confirmé touché (voir gm.js#resolvePlayerAttack).
+const hurlThroughHellLabel = document.getElementById("hurl-through-hell-label");
+const hurlThroughHellCheck = document.getElementById("hurl-through-hell-check");
+
+function populateHurlThroughHellCheckbox() {
+  const me = allPlayers[PLAYER_ID];
+  const isEligible = me?.classId === "warlock" && me?.subclass === "fiend" && (me?.level ?? 1) >= 14;
+  const pool = me?.resources?.hurlThroughHell;
+  hurlThroughHellLabel.hidden = !isEligible || !pool || pool.max <= 0;
+  if (!isEligible) return;
+  hurlThroughHellCheck.disabled = !pool || pool.current <= 0;
+  hurlThroughHellLabel.title = `Précipité en Enfer (${pool?.current ?? 0}/${pool?.max ?? 0} charge) — sur un coup touché, 10d10 dégâts psychiques (sauf contre un fiélon)`;
+}
+
+// --- Inspiration bardique (Barde, docs/adr/classes/bard.md chantier D1) ----
+// Action bonus à cible (comme Apposition des mains) — sélecteur de cible,
+// même registre bonusAction que "Se cacher"/"Reprendre forme humaine".
+const bardicInspirationSelect = document.getElementById("bardic-inspiration-select");
+
+function populateBardicInspirationSelect() {
+  const me = allPlayers[PLAYER_ID];
+  const pool = me?.resources?.bardicInspiration;
+  const isEligibleBard = me?.classId === "bard" && (pool?.max ?? 0) > 0;
+  bardicInspirationSelect.hidden = !isEligibleBard;
+  if (!isEligibleBard) return;
+  const previousValue = bardicInspirationSelect.value;
+  bardicInspirationSelect.innerHTML = '<option value="">— Inspiration bardique —</option>';
+  Object.entries(allPlayers)
+    .filter(([, p]) => p.alive)
+    .forEach(([id, p]) => {
+      const opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = id === PLAYER_ID ? `${p.name} (soi-même)` : p.name;
+      bardicInspirationSelect.appendChild(opt);
+    });
+  bardicInspirationSelect.title = `Inspiration bardique (action bonus) — ${pool.current}/${pool.max} charges restantes`;
+  if ([...bardicInspirationSelect.options].some((o) => o.value === previousValue)) {
+    bardicInspirationSelect.value = previousValue;
+  }
+}
+
+// --- Toucher purificateur (Paladin niv. 14+, docs/adr/classes/paladin.md) --
+// Consomme l'action (comme Conduit Divin/Contre-chant ci-dessous) : sélecteur
+// de cible (soi-même ou allié — aucune notion de consentement modélisée),
+// puis sélecteur d'effet actif sur cette cible (rempli dynamiquement depuis
+// combatState, pas de catalogue serveur dédié).
+const cleansingTouchTargetSelect = document.getElementById("cleansing-touch-target-select");
+const cleansingTouchEffectSelect = document.getElementById("cleansing-touch-effect-select");
+
+function populateCleansingTouchSelect() {
+  const me = allPlayers[PLAYER_ID];
+  const isEligible = me?.classId === "paladin" && (me?.level ?? 1) >= 14 && (me?.resources?.cleansingTouch?.current ?? 0) > 0;
+  const isCombatActive = !!combatState?.active;
+  cleansingTouchTargetSelect.hidden = !isEligible || !isCombatActive;
+  cleansingTouchEffectSelect.hidden = !isEligible || !isCombatActive;
+  if (!isEligible || !isCombatActive) return;
+  const previousValue = cleansingTouchTargetSelect.value;
+  cleansingTouchTargetSelect.innerHTML = '<option value="">— Toucher purificateur —</option>';
+  for (const p of combatState.participants) {
+    if (p.kind !== "player" || p.hp <= 0) continue;
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = p.id === PLAYER_ID ? `${p.name} (soi-même)` : p.name;
+    cleansingTouchTargetSelect.appendChild(opt);
+  }
+  if ([...cleansingTouchTargetSelect.options].some((o) => o.value === previousValue)) {
+    cleansingTouchTargetSelect.value = previousValue;
+  }
+  populateCleansingTouchEffectSelect();
+}
+
+function populateCleansingTouchEffectSelect() {
+  const previousValue = cleansingTouchEffectSelect.value;
+  cleansingTouchEffectSelect.innerHTML = '<option value="">— Effet —</option>';
+  const targetParticipant = combatState?.participants?.find((p) => p.id === cleansingTouchTargetSelect.value);
+  for (const effect of targetParticipant?.activeEffects || []) {
+    const opt = document.createElement("option");
+    opt.value = effect.id;
+    opt.textContent = effect.label || effect.id;
+    cleansingTouchEffectSelect.appendChild(opt);
+  }
+  if ([...cleansingTouchEffectSelect.options].some((o) => o.value === previousValue)) {
+    cleansingTouchEffectSelect.value = previousValue;
+  }
+}
+cleansingTouchTargetSelect.addEventListener("change", () => {
+  populateCleansingTouchEffectSelect();
+  if (cleansingTouchTargetSelect.value) clearStructuredActionFields("cleansingTouch");
+});
+
+// --- Contre-chant (Barde, docs/adr/classes/bard.md chantier F) -------------
+// Consomme l'action (comme Conduit Divin) : case simple, mutuellement
+// exclusive avec les autres champs structurés via clearStructuredActionFields.
+const countercharmLabel = document.getElementById("countercharm-label");
+const countercharmCheck = document.getElementById("countercharm-check");
+
+function populateCountercharmCheckbox() {
+  const me = allPlayers[PLAYER_ID];
+  const isEligibleBard = me?.classId === "bard" && (me?.level ?? 1) >= 6;
+  countercharmLabel.hidden = !isEligibleBard;
+}
+
+// --- Attaque à l'arme secondaire (Two-Weapon Fighting, docs/adr/classes/
+// fighter.md chantier 5, prérequis transversal) -----------------------------
+// Disponible à TOUTE classe maniant deux armes légères (voir bonus-actions.js
+// #offhand-attack), cible un monstre vivant du combat — contrairement aux
+// autres sélecteurs de cible de ce formulaire, tous des alliés jusqu'ici.
+const offhandAttackSelect = document.getElementById("offhand-attack-select");
+
+async function populateOffhandAttackSelect() {
+  const me = allPlayers[PLAYER_ID];
+  if (!me || !combatState?.active) {
+    offhandAttackSelect.hidden = true;
+    return;
+  }
+  await itemCatalogReady;
+  const equipped = (me.inventory || [])
+    .filter((inst) => inst.equipped)
+    .map((inst) => itemCatalog[inst.itemId])
+    .filter((item) => item?.category === "weapon");
+  const isEligible =
+    equipped.length >= 2 &&
+    equipped[0]?.weapon?.properties?.includes("Light") &&
+    equipped[1]?.weapon?.properties?.includes("Light");
+  offhandAttackSelect.hidden = !isEligible;
+  if (!isEligible) return;
+  const previousValue = offhandAttackSelect.value;
+  offhandAttackSelect.innerHTML = '<option value="">— Attaque secondaire —</option>';
+  for (const p of combatState.participants) {
+    if (p.kind !== "monster" || p.hp <= 0) continue;
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = p.name;
+    offhandAttackSelect.appendChild(opt);
+  }
+  if ([...offhandAttackSelect.options].some((o) => o.value === previousValue)) offhandAttackSelect.value = previousValue;
+}
+
+// --- Arts martiaux — frappe bonus / Rafale de coups (Moine, docs/adr/classes/
+// monk.md points 1 et 2) --------------------------------------------------
+// Deux sélecteurs de cible distincts (même principe qu'Attaque à l'arme
+// secondaire ci-dessus) : la frappe bonus est gratuite, Rafale de coups
+// coûte 1 Ki (2 frappes). Mutuellement exclusifs entre eux via l'unique
+// emplacement d'action bonus par tour (bonusActionUsedThisTurn), pas besoin
+// de garde JS supplémentaire.
+const martialArtsStrikeSelect = document.getElementById("martial-arts-strike-select");
+const flurryOfBlowsSelect = document.getElementById("flurry-of-blows-select");
+
+function populateMonkStrikeSelects() {
+  const me = allPlayers[PLAYER_ID];
+  const isMonk = me?.classId === "monk";
+  const isCombatActive = !!combatState?.active;
+  const canFlurry = isMonk && (me?.resources?.ki?.current ?? 0) > 0;
+  martialArtsStrikeSelect.hidden = !isMonk || !isCombatActive;
+  flurryOfBlowsSelect.hidden = !canFlurry || !isCombatActive;
+  for (const select of [martialArtsStrikeSelect, flurryOfBlowsSelect]) {
+    if (select.hidden) continue;
+    const previousValue = select.value;
+    const placeholder = select.id === "martial-arts-strike-select" ? "— Frappe bonus —" : "— Rafale de coups —";
+    select.innerHTML = `<option value="">${placeholder}</option>`;
+    for (const p of combatState.participants) {
+      if (p.kind !== "monster" || p.hp <= 0) continue;
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = p.name;
+      select.appendChild(opt);
+    }
+    if ([...select.options].some((o) => o.value === previousValue)) select.value = previousValue;
+  }
+}
+
+// --- Défense patiente / Pas du vent (Moine, docs/adr/classes/monk.md
+// chantier 2) — actions bonus sans cible, 1 Ki chacune. -------------------
+const patientDefenseLabel = document.getElementById("patient-defense-label");
+const patientDefenseCheck = document.getElementById("patient-defense-check");
+const stepOfTheWindLabel = document.getElementById("step-of-the-wind-label");
+const stepOfTheWindCheck = document.getElementById("step-of-the-wind-check");
+
+function populateMonkNoTargetBonusActions() {
+  const me = allPlayers[PLAYER_ID];
+  const canUse = me?.classId === "monk" && (me?.resources?.ki?.current ?? 0) > 0;
+  patientDefenseLabel.hidden = !canUse;
+  stepOfTheWindLabel.hidden = !canUse;
+}
+
+// --- Flexible Casting (Ensorceleur, docs/adr/classes/sorcerer.md chantier 1)
+// --- migré depuis /create-spell-slot vers le registre bonusAction : deux
+// sélecteurs de niveau d'emplacement (création coûte des points, conversion
+// en rend) — mêmes paliers que le sélecteur de sort, sans filtrer sur le
+// solde réel (le serveur reste seul juge).
+const createSpellSlotSelect = document.getElementById("create-spell-slot-select");
+const convertSpellSlotSelect = document.getElementById("convert-spell-slot-select");
+
+function populateFlexibleCastingSelects() {
+  const me = allPlayers[PLAYER_ID];
+  const isSorcerer = me?.classId === "sorcerer" && (me?.level ?? 1) >= 2;
+  createSpellSlotSelect.hidden = !isSorcerer;
+  convertSpellSlotSelect.hidden = !isSorcerer;
+  if (!isSorcerer) return;
+  const pointsPrevious = createSpellSlotSelect.value;
+  createSpellSlotSelect.innerHTML = '<option value="">— Créer un emplacement —</option>';
+  for (let tier = 1; tier <= 5; tier++) {
+    const opt = document.createElement("option");
+    opt.value = tier;
+    opt.textContent = `Créer — emplacement niv. ${tier}`;
+    createSpellSlotSelect.appendChild(opt);
+  }
+  if ([...createSpellSlotSelect.options].some((o) => o.value === pointsPrevious)) createSpellSlotSelect.value = pointsPrevious;
+
+  const convertPrevious = convertSpellSlotSelect.value;
+  convertSpellSlotSelect.innerHTML = '<option value="">— Convertir un emplacement —</option>';
+  Object.entries(me.resources || {})
+    .filter(([key, r]) => key.startsWith("spellSlot") && r.max > 0)
+    .sort((a, b) => parseInt(a[0].slice(9), 10) - parseInt(b[0].slice(9), 10))
+    .forEach(([key, r]) => {
+      const tier = parseInt(key.slice(9), 10);
+      const opt = document.createElement("option");
+      opt.value = tier;
+      opt.textContent = `Convertir — emplacement niv. ${tier} (${r.current}/${r.max})`;
+      convertSpellSlotSelect.appendChild(opt);
+    });
+  if ([...convertSpellSlotSelect.options].some((o) => o.value === convertPrevious)) convertSpellSlotSelect.value = convertPrevious;
+}
+
+// --- Forme sauvage (Druide, docs/adr/classes/druid.md) ----------------------
+// Activation : champ structuré wildShapeActivate, au même niveau que
+// spellId/smiteSlotLevel/layOnHands/channelDivinity (consomme l'action du
+// tour, RAW). Reprise de forme humaine : action bonus gratuite, même registre
+// que "Se cacher" ci-dessus.
+const wildShapeSelect = document.getElementById("wild-shape-select");
+const wildShapeRevertLabel = document.getElementById("wild-shape-revert-label");
+const wildShapeRevertCheck = document.getElementById("wild-shape-revert-check");
+
+// Catalogue chargé à la demande (dépend du niveau, contrairement à
+// spellCatalog/itemCatalog chargés une fois pour toutes) — mis en cache par
+// niveau pour ne pas re-fetcher à chaque hp_update tant que le niveau n'a pas
+// changé (montée de niveau).
+let wildShapeFormsCache = { level: null, forms: [] };
+
+async function populateWildShapeSelect() {
+  const me = allPlayers[PLAYER_ID];
+  const canWildShape = me?.classId === "druid" && (me?.resources?.wildShape?.max ?? 0) > 0;
+  const isActive = !!me?.wildShapeForm;
+  wildShapeSelect.hidden = !canWildShape || isActive;
+  wildShapeRevertLabel.hidden = !isActive;
+  if (!canWildShape || isActive) return;
+  if (wildShapeFormsCache.level !== me.level) {
+    try {
+      const forms = await fetch(`/api/wild-shape-forms?level=${me.level}`).then((r) => r.json());
+      wildShapeFormsCache = { level: me.level, forms };
+    } catch {
+      return; // catalogue indisponible — le sélecteur reste sur son état précédent
+    }
+  }
+  const previousValue = wildShapeSelect.value;
+  wildShapeSelect.innerHTML = '<option value="">— Forme sauvage —</option>';
+  for (const form of wildShapeFormsCache.forms) {
+    const opt = document.createElement("option");
+    opt.value = form.id;
+    opt.textContent = `${form.name} (DD ${form.challengeRating}, ${form.hitPoints} PV)`;
+    wildShapeSelect.appendChild(opt);
+  }
+  if ([...wildShapeSelect.options].some((o) => o.value === previousValue)) wildShapeSelect.value = previousValue;
 }
 
 // Un seul champ d'action structurée à la fois (sort / Châtiment Divin /
-// Apposition des mains / Conduit Divin) — imposé aussi côté serveur, ces
-// listeners ne sont qu'un confort d'UX qui évite un rejet 400 évitable.
+// Apposition des mains / Conduit Divin / Forme sauvage) — imposé aussi côté
+// serveur, ces listeners ne sont qu'un confort d'UX qui évite un rejet 400
+// évitable.
 function clearStructuredActionFields(except) {
   if (except !== "spell") {
     spellSelect.value = "";
@@ -1089,7 +2224,20 @@ function clearStructuredActionFields(except) {
     lohTargetSelect.value = "";
     lohAmountInput.value = "";
   }
-  if (except !== "channelDivinity") channelDivinityCheck.checked = false;
+  if (except !== "channelDivinity") {
+    channelDivinitySelect.value = "";
+    preserveLifeTargetSelect.value = "";
+    preserveLifeAmountInput.value = "";
+    preserveLifeTargetSelect.hidden = true;
+    preserveLifeAmountInput.hidden = true;
+  }
+  if (except !== "wildShape") wildShapeSelect.value = "";
+  if (except !== "countercharm") countercharmCheck.checked = false;
+  if (except !== "cleansingTouch") {
+    cleansingTouchTargetSelect.value = "";
+    populateCleansingTouchEffectSelect();
+  }
+  if (except !== "primevalAwareness") primevalAwarenessSelect.value = "";
 }
 spellSelect.addEventListener("change", () => {
   if (spellSelect.value) clearStructuredActionFields("spell");
@@ -1103,8 +2251,20 @@ smiteSelect.addEventListener("change", () => {
 lohTargetSelect.addEventListener("change", () => {
   if (lohTargetSelect.value) clearStructuredActionFields("loh");
 });
-channelDivinityCheck.addEventListener("change", () => {
-  if (channelDivinityCheck.checked) clearStructuredActionFields("channelDivinity");
+channelDivinitySelect.addEventListener("change", () => {
+  const isPreserveLife = channelDivinitySelect.value === "preserve-life";
+  preserveLifeTargetSelect.hidden = !isPreserveLife;
+  preserveLifeAmountInput.hidden = !isPreserveLife;
+  if (channelDivinitySelect.value) clearStructuredActionFields("channelDivinity");
+});
+wildShapeSelect.addEventListener("change", () => {
+  if (wildShapeSelect.value) clearStructuredActionFields("wildShape");
+});
+countercharmCheck.addEventListener("change", () => {
+  if (countercharmCheck.checked) clearStructuredActionFields("countercharm");
+});
+primevalAwarenessSelect.addEventListener("change", () => {
+  if (primevalAwarenessSelect.value) clearStructuredActionFields("primevalAwareness");
 });
 
 // --- Montée de niveau (phase 10) --------------------------------------------
@@ -1216,6 +2376,73 @@ function openLevelUpModal(pending) {
     levelUpContent.appendChild(sec);
   }
 
+  // Expertise (Voleur niveau 6, Barde niveaux 3/10, docs/adr/classes/rogue.md)
+  // : double bonus de maîtrise sur N compétences déjà maîtrisées, disjointes
+  // de celles déjà en Expertise.
+  if (pending.expertiseChoiceRequired) {
+    const eligible = (me.skillProficiencies || []).filter((id) => !(me.expertiseSkills || []).includes(id));
+    const sec = document.createElement("section");
+    sec.className = "level-up-section";
+    sec.innerHTML = `<h4>Expertise (<span id="lu-expertise-count">0</span> / ${pending.expertiseSlotsToChoose})</h4>`;
+    const list = document.createElement("div");
+    list.id = "lu-expertise-list";
+    list.className = "level-up-checklist";
+    for (const skillId of eligible) {
+      const skill = DND5E_SKILLS.find((s) => s.id === skillId);
+      const label = document.createElement("label");
+      label.innerHTML = `<input type="checkbox" value="${skillId}"> ${skill?.name || skillId}`;
+      list.appendChild(label);
+    }
+    list.addEventListener("change", () => {
+      const count = list.querySelectorAll('input[type="checkbox"]:checked').length;
+      sec.querySelector("#lu-expertise-count").textContent = String(count);
+    });
+    sec.appendChild(list);
+    levelUpContent.appendChild(sec);
+  }
+
+  // Ennemi juré (Rôdeur niveaux 6/14, docs/adr/classes/ranger.md) — 1 type
+  // par occurrence, disjoint de ceux déjà choisis.
+  if (pending.favoredEnemyChoiceRequired) {
+    const eligible = Object.entries(FAVORED_ENEMY_LABELS).filter(([id]) => !(me.favoredEnemies || []).includes(id));
+    const sec = document.createElement("section");
+    sec.className = "level-up-section";
+    sec.innerHTML = `<h4>Ennemi juré</h4>`;
+    const select = document.createElement("select");
+    select.id = "lu-favored-enemy-select";
+    for (const [id, label] of eligible) {
+      const opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = label;
+      select.appendChild(opt);
+    }
+    sec.appendChild(select);
+    levelUpContent.appendChild(sec);
+  }
+
+  // Métamagie (Ensorceleur niveaux 3/10/17, docs/adr/classes/sorcerer.md
+  // chantier 2) — N options par occurrence, disjointes de celles déjà connues.
+  if (pending.metamagicChoiceRequired) {
+    const eligible = Object.entries(METAMAGIC_LABELS).filter(([id]) => !(me.knownMetamagic || []).includes(id));
+    const sec = document.createElement("section");
+    sec.className = "level-up-section";
+    sec.innerHTML = `<h4>Métamagie (<span id="lu-metamagic-count">0</span> / ${pending.metamagicSlotsToChoose})</h4>`;
+    const list = document.createElement("div");
+    list.id = "lu-metamagic-list";
+    list.className = "level-up-checklist";
+    for (const [id, label] of eligible) {
+      const l = document.createElement("label");
+      l.innerHTML = `<input type="checkbox" value="${id}"> ${label}`;
+      list.appendChild(l);
+    }
+    list.addEventListener("change", () => {
+      const count = list.querySelectorAll('input[type="checkbox"]:checked').length;
+      sec.querySelector("#lu-metamagic-count").textContent = String(count);
+    });
+    sec.appendChild(list);
+    levelUpContent.appendChild(sec);
+  }
+
   // Nouveaux sorts (nombre exact).
   if (pending.spellChoiceRequired) {
     const eligible = eligibleSpellsForLevelUp(me);
@@ -1233,6 +2460,36 @@ function openLevelUpModal(pending) {
     list.addEventListener("change", () => {
       const count = list.querySelectorAll('input[type="checkbox"]:checked').length;
       sec.querySelector("#lu-spells-count").textContent = String(count);
+    });
+    sec.appendChild(list);
+    levelUpContent.appendChild(sec);
+  }
+
+  // Secrets magiques (Magical Secrets, Barde niveaux 10/14/18, docs/adr/
+  // classes/bard.md chantier E) — catalogue COMPLET (toutes classes), pas
+  // filtré sur la classe du joueur contrairement à "Nouveaux sorts" ci-dessus
+  // (eligibleSpellsForLevelUp filtre sur classId, on le contourne ici).
+  if (pending.magicalSecretsChoiceRequired) {
+    const maxTier = Object.entries(me.resources || {})
+      .filter(([key, r]) => key.startsWith("spellSlot") && r.max > 0)
+      .reduce((max, [key]) => Math.max(max, parseInt(key.slice(9), 10)), 0);
+    const eligible = Object.values(spellCatalog)
+      .filter((s) => s.level >= 1 && s.level <= maxTier && !(me.knownSpells || []).includes(s.index))
+      .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+    const sec = document.createElement("section");
+    sec.className = "level-up-section";
+    sec.innerHTML = `<h4>Secrets magiques (<span id="lu-magical-secrets-count">0</span> / 2)</h4>`;
+    const list = document.createElement("div");
+    list.id = "lu-magical-secrets-list";
+    list.className = "level-up-checklist";
+    for (const s of eligible) {
+      const label = document.createElement("label");
+      label.innerHTML = `<input type="checkbox" value="${s.index}"> ${s.name} (niv. ${s.level})`;
+      list.appendChild(label);
+    }
+    list.addEventListener("change", () => {
+      const count = list.querySelectorAll('input[type="checkbox"]:checked').length;
+      sec.querySelector("#lu-magical-secrets-count").textContent = String(count);
     });
     sec.appendChild(list);
     levelUpContent.appendChild(sec);
@@ -1428,6 +2685,28 @@ function collectLevelUpBody(pending) {
 
   if (pending.subclassChoiceRequired) {
     body.chosenSubclass = document.getElementById("lu-subclass-select")?.value;
+  }
+
+  if (pending.expertiseChoiceRequired) {
+    body.expertiseChoices = [...levelUpContent.querySelectorAll('#lu-expertise-list input[type="checkbox"]:checked')].map(
+      (cb) => cb.value,
+    );
+  }
+
+  if (pending.magicalSecretsChoiceRequired) {
+    body.chosenMagicalSecrets = [
+      ...levelUpContent.querySelectorAll('#lu-magical-secrets-list input[type="checkbox"]:checked'),
+    ].map((cb) => cb.value);
+  }
+
+  if (pending.favoredEnemyChoiceRequired) {
+    body.chosenFavoredEnemy = document.getElementById("lu-favored-enemy-select")?.value;
+  }
+
+  if (pending.metamagicChoiceRequired) {
+    body.chosenMetamagic = [...levelUpContent.querySelectorAll('#lu-metamagic-list input[type="checkbox"]:checked')].map(
+      (cb) => cb.value,
+    );
   }
 
   if (pending.spellChoiceRequired) {

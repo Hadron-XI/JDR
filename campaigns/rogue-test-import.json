@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "name": "Fifi Lestrapes",
+  "class": "rogue",
+  "level": 4,
+  "abilityScores": { "str": 10, "dex": 16, "con": 13, "int": 12, "wis": 10, "cha": 14 },
+  "hitPoints": { "max": 27 },
+  "equipment": [
+    { "itemId": "rapier", "quantity": 1, "equipped": true },
+    { "itemId": "shortbow", "quantity": 1, "equipped": false },
+    { "itemId": "arrow", "quantity": 20, "equipped": false },
+    { "itemId": "leather-armor", "quantity": 1, "equipped": true },
+    { "itemId": "thieves-tools", "quantity": 1, "equipped": false },
+    { "itemId": "dagger", "quantity": 2, "equipped": false },
+    { "itemId": "burglars-pack", "quantity": 1, "equipped": false },
+    { "itemId": "potion-of-healing", "quantity": 1, "equipped": false }
+  ]
+}

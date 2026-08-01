@@ -28,6 +28,7 @@ const CATEGORIES = {
   monsters: "5e-SRD-Monsters.json",
   equipment: "5e-SRD-Equipment.json",
   magicItems: "5e-SRD-Magic-Items.json",
+  features: "5e-SRD-Features.json",
 };
 
 /**
@@ -127,6 +128,15 @@ async function fetchCategory(fileName) {
 // pipeline générique ci-dessus pour un seul cas.
 const FEATS_SOURCE_BASE = "https://raw.githubusercontent.com/5e-bits/5e-database/main/src/2024/en";
 
+// ATTENTION avant de relancer ce script : `feats.json` contient aujourd'hui
+// deux entrées AJOUTÉES À LA MAIN, absentes du dataset 5e-bits SRD 5.2.1
+// téléchargé ci-dessous — "dueling" et "protection" (styles de combat SRD 5.1
+// / OGL 1.0a 2014, docs/adr/classes/fighter.md chantier 5), nécessaires pour
+// que Combat en duel/Protection soient sélectionnables en jeu (la validation
+// de POST /level-up exige une entrée dans ce catalogue). Une ré-exécution de
+// ce script ÉCRASE `feats.json` en entier et fait donc disparaître ces deux
+// entrées sans avertissement — à réinjecter manuellement après tout import,
+// tant qu'elles ne rejoignent pas le dataset source.
 async function importFeats() {
   console.log("[IMPORT-SRD] Téléchargement de 5e-SRD-Feats.json (SRD 5.2.1, CC-BY-4.0, Wizards of the Coast)...");
   const response = await fetch(`${FEATS_SOURCE_BASE}/5e-SRD-Feats.json`);

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "name": "Grenouillette Feuille-Verte",
+  "class": "druid",
+  "level": 4,
+  "abilityScores": { "str": 10, "dex": 14, "con": 14, "int": 8, "wis": 16, "cha": 10 },
+  "hitPoints": { "max": 31 },
+  "equipment": [
+    { "itemId": "quarterstaff", "quantity": 1, "equipped": true },
+    { "itemId": "leather-armor", "quantity": 1, "equipped": true },
+    { "itemId": "shield", "quantity": 1, "equipped": true },
+    { "itemId": "sprig-of-mistletoe", "quantity": 1, "equipped": false },
+    { "itemId": "explorers-pack", "quantity": 1, "equipped": false },
+    { "itemId": "potion-of-healing", "quantity": 1, "equipped": false }
+  ],
+  "spellsKnown": [
+    "druidcraft",
+    "produce-flame",
+    "guidance",
+    "entangle",
+    "faerie-fire",
+    "healing-word",
+    "goodberry",
+    "barkskin",
+    "moonbeam",
+    "flaming-sphere"
+  ]
+}

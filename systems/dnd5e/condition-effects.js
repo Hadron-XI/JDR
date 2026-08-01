@@ -18,6 +18,14 @@ const CONDITION_EFFECTS = {
   charmed: { label: "Charmé", mods: {} },
   paralyzed: { label: "Paralysé", mods: { preventsAction: true, advantageForAttackersAgainst: true } },
   restrained: { label: "Entravé", mods: { disadvantageOnAttackRolls: true, advantageForAttackersAgainst: true } },
+  // Invisible (docs/adr/classes/ranger.md, brique transversale pour Feral
+  // Senses) : symétrique de paralyzed/restrained (advantageForAttackersAgainst
+  // dans l'autre sens) — deux nouveaux mods, pas de nouveau concept.
+  // disadvantageForAttackersAgainst : quiconque l'attaque a désavantage.
+  // advantageOnAttackRolls : ses propres attaques ont l'avantage (persistant,
+  // tant que l'effet est posé — distinct de advantageOnNextAttack/
+  // consumedOnNextAttack de Se cacher, qui se consomme au premier coup).
+  invisible: { label: "Invisible", mods: { disadvantageForAttackersAgainst: true, advantageOnAttackRolls: true } },
 };
 
 // Buffs génériques qui ne sont pas des conditions SRD répertoriées dans

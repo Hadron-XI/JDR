@@ -34,6 +34,10 @@ const CATEGORY_FILES = {
   // pas les Invocations occultes) — écrit à la main, sur le modèle de
   // feats.json (phase 19, voir docs/adr/systemes_jeu_multiples/19-*.md).
   invocations: "./invocations.json",
+  // Descriptions textuelles des features de classe/sous-classe (phase 26,
+  // voir docs/adr/systemes_jeu_multiples/26-*.md) — data/levels dit QUAND une
+  // feature se débloque, ce fichier dit CE QU'ELLE FAIT (texte SRD brut).
+  features: "./features.json",
 };
 
 const LEVELS_DIR = path.join(__dirname, "levels");

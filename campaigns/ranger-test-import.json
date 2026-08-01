@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "name": "Sylvain Piedléger",
+  "class": "ranger",
+  "level": 4,
+  "abilityScores": { "str": 12, "dex": 16, "con": 14, "int": 8, "wis": 14, "cha": 8 },
+  "hitPoints": { "max": 36 },
+  "equipment": [
+    { "itemId": "longbow", "quantity": 1, "equipped": true },
+    { "itemId": "arrow", "quantity": 40, "equipped": false },
+    { "itemId": "quiver", "quantity": 1, "equipped": false },
+    { "itemId": "shortsword", "quantity": 2, "equipped": true },
+    { "itemId": "leather-armor", "quantity": 1, "equipped": true },
+    { "itemId": "explorers-pack", "quantity": 1, "equipped": false },
+    { "itemId": "potion-of-healing", "quantity": 1, "equipped": false }
+  ],
+  "spellsKnown": ["hunters-mark", "goodberry", "cure-wounds"]
+}

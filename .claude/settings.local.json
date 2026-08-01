@@ -14,7 +14,13 @@
       "Bash(node -c /Users/nathan/Downloads/jeuderole/public/character-creator.js)",
       "Bash(node -c /Users/nathan/Downloads/jeuderole/server.js)",
       "Bash(python3 -c ' *)",
-      "Bash(node -c systems/dnd5e/bonus-actions.js)"
+      "Bash(node -c systems/dnd5e/bonus-actions.js)",
+      "Bash(node -c /Users/nathan/Downloads/jeuderole/gm.js)",
+      "Bash(node -c /Users/nathan/Downloads/jeuderole/systems/dnd5e/rules-engine.js)",
+      "Bash(node -c /Users/nathan/Downloads/jeuderole/game-state.js)",
+      "Bash(node -c /Users/nathan/Downloads/jeuderole/public/game.js)",
+      "Bash(node -c /Users/nathan/Downloads/jeuderole/systems/dnd5e/condition-effects.js)",
+      "Bash(node /private/tmp/claude-501/-Users-nathan-Downloads-jeuderole/155dc470-1ca4-4ef1-8aab-eee4837e6623/scratchpad/test-druide-natural-recovery.js)"
     ]
   }
 }

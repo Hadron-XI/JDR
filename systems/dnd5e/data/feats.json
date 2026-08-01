@@ -96,6 +96,24 @@
     "description": "When you make an extra attack as a result of using a weapon that has the Light property, you can add your ability modifier to the damage of that attack if you aren't already adding it to the damage.",
     "effect": null
   },
+  "dueling": {
+    "index": "dueling",
+    "name": "Dueling",
+    "prerequisites": {
+      "featureNamed": "Fighting Style"
+    },
+    "description": "When you are wielding a Melee weapon in one hand and no other weapons, you gain a +2 bonus to damage rolls with that weapon.",
+    "effect": null
+  },
+  "protection": {
+    "index": "protection",
+    "name": "Protection",
+    "prerequisites": {
+      "featureNamed": "Fighting Style"
+    },
+    "description": "When a creature you can see attacks a target other than you that is within 5 feet of you, you can use your Reaction to impose Disadvantage on the attack roll. You must be wielding a Shield.",
+    "effect": null
+  },
   "boon-of-combat-prowess": {
     "index": "boon-of-combat-prowess",
     "name": "Boon of Combat Prowess",
