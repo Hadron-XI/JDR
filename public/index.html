@@ -7,6 +7,12 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
+    <!-- Zone haute scrollable (contenu existant) — devient le conteneur
+         centré max-width:960px (repris de l'ancien <body>, voir style.css)
+         pour les deux systèmes. Seul body.system-dnd5e lui impose une
+         hauteur plafonnée + une barre d'action fixe en dessous
+         (docs/adr/UI/02-phase-2-structure-barre-action.md). -->
+    <div id="app-shell">
     <header class="topbar">
       <h1 id="game-title">🏰</h1>
       <p id="objective" class="objective">En attente des héros…</p>
@@ -44,6 +50,12 @@
         autocomplete="off"
         maxlength="500"
       />
+      <!-- Anciens contrôles de ressource dnd5e — masqués en bloc sous
+           body.system-dnd5e (voir style.css) au profit de la barre d'action
+           (#action-bar), qui les pilote désormais par proxy (voir game.js).
+           Conservés fonctionnellement jusqu'au nettoyage de la phase 4
+           (docs/adr/UI/04-phase-4-nettoyage-et-verification.md). -->
+      <div id="legacy-action-controls">
       <select id="spell-select" title="Lancer un sort connu (optionnel)">
         <option value="">— Aucun sort —</option>
       </select>
@@ -128,6 +140,7 @@
       <label id="wild-shape-revert-label" title="Reprendre forme humaine (action bonus, gratuit)" hidden>
         <input type="checkbox" id="wild-shape-revert-check" /> Forme humaine (bonus)
       </label>
+      </div>
       <button type="submit">Envoyer</button>
     </form>
 
@@ -140,6 +153,13 @@
       <button id="log-toggle" class="log-toggle" type="button">📜 Log</button>
       <button id="reset" class="reset" type="button">Reset</button>
     </footer>
+    </div>
+    <!-- Fin #app-shell -->
+
+    <!-- Barre d'action façon BG3 (dnd5e uniquement, docs/adr/UI/02-phase-2-structure-barre-action.md)
+         — construite entièrement par game.js#renderActionBar() à partir de
+         ACTION_DEFINITIONS (phase 1) ; vide/masquée pour le système léger. -->
+    <div id="action-bar" class="action-bar" hidden></div>
 
     <!-- Panneau latéral : historique de la partie -->
     <aside id="history-panel" class="history-panel" aria-label="Historique de la partie">

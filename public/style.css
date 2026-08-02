@@ -28,7 +28,12 @@ body {
   min-height: 100vh;
 }
 
-body {
+/* #app-shell reprend telle quelle l'ancienne grille de <body> (voir
+   docs/adr/UI/02-phase-2-structure-barre-action.md) — <body> lui-même n'a
+   plus de mise en page propre : il ne fait qu'empiler #app-shell et
+   #action-bar (dnd5e uniquement, voir plus bas), body.system-leger ne
+   change donc rien au rendu d'avant cette phase. */
+#app-shell {
   display: grid;
   grid-template-rows: auto auto auto 1fr auto auto auto;
   max-width: 960px;
@@ -50,6 +55,258 @@ body {
 .gm-thinking { grid-row: 5; }
 .dice { grid-row: 6; }
 .action { grid-row: 7; }
+
+/* --- Barre d'action façon BG3 (dnd5e uniquement) ---------------------------
+   docs/adr/UI/02-phase-2-structure-barre-action.md. #app-shell garde sa
+   grille/largeur ci-dessus mais devient la zone haute scrollable (~75vh) ;
+   #action-bar sort du conteneur centré pour occuper toute la largeur du
+   viewport en bas (~25vh, position fixed). Rien de tout ceci ne s'applique
+   sans la classe system-dnd5e (posée par game.js dès que le système actif
+   est connu) — le système léger n'a ni cette classe ni #action-bar peuplée. */
+body.system-dnd5e {
+  min-height: 100vh;
+}
+
+body.system-dnd5e #app-shell {
+  min-height: 0;
+  max-height: 75vh;
+  overflow-y: auto;
+  padding-bottom: 8px;
+}
+
+/* Anciens contrôles de ressource (un <select>/<label> par capacité) —
+   remplacés visuellement par #action-bar ; #action-input et le bouton
+   d'envoi restent seuls visibles dans .action pour ce système, voir
+   index.html#legacy-action-controls. */
+body.system-dnd5e #legacy-action-controls {
+  display: none;
+}
+
+/* Le footer (repos/fiche/inventaire/log/reset) migre visuellement dans la
+   barre d'action sans déplacement DOM (voir game.js) — ancré en bas à droite
+   de #action-bar par-dessus la grille de slots. */
+body.system-dnd5e .footer {
+  position: fixed;
+  right: 12px;
+  bottom: 10px;
+  z-index: 60;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  gap: 8px;
+}
+
+.action-bar {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 100vw;
+  height: 25vh;
+  min-height: 190px;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  padding: 10px 16px;
+  z-index: 50;
+  box-sizing: border-box;
+}
+
+.action-bar-portrait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 84px;
+  padding-right: 12px;
+  border-right: 1px solid var(--border);
+}
+
+.action-bar-portrait img,
+.action-bar-portrait .emoji {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--player-color, var(--gold));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.8rem;
+  background: var(--bg-elevated);
+}
+
+.action-bar-portrait .hp-bar {
+  /* .hp-bar hérite `flex: 1` de la règle globale (pensée pour la rangée
+     horizontale des cartes joueurs) — neutralisé ici, .action-bar-portrait
+     est une colonne où flex:1 ferait grandir la barre verticalement. */
+  flex: none;
+  width: 76px;
+}
+
+.action-bar-portrait .hp-text {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+.action-bar-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.action-bar-pips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  max-height: 2.6em;
+  overflow-y: auto;
+}
+
+.action-bar-pip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.action-bar-pip b {
+  color: var(--text);
+}
+
+.action-bar-grid {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.action-bar-empty {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+.action-bar-slot {
+  width: 56px;
+  height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  position: relative;
+  font-size: 1.3rem;
+  padding: 0;
+}
+
+.action-bar-slot:hover {
+  border-color: var(--gold-dim);
+}
+
+.action-bar-slot.armed {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+.action-bar-slot.inert {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.action-bar-slot .slot-label {
+  font-size: 0.55rem;
+  line-height: 1;
+  text-align: center;
+  color: var(--text-dim);
+  max-width: 52px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.action-bar-slot .slot-charges {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.62rem;
+  padding: 0 4px;
+  color: var(--text);
+}
+
+.action-bar-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.action-bar-tab {
+  background: transparent;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-family: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.action-bar-tab:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
+.action-bar-tab.active {
+  color: var(--bg);
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+@media (max-width: 700px) {
+  body.system-dnd5e #app-shell {
+    max-height: 65vh;
+  }
+  .action-bar {
+    height: 35vh;
+    flex-wrap: wrap;
+    overflow-y: auto;
+  }
+  .action-bar-portrait {
+    min-width: 60px;
+    border-right: none;
+  }
+  /* Sur un petit viewport, le contenu de #app-shell (entête + cartes +
+     log + dés + texte libre) dépasse largement les 65vh alloués — sans
+     ceci, #action-input finit hors champ tant qu'on n'a pas fait défiler
+     la zone haute, ce qui contredit l'exigence "toujours visible" du champ
+     de texte libre (docs/adr/UI/00-contexte-et-decision.md). Épinglé en bas
+     de la zone scrollable plutôt que déplacé dans la barre (qui reste
+     dédiée aux slots, décision actée). */
+  body.system-dnd5e .action {
+    position: sticky;
+    bottom: 0;
+    background: var(--bg);
+    padding-top: 8px;
+    z-index: 10;
+  }
+}
 
 .topbar {
   text-align: center;
@@ -1141,6 +1398,96 @@ body {
 
 #level-up-form > button[type="submit"]:hover {
   background: #e8b54c;
+}
+
+/* --- Menu de ciblage contextuel (docs/adr/UI/03-phase-3-menu-de-ciblage.md) ---
+   Positionnement inspiré de .item-context-menu/.item-tooltip ci-dessus :
+   position fixed calculée en JS (au-dessus du slot cliqué, avec repli en
+   dessous si l'espace manque), z-index au-dessus de la barre d'action
+   (z-index: 50) et du footer repositionné (z-index: 60). Les <select>/
+   <input> qu'elle contient sont les contrôles existants déplacés depuis
+   #legacy-action-controls (voir game.js#openActionMenu), pas des copies —
+   les styles ci-dessous ne font que les rendre lisibles hors du formulaire
+   d'origine (dont les règles `.action select`/`.action input` ne
+   s'appliquent plus une fois sortis de `.action`). */
+.action-menu {
+  position: fixed;
+  z-index: 240;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px;
+  min-width: 220px;
+  max-width: 320px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.action-menu h4 {
+  margin: 0 0 4px;
+  color: var(--gold);
+  font-size: 0.9rem;
+}
+
+.action-menu select,
+.action-menu input[type="number"],
+.action-menu input[type="text"] {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 6px 8px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.85rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.action-menu label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.action-menu-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.action-menu-actions button {
+  font-family: inherit;
+  border-radius: 4px;
+  padding: 4px 10px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.action-menu-confirm {
+  background: var(--gold);
+  color: var(--bg);
+  border: none;
+  font-weight: bold;
+}
+
+.action-menu-confirm:hover {
+  background: #e8b54c;
+}
+
+.action-menu-cancel {
+  background: transparent;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+}
+
+.action-menu-cancel:hover {
+  color: var(--danger);
+  border-color: var(--danger);
 }
 
 @media (max-width: 600px) {

@@ -423,6 +423,47 @@ function playerRosterLabel(player) {
   return `${player.name} (${player.character} ${player.emoji})`;
 }
 
+// Action d'attaque utilisable d'un monstre (systems/dnd5e/data/monsters.json).
+// `actions[0]` n'est pas toujours une attaque : 148 des 334 monstres du
+// dataset SRD listent "Multiattack" en première entrée (ex. bandit-captain,
+// veteran, ogre-avec-multiattack...) — une action purement descriptive, sans
+// `attackBonus` propre, qui renvoie le lecteur vers les attaques suivantes de
+// la liste ("The veteran makes two melee attacks"). Prendre `actions[0]` tel
+// quel donnait un jet d'attaque à `undefined + roll = NaN`, toujours raté
+// (sauf 20 naturel) — bug distinct de monsterActionDamage ci-dessus, même
+// symptôme en apparence ("le monstre ne fait jamais de dégâts"). Cette
+// fonction retient la première action dotée d'un `attackBonus` numérique,
+// qu'elle soit en position 0 ou non — RAW le premier choix listé après
+// Multiattack est presque toujours celui décrit dans son texte. Aucune
+// notion de "plusieurs attaques par tour" n'est modélisée (1 seule
+// résolution par tour de monstre dans ce moteur, écart déjà assumé ailleurs)
+// — repli sur l'attaque la plus forte, pas une simulation du multiattack RAW.
+function firstAttackAction(monsterData) {
+  return (monsterData?.actions || []).find((a) => typeof a.attackBonus === "number") || null;
+}
+
+// Dégâts d'une action de monstre (systems/dnd5e/data/monsters.json). La
+// plupart des actions ont `damage[0].damageDice`/`damage[0].damageType`
+// directement (ex. Scimitar du gobelin). Les armes à profil polyvalent
+// (Épée longue, Lance, Quart de bâton...) sont représentées différemment
+// dans le dataset SRD : `damage[0]` n'a alors ni damageDice ni damageType,
+// seulement `{ choose: 1, from: { options: [...] } }` avec un profil par
+// option ("One handed"/"Two handed") — un accès direct à `damage[0].damageDice`
+// y renvoie `undefined`, d'où un jet d'attaque qui touche mais 0 dégât
+// appliqué (bug constaté en jeu : Hobgoblin/Épée longue et 15 autres
+// actions du dataset partagent cette forme, voir `grep -l "from.*options"`
+// dans monsters.json). Aucune notion de main gauche/droite trackée pour les
+// monstres ici : on retient toujours la première option (systématiquement
+// le profil à une main dans le dataset, cohérent avec la valeur "Hit: X"
+// citée en premier dans `desc`).
+function monsterActionDamage(action) {
+  const entry = action?.damage?.[0];
+  if (!entry) return { damageDice: null, damageType: null };
+  if (entry.damageDice) return { damageDice: entry.damageDice, damageType: entry.damageType?.index ?? null };
+  const option = entry.from?.options?.[0];
+  return { damageDice: option?.damageDice ?? null, damageType: option?.damageType?.index ?? null };
+}
+
 /**
  * Résout le tour d'un monstre en combat (dnd5e uniquement) : un seul appel
  * MJ IA pour la narration + la désignation de cible ([CIBLE:...] ou repli sur
@@ -486,7 +527,7 @@ async function resolveMonsterTurn(participant) {
   if (!target) return text + auraNarration; // plus aucun joueur vivant à cibler
 
   const monsterData = dnd5eData.get("monsters")[participant.monsterId];
-  const action = monsterData?.actions?.[0];
+  const action = firstAttackAction(monsterData);
   if (!action) return text + auraNarration;
 
   // Effets actifs (phase 16) : symétrique de resolvePlayerAttack — un monstre
@@ -530,13 +571,12 @@ async function resolveMonsterTurn(participant) {
   const bonusLabel = attack.bonusRoll ? `+${attack.bonusRoll}` : "";
   let mechanicalSummary;
   if (attack.hit) {
-    const damageDice = action.damage?.[0]?.damageDice;
+    const { damageDice, damageType } = monsterActionDamage(action);
     let damage = damageDice ? dnd5eRules.rollDice(damageDice, { critical: attack.critical }) : 0;
     const critLabel = attack.critical ? " 💥 Coup critique !" : "";
     // Type de dégâts (docs/adr/classes/barbarian.md point 1a) : dérivé côté
     // serveur depuis les données de monstre, jamais déclaré par le MJ IA —
     // transmis pour la résistance de Rage du Barbare (game-state.js#applyCombatDamage).
-    const damageType = action.damage?.[0]?.damageType?.index;
 
     // Esquive expéditive (Voleur, docs/adr/classes/rogue.md chantier
     // "Réactions") — réaction cochée à l'avance (POST /reactions), appliquée
@@ -887,20 +927,24 @@ function resolvePlayerAttack(
     // caractéristique (littéral dans le dé, ex. "2d4+2"), abilityMod n'est
     // donc jamais réinjecté en plus (addAbilityModToDamage: false).
     const monster = dnd5eData.get("monsters")[player.wildShapeForm.monsterId];
-    const action = monster?.actions?.[0];
-    if (!action || typeof action.attackBonus !== "number") {
-      // Limitation connue, pas spécifique à la Forme sauvage : quelques
-      // formes (ape, black-bear, brown-bear, giant-badger, giant-eagle,
-      // giant-vulture) ont une action[0] "Multiattack" sans attackBonus/
-      // damage propres — même angle mort que resolveMonsterTurn pour
-      // n'importe quel monstre invoqué par le MJ (jamais géré nulle part
-      // aujourd'hui). Erreur explicite plutôt qu'un calcul NaN silencieux.
-      return `\n\n⚠️ ${player.name} (${monster?.name || player.wildShapeForm.monsterId}) ne peut pas encore attaquer dans cette forme — capacité d'attaque multiple non prise en charge par le moteur.`;
+    // firstAttackAction (voir plus haut) résout aussi le cas Multiattack pour
+    // les formes courantes (ape, black-bear, brown-bear, giant-badger,
+    // giant-eagle, giant-vulture — toutes ont une vraie attaque juste après
+    // Multiattack dans le dataset). Le garde-fou ci-dessous ne couvre donc
+    // plus que les formes sans AUCUNE action à attackBonus numérique
+    // (aucune connue dans le dataset actuel au niveau où Forme sauvage est
+    // accessible, mais conservé par prudence plutôt qu'un calcul NaN silencieux).
+    const action = firstAttackAction(monster);
+    if (!action) {
+      return `\n\n⚠️ ${player.name} (${monster?.name || player.wildShapeForm.monsterId}) ne peut pas encore attaquer dans cette forme — aucune attaque exploitable par le moteur.`;
     }
     abilityMod = 0;
     attackBonus = action.attackBonus;
     attackerLabel = action.name;
-    damageDice = action.damage?.[0]?.damageDice || "1d1";
+    // Même correctif que resolveMonsterTurn ci-dessus (monsterActionDamage) :
+    // repli "1d1" seulement si vraiment aucun dé n'est trouvable, pas dès que
+    // damage[0].damageDice est absent (armes polyvalentes, ex. Épée longue).
+    damageDice = monsterActionDamage(action).damageDice || "1d1";
     addAbilityModToDamage = false;
   } else {
     weapon = getEquippedWeapon(player);

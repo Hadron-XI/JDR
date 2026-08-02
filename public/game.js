@@ -82,6 +82,7 @@ function renderCombat(combat) {
     combatStatusEl.hidden = true;
     combatStatusEl.innerHTML = "";
     updateActionFormState();
+    renderActionBar();
     return;
   }
 
@@ -134,6 +135,7 @@ function renderCombat(combat) {
   }
 
   updateActionFormState();
+  renderActionBar();
 }
 
 // Doublon d'affichage de gm.js#auraOfProtectionBonusFor/auraBlockingCondition
@@ -248,6 +250,7 @@ function renderPlayers(players) {
   populatePrimevalAwarenessSelect();
   populateMetamagicSelect();
   populateFlexibleCastingSelects();
+  renderActionBar();
 }
 
 function buildPlayerCard(id, p) {
@@ -335,6 +338,7 @@ function updateHP(players) {
   populateMetamagicSelect();
   populateFlexibleCastingSelects();
   updateActionFormState();
+  renderActionBar();
 }
 
 // Badge d'état vital affiché sur la carte joueur (mort/stabilisé/agonisant),
@@ -373,6 +377,11 @@ evtSource.onmessage = (e) => {
         currentSystemId = event.systemId;
         buildInventoryTabs(currentSystemId);
       }
+      // Bascule de mise en page (docs/adr/UI/02-phase-2-structure-barre-action.md)
+      // — posée à chaque snapshot (pas seulement au changement) pour couvrir
+      // le tout premier rendu, où currentSystemId démarre à "leger" par défaut.
+      document.body.classList.toggle("system-dnd5e", currentSystemId === "dnd5e");
+      document.body.classList.toggle("system-leger", currentSystemId !== "dnd5e");
       document.getElementById("sheet-toggle").hidden = currentSystemId !== "dnd5e";
       document.getElementById("rest-short").hidden = currentSystemId !== "dnd5e";
       document.getElementById("rest-long").hidden = currentSystemId !== "dnd5e";
@@ -525,6 +534,9 @@ evtSource.onmessage = (e) => {
       document.getElementById("rest-long").hidden = true;
       shortRestsRemaining = 2;
       currentSystemId = "leger";
+      document.body.classList.remove("system-dnd5e");
+      document.body.classList.add("system-leger");
+      renderActionBar();
       itemOfferModal.hidden = true;
       levelUpModal.hidden = true;
       currentLevelUpPending = null;
@@ -566,126 +578,10 @@ form.addEventListener("submit", async (e) => {
   const text = input.value.trim();
   if (!text) return;
 
-  const spellId = spellSelect.value || undefined;
-  const selectedSpell = spellId ? spellCatalog[spellId] : null;
-  // Incantation rituelle (docs/adr/classes/wizard.md chantier 2) : aucun
-  // emplacement à envoyer, même pour un sort de niveau ≥ 1 (voir la case
-  // "Rituel", visible seulement si le sort sélectionné le permet).
-  const ritual = spellId && !ritualCastLabel.hidden && ritualCastCheck.checked ? true : undefined;
-  // Un cantrip n'a pas d'emplacement à envoyer (slotSelect est désactivé et
-  // vide pour lui, voir updateSlotSelect) — seul un sort de niveau ≥ 1 en a un.
-  const slotLevel = selectedSpell && selectedSpell.level >= 1 && !ritual ? parseInt(slotSelect.value, 10) : undefined;
-  // Châtiment Divin / Apposition des mains / Conduit Divin : mutuellement
-  // exclusifs entre eux et avec spellId (déjà désélectionnés côté UI, voir
-  // clearStructuredActionFields — garde défensive ici, cohérente avec le rejet
-  // serveur de toute combinaison).
-  const smiteSlotLevel = !spellId && smiteSelect.value ? parseInt(smiteSelect.value, 10) : undefined;
-  const lohTargetId = !spellId && !smiteSlotLevel && lohTargetSelect.value ? lohTargetSelect.value : undefined;
-  const lohAmount = lohTargetId && lohAmountInput.value ? parseInt(lohAmountInput.value, 10) : undefined;
-  const layOnHands = lohTargetId && lohAmount ? { targetId: lohTargetId, amount: lohAmount } : undefined;
-  const channelDivinityEffect =
-    !spellId && !smiteSlotLevel && !layOnHands && channelDivinitySelect.value ? channelDivinitySelect.value : "";
-  let channelDivinity;
-  if (channelDivinityEffect === "turn-undead") {
-    channelDivinity = { effect: "turn-undead" };
-  } else if (channelDivinityEffect === "preserve-life") {
-    const preserveLifeTargetId = preserveLifeTargetSelect.value;
-    const preserveLifeAmount = preserveLifeAmountInput.value ? parseInt(preserveLifeAmountInput.value, 10) : undefined;
-    channelDivinity =
-      preserveLifeTargetId && preserveLifeAmount
-        ? { effect: "preserve-life", targets: [{ id: preserveLifeTargetId, amount: preserveLifeAmount }] }
-        : undefined;
-  }
-  // Forme sauvage (docs/adr/classes/druid.md) : consomme l'action, donc
-  // mutuellement exclusive avec les champs ci-dessus (déjà désélectionnés
-  // côté UI, voir clearStructuredActionFields — garde défensive ici).
-  const wildShapeMonsterId =
-    !spellId && !smiteSlotLevel && !layOnHands && !channelDivinity && wildShapeSelect.value
-      ? wildShapeSelect.value
-      : undefined;
-  const wildShapeActivate = wildShapeMonsterId ? { monsterId: wildShapeMonsterId } : undefined;
-  // Contre-chant (docs/adr/classes/bard.md chantier F) : même groupe
-  // mutuellement exclusif que ci-dessus (consomme l'action).
-  const countercharm =
-    !spellId && !smiteSlotLevel && !layOnHands && !channelDivinity && !wildShapeActivate && countercharmCheck.checked
-      ? true
-      : undefined;
-  // Toucher purificateur (Paladin, docs/adr/classes/paladin.md) : même
-  // groupe mutuellement exclusif (consomme l'action).
-  const cleansingTouch =
-    !spellId &&
-    !smiteSlotLevel &&
-    !layOnHands &&
-    !channelDivinity &&
-    !wildShapeActivate &&
-    !countercharm &&
-    cleansingTouchTargetSelect.value &&
-    cleansingTouchEffectSelect.value
-      ? { targetId: cleansingTouchTargetSelect.value, effectId: cleansingTouchEffectSelect.value }
-      : undefined;
-  // Conscience aiguë (Rôdeur, docs/adr/classes/ranger.md) : même groupe
-  // mutuellement exclusif (consomme l'action).
-  const primevalAwareness =
-    !spellId &&
-    !smiteSlotLevel &&
-    !layOnHands &&
-    !channelDivinity &&
-    !wildShapeActivate &&
-    !countercharm &&
-    !cleansingTouch &&
-    primevalAwarenessSelect.value
-      ? { slotLevel: parseInt(primevalAwarenessSelect.value, 10) }
-      : undefined;
-  // Métamagie (Ensorceleur, docs/adr/classes/sorcerer.md chantier 2) : rides
-  // aux côtés de spellId, PAS dans le groupe mutuellement exclusif ci-dessus
-  // (modifie le sort lancé, ne le remplace pas) — nécessite spellId présent
-  // (revalidé côté serveur).
-  const metamagic =
-    spellId && metamagicSelect.value
-      ? metamagicSelect.value === "twinned-spell" && metamagicTwinTargetSelect.value
-        ? { id: metamagicSelect.value, extraTargetId: metamagicTwinTargetSelect.value }
-        : metamagicSelect.value === "twinned-spell"
-          ? undefined // Sort jumelé nécessite une 2e cible choisie
-          : { id: metamagicSelect.value }
-      : undefined;
-  // Action bonus (phase 21) : indépendante du groupe mutuellement exclusif
-  // ci-dessus, peut se combiner avec n'importe laquelle d'entre elles. "Se
-  // cacher" et "Reprendre forme humaine" ne sont jamais simultanément
-  // proposés (classes différentes), mais restent écrits en chaîne exclusive
-  // par cohérence avec l'unique emplacement d'action bonus par tour.
-  const bonusAction = hideBonusActionCheck.checked
-    ? { id: "hide" }
-    : wildShapeRevertCheck.checked
-      ? { id: "wild-shape-revert" }
-      : bardicInspirationSelect.value
-        ? { id: "bardic-inspiration", targetId: bardicInspirationSelect.value }
-        : secondWindCheck.checked
-          ? { id: "second-wind" }
-          : offhandAttackSelect.value
-            ? { id: "offhand-attack", targetId: offhandAttackSelect.value }
-            : martialArtsStrikeSelect.value
-              ? { id: "martial-arts-strike", targetId: martialArtsStrikeSelect.value }
-              : flurryOfBlowsSelect.value
-                ? { id: "flurry-of-blows", targetId: flurryOfBlowsSelect.value }
-                : patientDefenseCheck.checked
-                  ? { id: "patient-defense" }
-                  : stepOfTheWindCheck.checked
-                    ? { id: "step-of-the-wind" }
-                    : createSpellSlotSelect.value
-                      ? { id: "create-spell-slot", slotLevel: parseInt(createSpellSlotSelect.value, 10) }
-                      : convertSpellSlotSelect.value
-                        ? { id: "convert-spell-slot", slotLevel: parseInt(convertSpellSlotSelect.value, 10) }
-                        : undefined;
-  // Attaque téméraire (Barbare, docs/adr/classes/barbarian.md point 2) : pas
-  // une action bonus, une déclaration libre — se combine avec n'importe
-  // quelle attaque normale (aucun sort/action structurée requis).
-  const recklessAttack = recklessAttackCheck.checked ? true : undefined;
-  // Précipité en Enfer (docs/adr/classes/warlock.md 2d) : même principe.
-  const hurlThroughHell = hurlThroughHellCheck.checked ? true : undefined;
-  // Action Surge (Guerrier, docs/adr/classes/fighter.md chantier 2) : même
-  // principe qu'Attaque téméraire — déclaration libre, se combine avec
-  // n'importe quelle action de ce tour.
-  const actionSurge = actionSurgeCheck.checked ? true : undefined;
+  // Payload assemblé depuis ACTION_DEFINITIONS (voir plus bas) — remplace
+  // l'ancienne lecture directe des ~25 éléments DOM du formulaire, même forme
+  // de payload finale envoyée à POST /action.
+  const actionPayload = buildActionPayload();
 
   input.value = "";
   submitBtn.disabled = true;
@@ -694,7 +590,7 @@ form.addEventListener("submit", async (e) => {
     const res = await fetch("/action", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ player: PLAYER_ID, text, spellId, slotLevel, ritual, smiteSlotLevel, layOnHands, channelDivinity, bonusAction, wildShapeActivate, recklessAttack, countercharm, actionSurge, cleansingTouch, primevalAwareness, metamagic, hurlThroughHell }),
+      body: JSON.stringify({ player: PLAYER_ID, text, ...actionPayload }),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -1665,6 +1561,11 @@ function populateSpellSelect() {
     spellSelect.appendChild(opt);
   });
   updateSlotSelect();
+  // spellCatalog peut se charger après le premier rendu de la barre d'action
+  // (fetch async, voir spellCatalogReady) — sans cet appel, les tuiles de
+  // sort (une par sort connu, voir renderActionBar) resteraient vides
+  // jusqu'au prochain hp_update/combat_update fortuit.
+  renderActionBar();
 }
 
 // --- Métamagie (Ensorceleur, docs/adr/classes/sorcerer.md chantier 2) ------
@@ -1758,7 +1659,7 @@ const smiteSelect = document.getElementById("smite-select");
 // de sort (le serveur reste seul juge de la disponibilité réelle).
 function populateSmiteSelect() {
   const me = allPlayers[PLAYER_ID];
-  const isPaladin = me?.classId === "paladin";
+  const isPaladin = isActionVisible("smite", me, combatState);
   smiteSelect.hidden = !isPaladin;
   smiteSelect.innerHTML = '<option value="">— Châtiment Divin —</option>';
   if (!isPaladin) return;
@@ -1783,7 +1684,7 @@ const primevalAwarenessSelect = document.getElementById("primeval-awareness-sele
 
 function populatePrimevalAwarenessSelect() {
   const me = allPlayers[PLAYER_ID];
-  const isEligibleRanger = me?.classId === "ranger" && (me?.level ?? 1) >= 3;
+  const isEligibleRanger = isActionVisible("primeval-awareness", me, combatState);
   primevalAwarenessSelect.hidden = !isEligibleRanger;
   primevalAwarenessSelect.innerHTML = '<option value="">— Conscience aiguë —</option>';
   if (!isEligibleRanger) return;
@@ -1812,7 +1713,7 @@ const lohAmountInput = document.getElementById("loh-amount-input");
 // comme pour populateSmiteSelect).
 function populateLayOnHandsSelect() {
   const me = allPlayers[PLAYER_ID];
-  const isPaladin = me?.classId === "paladin";
+  const isPaladin = isActionVisible("lay-on-hands", me, combatState);
   lohTargetSelect.hidden = !isPaladin;
   lohAmountInput.hidden = !isPaladin;
   if (!isPaladin) return;
@@ -1845,7 +1746,7 @@ const preserveLifeAmountInput = document.getElementById("preserve-life-amount-in
 
 function populateChannelDivinitySelect() {
   const me = allPlayers[PLAYER_ID];
-  const isCleric = me?.classId === "cleric";
+  const isCleric = isActionVisible("channel-divinity", me, combatState);
   const isLife = me?.subclass === "life";
   channelDivinitySelect.hidden = !isCleric;
   preserveLifeTargetSelect.hidden = !isCleric || channelDivinitySelect.value !== "preserve-life";
@@ -1890,10 +1791,7 @@ const hideBonusActionCheck = document.getElementById("hide-bonus-action-check");
 
 function populateHideBonusActionCheckbox() {
   const me = allPlayers[PLAYER_ID];
-  const isEligibleRogue = me?.classId === "rogue" && (me?.level ?? 1) >= 2;
-  // Vanish (Rôdeur niveau 14, docs/adr/classes/ranger.md) — même case que le Voleur.
-  const isEligibleRanger = me?.classId === "ranger" && (me?.level ?? 1) >= 14;
-  hideBonusActionLabel.hidden = !isEligibleRogue && !isEligibleRanger;
+  hideBonusActionLabel.hidden = !isActionVisible("hide", me, combatState);
 }
 
 // --- Second souffle (Guerrier, docs/adr/classes/fighter.md chantier 1) -----
@@ -1904,7 +1802,7 @@ const secondWindCheck = document.getElementById("second-wind-check");
 
 function populateSecondWindCheckbox() {
   const me = allPlayers[PLAYER_ID];
-  const isFighter = me?.classId === "fighter";
+  const isFighter = isActionVisible("second-wind", me, combatState);
   secondWindLabel.hidden = !isFighter;
   if (!isFighter) return;
   const pool = me.resources?.secondWind;
@@ -1922,7 +1820,7 @@ const actionSurgeCheck = document.getElementById("action-surge-check");
 
 function populateActionSurgeCheckbox() {
   const me = allPlayers[PLAYER_ID];
-  const isFighter = me?.classId === "fighter";
+  const isFighter = isActionVisible("action-surge", me, combatState);
   actionSurgeLabel.hidden = !isFighter;
   if (!isFighter) return;
   const pool = me.resources?.actionSurges;
@@ -1938,8 +1836,7 @@ const recklessAttackCheck = document.getElementById("reckless-attack-check");
 
 function populateRecklessAttackCheckbox() {
   const me = allPlayers[PLAYER_ID];
-  const isEligibleBarbarian = me?.classId === "barbarian" && (me?.level ?? 1) >= 2;
-  recklessAttackLabel.hidden = !isEligibleBarbarian;
+  recklessAttackLabel.hidden = !isActionVisible("reckless-attack", me, combatState);
 }
 
 // --- Précipité en Enfer (Hurl Through Hell, Occultiste Fiélon niv. 14+,
@@ -1951,9 +1848,9 @@ const hurlThroughHellCheck = document.getElementById("hurl-through-hell-check");
 
 function populateHurlThroughHellCheckbox() {
   const me = allPlayers[PLAYER_ID];
-  const isEligible = me?.classId === "warlock" && me?.subclass === "fiend" && (me?.level ?? 1) >= 14;
+  const isEligible = isActionVisible("hurl-through-hell", me, combatState);
   const pool = me?.resources?.hurlThroughHell;
-  hurlThroughHellLabel.hidden = !isEligible || !pool || pool.max <= 0;
+  hurlThroughHellLabel.hidden = !isEligible;
   if (!isEligible) return;
   hurlThroughHellCheck.disabled = !pool || pool.current <= 0;
   hurlThroughHellLabel.title = `Précipité en Enfer (${pool?.current ?? 0}/${pool?.max ?? 0} charge) — sur un coup touché, 10d10 dégâts psychiques (sauf contre un fiélon)`;
@@ -1967,7 +1864,7 @@ const bardicInspirationSelect = document.getElementById("bardic-inspiration-sele
 function populateBardicInspirationSelect() {
   const me = allPlayers[PLAYER_ID];
   const pool = me?.resources?.bardicInspiration;
-  const isEligibleBard = me?.classId === "bard" && (pool?.max ?? 0) > 0;
+  const isEligibleBard = isActionVisible("bardic-inspiration", me, combatState);
   bardicInspirationSelect.hidden = !isEligibleBard;
   if (!isEligibleBard) return;
   const previousValue = bardicInspirationSelect.value;
@@ -1996,11 +1893,10 @@ const cleansingTouchEffectSelect = document.getElementById("cleansing-touch-effe
 
 function populateCleansingTouchSelect() {
   const me = allPlayers[PLAYER_ID];
-  const isEligible = me?.classId === "paladin" && (me?.level ?? 1) >= 14 && (me?.resources?.cleansingTouch?.current ?? 0) > 0;
-  const isCombatActive = !!combatState?.active;
-  cleansingTouchTargetSelect.hidden = !isEligible || !isCombatActive;
-  cleansingTouchEffectSelect.hidden = !isEligible || !isCombatActive;
-  if (!isEligible || !isCombatActive) return;
+  const isEligible = isActionVisible("cleansing-touch", me, combatState);
+  cleansingTouchTargetSelect.hidden = !isEligible;
+  cleansingTouchEffectSelect.hidden = !isEligible;
+  if (!isEligible) return;
   const previousValue = cleansingTouchTargetSelect.value;
   cleansingTouchTargetSelect.innerHTML = '<option value="">— Toucher purificateur —</option>';
   for (const p of combatState.participants) {
@@ -2043,8 +1939,7 @@ const countercharmCheck = document.getElementById("countercharm-check");
 
 function populateCountercharmCheckbox() {
   const me = allPlayers[PLAYER_ID];
-  const isEligibleBard = me?.classId === "bard" && (me?.level ?? 1) >= 6;
-  countercharmLabel.hidden = !isEligibleBard;
+  countercharmLabel.hidden = !isActionVisible("countercharm", me, combatState);
 }
 
 // --- Attaque à l'arme secondaire (Two-Weapon Fighting, docs/adr/classes/
@@ -2061,14 +1956,7 @@ async function populateOffhandAttackSelect() {
     return;
   }
   await itemCatalogReady;
-  const equipped = (me.inventory || [])
-    .filter((inst) => inst.equipped)
-    .map((inst) => itemCatalog[inst.itemId])
-    .filter((item) => item?.category === "weapon");
-  const isEligible =
-    equipped.length >= 2 &&
-    equipped[0]?.weapon?.properties?.includes("Light") &&
-    equipped[1]?.weapon?.properties?.includes("Light");
+  const isEligible = isActionVisible("offhand-attack", me, combatState);
   offhandAttackSelect.hidden = !isEligible;
   if (!isEligible) return;
   const previousValue = offhandAttackSelect.value;
@@ -2095,11 +1983,8 @@ const flurryOfBlowsSelect = document.getElementById("flurry-of-blows-select");
 
 function populateMonkStrikeSelects() {
   const me = allPlayers[PLAYER_ID];
-  const isMonk = me?.classId === "monk";
-  const isCombatActive = !!combatState?.active;
-  const canFlurry = isMonk && (me?.resources?.ki?.current ?? 0) > 0;
-  martialArtsStrikeSelect.hidden = !isMonk || !isCombatActive;
-  flurryOfBlowsSelect.hidden = !canFlurry || !isCombatActive;
+  martialArtsStrikeSelect.hidden = !isActionVisible("martial-arts-strike", me, combatState);
+  flurryOfBlowsSelect.hidden = !isActionVisible("flurry-of-blows", me, combatState);
   for (const select of [martialArtsStrikeSelect, flurryOfBlowsSelect]) {
     if (select.hidden) continue;
     const previousValue = select.value;
@@ -2125,9 +2010,8 @@ const stepOfTheWindCheck = document.getElementById("step-of-the-wind-check");
 
 function populateMonkNoTargetBonusActions() {
   const me = allPlayers[PLAYER_ID];
-  const canUse = me?.classId === "monk" && (me?.resources?.ki?.current ?? 0) > 0;
-  patientDefenseLabel.hidden = !canUse;
-  stepOfTheWindLabel.hidden = !canUse;
+  patientDefenseLabel.hidden = !isActionVisible("patient-defense", me, combatState);
+  stepOfTheWindLabel.hidden = !isActionVisible("step-of-the-wind", me, combatState);
 }
 
 // --- Flexible Casting (Ensorceleur, docs/adr/classes/sorcerer.md chantier 1)
@@ -2140,7 +2024,7 @@ const convertSpellSlotSelect = document.getElementById("convert-spell-slot-selec
 
 function populateFlexibleCastingSelects() {
   const me = allPlayers[PLAYER_ID];
-  const isSorcerer = me?.classId === "sorcerer" && (me?.level ?? 1) >= 2;
+  const isSorcerer = isActionVisible("create-spell-slot", me, combatState);
   createSpellSlotSelect.hidden = !isSorcerer;
   convertSpellSlotSelect.hidden = !isSorcerer;
   if (!isSorcerer) return;
@@ -2186,11 +2070,10 @@ let wildShapeFormsCache = { level: null, forms: [] };
 
 async function populateWildShapeSelect() {
   const me = allPlayers[PLAYER_ID];
-  const canWildShape = me?.classId === "druid" && (me?.resources?.wildShape?.max ?? 0) > 0;
-  const isActive = !!me?.wildShapeForm;
-  wildShapeSelect.hidden = !canWildShape || isActive;
-  wildShapeRevertLabel.hidden = !isActive;
-  if (!canWildShape || isActive) return;
+  const canActivate = isActionVisible("wild-shape", me, combatState);
+  wildShapeSelect.hidden = !canActivate;
+  wildShapeRevertLabel.hidden = !isActionVisible("wild-shape-revert", me, combatState);
+  if (!canActivate) return;
   if (wildShapeFormsCache.level !== me.level) {
     try {
       const forms = await fetch(`/api/wild-shape-forms?level=${me.level}`).then((r) => r.json());
@@ -2266,6 +2149,785 @@ countercharmCheck.addEventListener("change", () => {
 primevalAwarenessSelect.addEventListener("change", () => {
   if (primevalAwarenessSelect.value) clearStructuredActionFields("primevalAwareness");
 });
+
+// --- Table de définitions d'actions (docs/adr/UI/01-phase-1-modele-de-donnees-actions.md) ---
+// Source unique de vérité pour la visibilité (`visibleWhen`) et le payload
+// POST /action (`buildPayload`) de chaque capacité D&D 5E — remplace les ~22
+// conditions hidden/pas-hidden et le bloc inline de construction du payload
+// qui vivaient jusqu'ici dispersés dans les populate*() ci-dessus et dans le
+// handler de soumission. Rendu visuel inchangé à ce stade (Phase 1) : les
+// populate*() continuent de construire les listes d'options dynamiques
+// (cibles, formes, emplacements) — seules la décision "hidden ou pas" et
+// l'assemblage du payload sont centralisées ici.
+//
+// Hors périmètre assumé de cette table (dépendent d'un choix sœur plutôt que
+// du joueur/combat seuls, repliés dans le buildPayload() de leur définition
+// parente) : ritual-cast-check/metamagic-select (→ "spell"), preserve-life-*
+// (→ "channel-divinity"), cleansing-touch-effect-select (→ "cleansing-touch").
+
+// Attaque à l'arme secondaire (Two-Weapon Fighting) : ouverte à toute classe
+// maniant deux armes légères équipées — doublon client de
+// systems/dnd5e/bonus-actions.js#equippedWeapons/isLightWeapon.
+function hasTwoLightWeaponsEquipped(player) {
+  const equipped = (player?.inventory || [])
+    .filter((inst) => inst.equipped)
+    .map((inst) => itemCatalog[inst.itemId])
+    .filter((item) => item?.category === "weapon");
+  return equipped.length >= 2 && !!equipped[0]?.weapon?.properties?.includes("Light") && !!equipped[1]?.weapon?.properties?.includes("Light");
+}
+
+const ACTION_DEFINITIONS = [
+  // --- Groupe "action structurée" (consomme l'action du tour) : au plus une
+  // active par envoi (server.js#structuredFieldsCount) — ordre identique à
+  // l'ancienne chaîne de const du handler de soumission.
+  {
+    id: "spell",
+    label: "Sort",
+    category: "spell",
+    chargesPath: null,
+    needsTarget: false,
+    needsAmount: false,
+    extraChoices: ["ritual", "metamagic"],
+    visibleWhen: () => true, // jamais masqué aujourd'hui, même sans sort connu
+    buildPayload() {
+      const spellId = spellSelect.value || undefined;
+      if (!spellId) return undefined;
+      const selectedSpell = spellCatalog[spellId];
+      const ritual = !ritualCastLabel.hidden && ritualCastCheck.checked ? true : undefined;
+      const slotLevel = selectedSpell && selectedSpell.level >= 1 && !ritual ? parseInt(slotSelect.value, 10) : undefined;
+      const metamagic = metamagicSelect.value
+        ? metamagicSelect.value === "twinned-spell" && metamagicTwinTargetSelect.value
+          ? { id: metamagicSelect.value, extraTargetId: metamagicTwinTargetSelect.value }
+          : metamagicSelect.value === "twinned-spell"
+            ? undefined // Sort jumelé nécessite une 2e cible choisie
+            : { id: metamagicSelect.value }
+        : undefined;
+      return { spellId, slotLevel, ritual, metamagic };
+    },
+  },
+  {
+    id: "smite",
+    label: "Châtiment Divin",
+    category: "resource",
+    chargesPath: null,
+    needsTarget: false,
+    needsAmount: false,
+    // Palier d'emplacement à dépenser — pas un simple booléen, un sous-choix
+    // (voir #smite-select) ; corrigé en phase 2, oublié en phase 1 (la table
+    // n'était alors consultée que pour hidden/pas-hidden, jamais pour ce
+    // champ, l'incohérence était inoffensive jusqu'ici).
+    extraChoices: ["slotLevel"],
+    visibleWhen: (player) => player?.classId === "paladin",
+    buildPayload() {
+      return smiteSelect.value ? { smiteSlotLevel: parseInt(smiteSelect.value, 10) } : undefined;
+    },
+  },
+  {
+    id: "lay-on-hands",
+    label: "Apposition des mains",
+    category: "resource",
+    chargesPath: "resources.layOnHands",
+    needsTarget: true,
+    needsAmount: true,
+    extraChoices: [],
+    visibleWhen: (player) => player?.classId === "paladin",
+    buildPayload() {
+      const targetId = lohTargetSelect.value;
+      const amount = lohAmountInput.value ? parseInt(lohAmountInput.value, 10) : undefined;
+      return targetId && amount ? { layOnHands: { targetId, amount } } : undefined;
+    },
+  },
+  {
+    id: "channel-divinity",
+    label: "Conduit Divin",
+    category: "resource",
+    chargesPath: "resources.channelDivinity",
+    needsTarget: false,
+    needsAmount: false,
+    extraChoices: ["preserve-life-target", "preserve-life-amount"],
+    visibleWhen: (player) => player?.classId === "cleric",
+    buildPayload() {
+      const effect = channelDivinitySelect.value;
+      if (effect === "turn-undead") return { channelDivinity: { effect: "turn-undead" } };
+      if (effect === "preserve-life") {
+        const targetId = preserveLifeTargetSelect.value;
+        const amount = preserveLifeAmountInput.value ? parseInt(preserveLifeAmountInput.value, 10) : undefined;
+        return targetId && amount
+          ? { channelDivinity: { effect: "preserve-life", targets: [{ id: targetId, amount }] } }
+          : undefined;
+      }
+      return undefined;
+    },
+  },
+  {
+    id: "wild-shape",
+    label: "Forme sauvage",
+    category: "resource",
+    chargesPath: "resources.wildShape",
+    needsTarget: true,
+    needsAmount: false,
+    extraChoices: [],
+    visibleWhen: (player) => player?.classId === "druid" && (player?.resources?.wildShape?.max ?? 0) > 0 && !player?.wildShapeForm,
+    buildPayload() {
+      return wildShapeSelect.value ? { wildShapeActivate: { monsterId: wildShapeSelect.value } } : undefined;
+    },
+  },
+  {
+    id: "countercharm",
+    label: "Contre-chant",
+    category: "passive",
+    chargesPath: null,
+    needsTarget: false,
+    needsAmount: false,
+    extraChoices: [],
+    visibleWhen: (player) => player?.classId === "bard" && (player?.level ?? 1) >= 6,
+    buildPayload() {
+      return countercharmCheck.checked ? { countercharm: true } : undefined;
+    },
+  },
+  {
+    id: "cleansing-touch",
+    label: "Toucher purificateur",
+    category: "resource",
+    chargesPath: "resources.cleansingTouch",
+    needsTarget: true,
+    needsAmount: false,
+    extraChoices: ["effect"],
+    visibleWhen: (player, combatState) =>
+      player?.classId === "paladin" &&
+      (player?.level ?? 1) >= 14 &&
+      (player?.resources?.cleansingTouch?.current ?? 0) > 0 &&
+      !!combatState?.active,
+    buildPayload() {
+      const targetId = cleansingTouchTargetSelect.value;
+      const effectId = cleansingTouchEffectSelect.value;
+      return targetId && effectId ? { cleansingTouch: { targetId, effectId } } : undefined;
+    },
+  },
+  {
+    id: "primeval-awareness",
+    label: "Conscience aiguë",
+    category: "resource",
+    chargesPath: null,
+    needsTarget: false,
+    needsAmount: false,
+    // Même correction que "smite" ci-dessus — palier d'emplacement à choisir.
+    extraChoices: ["slotLevel"],
+    visibleWhen: (player) => player?.classId === "ranger" && (player?.level ?? 1) >= 3,
+    buildPayload() {
+      return primevalAwarenessSelect.value
+        ? { primevalAwareness: { slotLevel: parseInt(primevalAwarenessSelect.value, 10) } }
+        : undefined;
+    },
+  },
+
+  // --- Groupe "action bonus" : au plus une active par envoi (un seul
+  // emplacement d'action bonus par tour) — ordre identique à l'ancienne
+  // chaîne ternaire du handler de soumission.
+  {
+    id: "hide",
+    label: "Se cacher",
+    category: "passive",
+    chargesPath: null,
+    needsTarget: false,
+    needsAmount: false,
+    extraChoices: [],
+    visibleWhen: (player) =>
+      (player?.classId === "rogue" && (player?.level ?? 1) >= 2) || (player?.classId === "ranger" && (player?.level ?? 1) >= 14),
+    buildPayload() {
+      return hideBonusActionCheck.checked ? { bonusAction: { id: "hide" } } : undefined;
+    },
+  },
+  {
+    id: "wild-shape-revert",
+    label: "Reprendre forme humaine",
+    category: "passive",
+    chargesPath: null,
+    needsTarget: false,
+    needsAmount: false,
+    extraChoices: [],
+    visibleWhen: (player) => !!player?.wildShapeForm,
+    buildPayload() {
+      return wildShapeRevertCheck.checked ? { bonusAction: { id: "wild-shape-revert" } } : undefined;
+    },
+  },
+  {
+    id: "bardic-inspiration",
+    label: "Inspiration bardique",
+    category: "resource",
+    chargesPath: "resources.bardicInspiration",
+    needsTarget: true,
+    needsAmount: false,
+    extraChoices: [],
+    visibleWhen: (player) => player?.classId === "bard" && (player?.resources?.bardicInspiration?.max ?? 0) > 0,
+    buildPayload() {
+      return bardicInspirationSelect.value
+        ? { bonusAction: { id: "bardic-inspiration", targetId: bardicInspirationSelect.value } }
+        : undefined;
+    },
+  },
+  {
+    id: "second-wind",
+    label: "Second souffle",
+    category: "resource",
+    chargesPath: "resources.secondWind",
+    needsTarget: false,
+    needsAmount: false,
+    extraChoices: [],
+    visibleWhen: (player) => player?.classId === "fighter",
+    buildPayload() {
+      return secondWindCheck.checked ? { bonusAction: { id: "second-wind" } } : undefined;
+    },
+  },
+  {
+    id: "offhand-attack",
+    label: "Attaque à l'arme secondaire",
+    category: "weapon",
+    chargesPath: null,
+    needsTarget: true,
+    needsAmount: false,
+    extraChoices: [],
+    visibleWhen: (player, combatState) => !!combatState?.active && hasTwoLightWeaponsEquipped(player),
+    buildPayload() {
+      return offhandAttackSelect.value
+        ? { bonusAction: { id: "offhand-attack", targetId: offhandAttackSelect.value } }
+        : undefined;
+    },
+  },
+  {
+    id: "martial-arts-strike",
+    label: "Frappe à mains nues (Arts martiaux)",
+    category: "weapon",
+    chargesPath: null,
+    needsTarget: true,
+    needsAmount: false,
+    extraChoices: [],
+    visibleWhen: (player, combatState) => player?.classId === "monk" && !!combatState?.active,
+    buildPayload() {
+      return martialArtsStrikeSelect.value
+        ? { bonusAction: { id: "martial-arts-strike", targetId: martialArtsStrikeSelect.value } }
+        : undefined;
+    },
+  },
+  {
+    id: "flurry-of-blows",
+    label: "Rafale de coups",
+    category: "resource",
+    chargesPath: "resources.ki",
+    needsTarget: true,
+    needsAmount: false,
+    extraChoices: [],
+    visibleWhen: (player, combatState) =>
+      player?.classId === "monk" && (player?.resources?.ki?.current ?? 0) > 0 && !!combatState?.active,
+    buildPayload() {
+      return flurryOfBlowsSelect.value
+        ? { bonusAction: { id: "flurry-of-blows", targetId: flurryOfBlowsSelect.value } }
+        : undefined;
+    },
+  },
+  {
+    id: "patient-defense",
+    label: "Défense patiente",
+    category: "resource",
+    chargesPath: "resources.ki",
+    needsTarget: false,
+    needsAmount: false,
+    extraChoices: [],
+    visibleWhen: (player) => player?.classId === "monk" && (player?.resources?.ki?.current ?? 0) > 0,
+    buildPayload() {
+      return patientDefenseCheck.checked ? { bonusAction: { id: "patient-defense" } } : undefined;
+    },
+  },
+  {
+    id: "step-of-the-wind",
+    label: "Pas du vent",
+    category: "resource",
+    chargesPath: "resources.ki",
+    needsTarget: false,
+    needsAmount: false,
+    extraChoices: [],
+    visibleWhen: (player) => player?.classId === "monk" && (player?.resources?.ki?.current ?? 0) > 0,
+    buildPayload() {
+      return stepOfTheWindCheck.checked ? { bonusAction: { id: "step-of-the-wind" } } : undefined;
+    },
+  },
+  {
+    id: "create-spell-slot",
+    label: "Créer un emplacement de sort",
+    category: "resource",
+    chargesPath: "resources.sorceryPoints",
+    needsTarget: false,
+    needsAmount: false,
+    extraChoices: ["slotLevel"],
+    visibleWhen: (player) => player?.classId === "sorcerer" && (player?.level ?? 1) >= 2,
+    buildPayload() {
+      return createSpellSlotSelect.value
+        ? { bonusAction: { id: "create-spell-slot", slotLevel: parseInt(createSpellSlotSelect.value, 10) } }
+        : undefined;
+    },
+  },
+  {
+    id: "convert-spell-slot",
+    label: "Convertir un emplacement en points",
+    category: "resource",
+    chargesPath: "resources.sorceryPoints",
+    needsTarget: false,
+    needsAmount: false,
+    extraChoices: ["slotLevel"],
+    visibleWhen: (player) => player?.classId === "sorcerer" && (player?.level ?? 1) >= 2,
+    buildPayload() {
+      return convertSpellSlotSelect.value
+        ? { bonusAction: { id: "convert-spell-slot", slotLevel: parseInt(convertSpellSlotSelect.value, 10) } }
+        : undefined;
+    },
+  },
+
+  // --- Déclarations libres : indépendantes des deux groupes ci-dessus, se
+  // combinent avec n'importe quelle action du tour.
+  {
+    id: "reckless-attack",
+    label: "Attaque téméraire",
+    category: "passive",
+    chargesPath: null,
+    needsTarget: false,
+    needsAmount: false,
+    extraChoices: [],
+    standalone: true,
+    visibleWhen: (player) => player?.classId === "barbarian" && (player?.level ?? 1) >= 2,
+    buildPayload() {
+      return recklessAttackCheck.checked ? { recklessAttack: true } : undefined;
+    },
+  },
+  {
+    id: "action-surge",
+    label: "Action Surge",
+    category: "resource",
+    chargesPath: "resources.actionSurges",
+    needsTarget: false,
+    needsAmount: false,
+    extraChoices: [],
+    standalone: true,
+    visibleWhen: (player) => player?.classId === "fighter",
+    buildPayload() {
+      return actionSurgeCheck.checked ? { actionSurge: true } : undefined;
+    },
+  },
+  {
+    id: "hurl-through-hell",
+    label: "Précipité en Enfer",
+    category: "resource",
+    chargesPath: "resources.hurlThroughHell",
+    needsTarget: false,
+    needsAmount: false,
+    extraChoices: [],
+    standalone: true,
+    visibleWhen: (player) =>
+      player?.classId === "warlock" &&
+      player?.subclass === "fiend" &&
+      (player?.level ?? 1) >= 14 &&
+      (player?.resources?.hurlThroughHell?.max ?? 0) > 0,
+    buildPayload() {
+      return hurlThroughHellCheck.checked ? { hurlThroughHell: true } : undefined;
+    },
+  },
+];
+
+const STRUCTURED_ACTION_ORDER = [
+  "spell", "smite", "lay-on-hands", "channel-divinity", "wild-shape", "countercharm", "cleansing-touch", "primeval-awareness",
+];
+const BONUS_ACTION_ORDER = [
+  "hide", "wild-shape-revert", "bardic-inspiration", "second-wind", "offhand-attack",
+  "martial-arts-strike", "flurry-of-blows", "patient-defense", "step-of-the-wind",
+  "create-spell-slot", "convert-spell-slot",
+];
+
+function actionDefinition(id) {
+  return ACTION_DEFINITIONS.find((def) => def.id === id) || null;
+}
+
+// Vrai si le joueur a accès à cette capacité pour son tour courant (classe,
+// niveau, ressources, état de combat) — remplace les conditions hidden
+// dispersées, source unique consultée par les populate*() ci-dessus.
+function isActionVisible(id, player, combat) {
+  const def = actionDefinition(id);
+  return !!def && def.visibleWhen(player, combat);
+}
+
+// Liste des capacités actuellement disponibles pour le joueur/tour courant —
+// équivalent centralisé de la somme des conditions hidden/pas-hidden
+// (docs/adr/UI/01-phase-1-modele-de-donnees-actions.md, étape 4).
+function computeAvailableActions(player, combatState) {
+  return ACTION_DEFINITIONS.filter((def) => def.visibleWhen(player, combatState));
+}
+
+// Premier fragment de payload non vide dans une liste ordonnée de
+// définitions — reproduit la chaîne de const/ternaires historique du handler
+// de soumission (le premier champ renseigné gagne). `undefined` si aucune
+// définition du groupe n'est active.
+function firstPayloadFragment(ids) {
+  for (const id of ids) {
+    const payload = actionDefinition(id)?.buildPayload();
+    if (payload) return payload;
+  }
+  return undefined;
+}
+
+// Assemble le corps de POST /action à partir de la table de définitions, en
+// remplacement de la lecture directe des éléments DOM qui vivait jusqu'ici
+// dans le handler de soumission (voir plus bas, form.addEventListener("submit", ...)).
+function buildActionPayload() {
+  const structured = firstPayloadFragment(STRUCTURED_ACTION_ORDER) || {};
+  const bonus = firstPayloadFragment(BONUS_ACTION_ORDER) || {};
+  const standalone = ACTION_DEFINITIONS.filter((def) => def.standalone).reduce(
+    (acc, def) => Object.assign(acc, def.buildPayload() || {}),
+    {},
+  );
+  return { ...structured, ...bonus, ...standalone };
+}
+
+// --- Barre d'action façon BG3 (docs/adr/UI/02-phase-2-structure-barre-action.md) ---
+// Construit #action-bar à partir d'ACTION_DEFINITIONS (phase 1) : portrait +
+// PV compacts du joueur courant, pips de ressources, grille de slots
+// filtrable par catégorie. N'existe/n'est peuplée que sous system-dnd5e —
+// masquée et vidée sinon (système léger inchangé). Le rendu de
+// #legacy-action-controls (index.html) n'est pas touché ici, seulement
+// masqué par CSS pour ce système (voir style.css) : cette barre ne fait que
+// pilote en retour les mêmes contrôles DOM, buildActionPayload() (phase 1)
+// continue de les lire sans changement.
+const actionBarEl = document.getElementById("action-bar");
+let actionBarActiveTab = "all";
+
+const CATEGORY_LABELS = { weapon: "Armes", spell: "Sorts", resource: "Ressources", item: "Objets", passive: "Passifs" };
+const CATEGORY_ICONS = { weapon: "⚔️", spell: "✨", resource: "🔷", item: "🎒", passive: "🛡️" };
+
+// Définitions jouables au clic direct dans cette phase (aucune cible, aucun
+// montant, aucun sous-choix) — le reste ouvre un état "à venir" jusqu'au
+// menu de ciblage contextuel (phase 3, docs/adr/UI/03-phase-3-menu-de-ciblage.md).
+function isLiveArmable(def) {
+  return !def.needsTarget && !def.needsAmount && def.extraChoices.length === 0;
+}
+
+// Élément "case à cocher" existant derrière chacune de ces 9 définitions
+// (voir index.html#legacy-action-controls) — le clic sur le slot arme/désarme
+// cette case plutôt que de la dupliquer, buildActionPayload() (phase 1) la
+// lit telle quelle au moment de l'envoi.
+const LIVE_ARM_CHECKBOXES = {
+  countercharm: () => countercharmCheck,
+  hide: () => hideBonusActionCheck,
+  "wild-shape-revert": () => wildShapeRevertCheck,
+  "second-wind": () => secondWindCheck,
+  "patient-defense": () => patientDefenseCheck,
+  "step-of-the-wind": () => stepOfTheWindCheck,
+  "reckless-attack": () => recklessAttackCheck,
+  "action-surge": () => actionSurgeCheck,
+  "hurl-through-hell": () => hurlThroughHellCheck,
+};
+
+// Lit une charge de ressource ({current,max,...}) depuis un chemin en points
+// (ex. "resources.secondWind") — undefined/null à n'importe quelle étape
+// renvoie null (pas de badge affiché), jamais d'exception.
+function readChargesPath(player, path) {
+  if (!path) return null;
+  const value = path.split(".").reduce((acc, key) => (acc == null ? undefined : acc[key]), player);
+  return value && typeof value.current === "number" ? value : null;
+}
+
+// Une tuile par sort connu/préparé plutôt qu'une tuile générique "Sort" —
+// la grille paraissait trop vide une fois les ~20 anciens contrôles réduits
+// à la seule table de définitions statiques (retour de Nathan). Générées à
+// chaque rendu depuis knownSpellsSorted() (même source que l'ancien
+// #spell-select) plutôt que statiques dans ACTION_DEFINITIONS : la liste
+// change avec le niveau/les sorts préparés, contrairement aux autres
+// définitions. `extraChoices` non vide : jamais jouable au clic direct
+// (isLiveArmable), toujours via le menu de ciblage (voir openSpellTileMenu),
+// même pour un cantrip — l'emplacement/rituel/métamagie restent à confirmer.
+function spellSlotTiles(me) {
+  if (!me) return [];
+  return knownSpellsSorted().map((spell) => ({
+    id: `spell:${spell.index}`,
+    label: spell.level === 0 ? `${spell.name} (mineur)` : `${spell.name} (niv. ${spell.level})`,
+    category: "spell",
+    chargesPath: null,
+    needsTarget: false,
+    needsAmount: false,
+    extraChoices: ["slotLevel"],
+    isSpellTile: true,
+    spellIndex: spell.index,
+  }));
+}
+
+// Pré-sélectionne le sort de la tuile cliquée dans #spell-select (fait
+// tourner les mêmes listeners existants — updateSlotSelect pour
+// l'emplacement/rituel, populateMetamagicTwinTargetSelect en cascade) puis
+// ouvre le même menu générique que les autres définitions "inertes", avec le
+// libellé du sort précis en titre plutôt que le générique "Sort".
+function openSpellTileMenu(def, anchorEl) {
+  spellSelect.value = def.spellIndex;
+  spellSelect.dispatchEvent(new Event("change"));
+  openActionMenu({ id: "spell", label: def.label }, anchorEl);
+}
+
+// Arme/désarme une définition jouable au clic. Un seul emplacement d'action
+// bonus par tour (même règle que server.js#POST /action et
+// BONUS_ACTION_DEFINITIONS côté serveur) — désarme les autres définitions du
+// groupe bonus avant d'armer la nouvelle. Countercharm (groupe structuré)
+// gère déjà sa propre exclusivité via son listener "change" existant
+// (clearStructuredActionFields). Attaque téméraire/Action Surge/Précipité en
+// Enfer sont des déclarations libres : elles se combinent librement, aucun
+// désarmement croisé.
+function armLiveAction(id) {
+  const getEl = LIVE_ARM_CHECKBOXES[id];
+  if (!getEl) return;
+  const el = getEl();
+  const nowArmed = !el.checked;
+  if (nowArmed && BONUS_ACTION_ORDER.includes(id)) {
+    for (const otherId of BONUS_ACTION_ORDER) {
+      if (otherId === id) continue;
+      const otherEl = LIVE_ARM_CHECKBOXES[otherId]?.();
+      if (otherEl) otherEl.checked = false;
+    }
+  }
+  el.checked = nowArmed;
+  el.dispatchEvent(new Event("change"));
+  renderActionBar();
+}
+
+function renderActionBar() {
+  if (!actionBarEl) return;
+  // Un menu de ciblage ouvert a déplacé les <select>/<input> concernés hors
+  // de #legacy-action-controls (voir openActionMenu ci-dessous) — reconstruire
+  // la grille ici les arracherait du menu. On saute ce rendu tant qu'un menu
+  // est ouvert ; closeActionMenu() rappelle renderActionBar() à la fermeture.
+  if (openMenuDefId) return;
+  const me = allPlayers[PLAYER_ID];
+  if (currentSystemId !== "dnd5e" || !me) {
+    actionBarEl.hidden = true;
+    actionBarEl.innerHTML = "";
+    return;
+  }
+  actionBarEl.hidden = false;
+
+  // "spell" (définition statique générique) retirée au profit d'une tuile
+  // par sort connu — voir spellSlotTiles ci-dessus.
+  const available = computeAvailableActions(me, combatState).filter((d) => d.id !== "spell");
+  const combined = [...spellSlotTiles(me), ...available];
+  const defsById = new Map(combined.map((d) => [d.id, d]));
+  const categories = [...new Set(combined.map((d) => d.category))];
+  if (actionBarActiveTab !== "all" && !categories.includes(actionBarActiveTab)) actionBarActiveTab = "all";
+  const shown = actionBarActiveTab === "all" ? combined : combined.filter((d) => d.category === actionBarActiveTab);
+
+  const avatar = me.portraitUrl ? `<img src="${me.portraitUrl}" alt="">` : `<span class="emoji">${me.emoji || "🧙"}</span>`;
+  const hpPct = Math.max(0, (me.hp / me.maxHp) * 100);
+
+  // Emplacements de sorts réintégrés dans les pips (exclus jusqu'ici, quand
+  // "Sort" n'était qu'une tuile générique — l'économie de charges devient
+  // pertinente à lire maintenant qu'il y a une tuile par sort) : triés par
+  // palier, après les ressources de classe habituelles.
+  const resourceEntries = Object.entries(me.resources || {}).filter(([, r]) => r.max > 0);
+  const nonSlotEntries = resourceEntries.filter(([key]) => !key.startsWith("spellSlot"));
+  const slotEntries = resourceEntries
+    .filter(([key]) => key.startsWith("spellSlot"))
+    .sort((a, b) => parseInt(a[0].slice(9), 10) - parseInt(b[0].slice(9), 10));
+  const pips = [...nonSlotEntries, ...slotEntries]
+    .map(([, r]) => `<span class="action-bar-pip">${r.label} <b>${r.current}/${r.max}</b></span>`)
+    .join("");
+
+  const tabs = ["all", ...categories]
+    .map((cat) => {
+      const label = cat === "all" ? "Tout" : `${CATEGORY_ICONS[cat] || ""} ${CATEGORY_LABELS[cat] || cat}`;
+      return `<button type="button" class="action-bar-tab${cat === actionBarActiveTab ? " active" : ""}" data-cat="${cat}">${label}</button>`;
+    })
+    .join("");
+
+  const slots = shown.length
+    ? shown
+        .map((def) => {
+          const charges = readChargesPath(me, def.chargesPath);
+          const badge = charges ? `<span class="slot-charges">${charges.current}</span>` : "";
+          const armable = isLiveArmable(def);
+          const armed = isDefinitionArmed(def);
+          const title = armable ? def.label : `${def.label} — clic pour choisir la cible/le paramètre`;
+          return `<button type="button" class="action-bar-slot${armed ? " armed" : ""}${armable ? "" : " inert"}" data-id="${def.id}" title="${title}">
+            <span>${CATEGORY_ICONS[def.category] || "•"}</span>
+            <span class="slot-label">${def.label}</span>
+            ${badge}
+          </button>`;
+        })
+        .join("")
+    : '<p class="action-bar-empty">Aucune capacité disponible pour ce tour.</p>';
+
+  actionBarEl.innerHTML = `
+    <div class="action-bar-portrait">
+      ${avatar}
+      <div class="hp-bar"><div class="hp-fill${hpPct < 35 ? " low" : ""}" style="width:${hpPct}%"></div></div>
+      <span class="hp-text">${Math.max(0, me.hp)} / ${me.maxHp}</span>
+    </div>
+    <div class="action-bar-main">
+      <div class="action-bar-pips">${pips}</div>
+      <div class="action-bar-grid">${slots}</div>
+      <div class="action-bar-tabs">${tabs}</div>
+    </div>
+  `;
+
+  actionBarEl.querySelectorAll(".action-bar-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      actionBarActiveTab = btn.dataset.cat;
+      renderActionBar();
+    });
+  });
+  actionBarEl.querySelectorAll(".action-bar-slot").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      // defsById (fermeture sur ce rendu) plutôt qu'actionDefinition() : les
+      // tuiles de sort sont synthétiques, générées à chaque rendu, jamais
+      // dans ACTION_DEFINITIONS.
+      const def = defsById.get(btn.dataset.id);
+      if (!def) return;
+      if (def.isSpellTile) openSpellTileMenu(def, btn);
+      else if (isLiveArmable(def)) armLiveAction(def.id);
+      else openActionMenu(def, btn);
+    });
+  });
+}
+
+// --- Menu de ciblage contextuel (docs/adr/UI/03-phase-3-menu-de-ciblage.md) ---
+// Un seul composant réutilisable plutôt qu'un menu par capacité : au clic sur
+// un slot "inerte" (needsTarget/needsAmount/extraChoices non vides), les
+// contrôles DOM qui portaient déjà cette capacité avant la phase 2 (voir
+// index.html#legacy-action-controls, masqués en bloc depuis) sont DÉPLACÉS
+// (appendChild, pas clonés) dans une popup positionnée au-dessus du slot —
+// ils gardent leurs options déjà peuplées par les populate*() existants
+// (inchangés) et leurs listeners (cascade sort→emplacement/rituel→métamagie,
+// conduit divin→préserver la vie, etc.), aucune logique de peuplement de
+// cible n'est réécrite. "Valider" referme la popup en laissant les valeurs
+// choisies en place (buildActionPayload(), phase 1, les relira telles
+// quelles) ; "Annuler"/Échap/clic extérieur les efface avant de refermer.
+const ACTION_MENU_ELEMENTS = {
+  spell: ["spell-select", "ritual-cast-label", "spell-slot-select", "metamagic-select", "metamagic-twin-target-select"],
+  smite: ["smite-select"],
+  "lay-on-hands": ["loh-target-select", "loh-amount-input"],
+  "channel-divinity": ["channel-divinity-select", "preserve-life-target-select", "preserve-life-amount-input"],
+  "wild-shape": ["wild-shape-select"],
+  "cleansing-touch": ["cleansing-touch-target-select", "cleansing-touch-effect-select"],
+  "primeval-awareness": ["primeval-awareness-select"],
+  "bardic-inspiration": ["bardic-inspiration-select"],
+  "offhand-attack": ["offhand-attack-select"],
+  "martial-arts-strike": ["martial-arts-strike-select"],
+  "flurry-of-blows": ["flurry-of-blows-select"],
+  "create-spell-slot": ["create-spell-slot-select"],
+  "convert-spell-slot": ["convert-spell-slot-select"],
+};
+
+const legacyControlsContainer = document.getElementById("legacy-action-controls");
+let openMenuDefId = null;
+let openMenuEl = null;
+let actionMenuOutsideClickHandler = null;
+let actionMenuEscapeHandler = null;
+
+// Vrai si une définition (jouable au clic ou à menu) a déjà une sélection en
+// place — pilote la classe .armed des slots, que la valeur vienne d'une case
+// à cocher (phase 2) ou du premier champ de son menu de ciblage (phase 3).
+function isDefinitionArmed(def) {
+  // Une tuile de sort est armée seulement si #spell-select pointe déjà
+  // précisément sur SON sort — pas juste "un sort quelconque est choisi"
+  // (sinon toutes les tuiles s'allumeraient ensemble dès qu'une seule est armée).
+  if (def.isSpellTile) return spellSelect.value === def.spellIndex;
+  const checkboxGetter = LIVE_ARM_CHECKBOXES[def.id];
+  if (checkboxGetter) return !!checkboxGetter().checked;
+  const elIds = ACTION_MENU_ELEMENTS[def.id];
+  if (!elIds || !elIds.length) return false;
+  const primary = document.getElementById(elIds[0]);
+  return !!(primary && primary.value);
+}
+
+function closeActionMenu({ discard = false } = {}) {
+  if (!openMenuDefId) return;
+  const elIds = ACTION_MENU_ELEMENTS[openMenuDefId] || [];
+  const container = legacyControlsContainer;
+  for (const id of elIds) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    if (discard) {
+      if (el.tagName === "SELECT") el.value = "";
+      else if (el.tagName === "INPUT" && (el.type === "number" || el.type === "text")) el.value = "";
+      else if (el.tagName === "INPUT" && el.type === "checkbox") el.checked = false;
+    }
+    container.appendChild(el);
+  }
+  if (openMenuEl) openMenuEl.remove();
+  openMenuEl = null;
+  openMenuDefId = null;
+  if (actionMenuOutsideClickHandler) document.removeEventListener("click", actionMenuOutsideClickHandler, true);
+  if (actionMenuEscapeHandler) document.removeEventListener("keydown", actionMenuEscapeHandler);
+  actionMenuOutsideClickHandler = null;
+  actionMenuEscapeHandler = null;
+  renderActionBar();
+}
+
+function openActionMenu(def, anchorEl) {
+  closeActionMenu({ discard: false });
+  const elIds = ACTION_MENU_ELEMENTS[def.id];
+  if (!elIds || !elIds.length) return;
+
+  const menu = document.createElement("div");
+  menu.className = "action-menu";
+  const title = document.createElement("h4");
+  title.textContent = def.label;
+  menu.appendChild(title);
+  for (const id of elIds) {
+    const el = document.getElementById(id);
+    if (el) menu.appendChild(el);
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "action-menu-actions";
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.className = "action-menu-cancel";
+  cancelBtn.textContent = "Annuler";
+  cancelBtn.addEventListener("click", () => closeActionMenu({ discard: true }));
+  const confirmBtn = document.createElement("button");
+  confirmBtn.type = "button";
+  confirmBtn.className = "action-menu-confirm";
+  confirmBtn.textContent = "Valider";
+  confirmBtn.addEventListener("click", () => closeActionMenu({ discard: false }));
+  actions.appendChild(cancelBtn);
+  actions.appendChild(confirmBtn);
+  menu.appendChild(actions);
+
+  document.body.appendChild(menu);
+  openMenuDefId = def.id;
+  openMenuEl = menu;
+
+  // Positionnement au-dessus du slot (inspiré de .item-context-menu/
+  // .item-tooltip, voir style.css), repli en dessous si l'espace manque en
+  // haut, clampé horizontalement pour rester dans le viewport.
+  const rect = anchorEl.getBoundingClientRect();
+  const menuRect = menu.getBoundingClientRect();
+  let top = rect.top - menuRect.height - 8;
+  if (top < 8) top = rect.bottom + 8;
+  let left = rect.left;
+  if (left + menuRect.width > window.innerWidth - 8) left = window.innerWidth - menuRect.width - 8;
+  if (left < 8) left = 8;
+  menu.style.top = `${top}px`;
+  menu.style.left = `${left}px`;
+
+  const firstField = menu.querySelector("select, input");
+  if (firstField) firstField.focus();
+
+  actionMenuOutsideClickHandler = (e) => {
+    if (!menu.contains(e.target) && e.target !== anchorEl) closeActionMenu({ discard: true });
+  };
+  actionMenuEscapeHandler = (e) => {
+    if (e.key === "Escape") closeActionMenu({ discard: true });
+  };
+  // setTimeout(...,0) : évite que le clic ayant ouvert le menu (encore en
+  // cours de propagation) ne le referme lui-même immédiatement — même
+  // technique que openItemContextMenu (game.js).
+  setTimeout(() => {
+    document.addEventListener("click", actionMenuOutsideClickHandler, true);
+    document.addEventListener("keydown", actionMenuEscapeHandler);
+  }, 0);
+}
 
 // --- Montée de niveau (phase 10) --------------------------------------------
 
