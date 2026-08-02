@@ -437,6 +437,65 @@ body.system-dnd5e .footer {
   border: 1px solid var(--border);
 }
 
+.wallet-badge {
+  display: inline-block;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  background: rgba(217, 164, 65, 0.12);
+  color: var(--gold);
+  border: 1px solid var(--gold-dim);
+}
+
+.wallet-badge[hidden] {
+  display: none;
+}
+
+/* Panneau boutique (chantier marchand) — #shop-content réutilise
+   .history-content pour le défilement/l'espacement, seules les lignes
+   d'objet ci-dessous sont spécifiques (calquées sur .inventory-item). */
+.shop-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.shop-item:last-child {
+  border-bottom: none;
+}
+
+.shop-item-emoji {
+  font-size: 1.1rem;
+}
+
+.shop-item-name {
+  flex: 1;
+}
+
+.shop-item-price {
+  color: var(--gold);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.shop-item-qty {
+  color: var(--text-dim);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.shop-item button {
+  flex-shrink: 0;
+}
+
+.shop-item button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .stats {
   list-style: none;
   margin: 0;

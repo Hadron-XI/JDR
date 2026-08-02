@@ -5,3 +5,16 @@ config/secrets.*
 data/*
 docs/*
 public/uploads/*
+
+# Playwright — installé ponctuellement pour des vérifications manuelles en
+# navigateur (voir docs/adr/systemes_jeu_multiples/), pas un test runner du
+# projet. node_modules est par ailleurs suivi par ce dépôt (choix existant),
+# donc ces chemins doivent être exclus explicitement plutôt que par un
+# node_modules/ générique.
+node_modules/playwright/
+node_modules/playwright-core/
+node_modules/.bin/playwright
+node_modules/.bin/playwright-core
+
+# Métadonnées Finder macOS.
+.DS_Store

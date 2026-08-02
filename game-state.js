@@ -9,6 +9,12 @@ const dnd5eData = require("./systems/dnd5e/data");
 const dnd5eExpertise = require("./systems/dnd5e/expertise");
 const dnd5eFavoredEnemy = require("./systems/dnd5e/favored-enemy");
 const dnd5eMetamagic = require("./systems/dnd5e/metamagic");
+const dnd5eCurrency = require("./systems/dnd5e/currency");
+const dnd5eLootEngine = require("./systems/dnd5e/loot-engine");
+// Uniquement pour le catalogue normalisé (getItems(), consommé par grantItem
+// lors de la distribution de butin de combat, voir endCombat ci-dessous) —
+// systems/dnd5e/index.js ne dépend pas de ce module, aucun cycle.
+const dnd5eSystem = require("./systems/dnd5e");
 
 const CLASSES = legerSystem.getClasses();
 
@@ -66,6 +72,20 @@ function freshState() {
     freeAction: false, // dnd5e uniquement — le MJ a tagué [TOUR LIBRE] : l'action en cours (question/observation) ne termine pas le tour de combat
     pendingSkillCheck: null, // { player, skillId, dc } — jet de compétence désigné par [JET DE COMPÉTENCE...], consommé par askGM (gm.js), voir docs/adr/creations-et-niveaux/05-phase-5-moteur-jets-competence.md
     lastSkillCheckRoll: null, // { player, value } — d20 cosmétique à rediffuser en dice_roll juste après askGM, consommé par server.js (POST /action, POST /roll)
+    // Marchands PNJ (dnd5e uniquement, phase 28) — { [merchantId]: { name, stock: [{itemId, price, quantity}] } },
+    // peuplé par loadCampaign() depuis campaignFile.merchants + db.getMerchantsState()
+    // (stock entamé, voir db.js). quantity: null = illimité (jamais décompté).
+    merchants: {},
+    // id du marchand à ouvrir, posé par la balise [BOUTIQUE:id_marchand]
+    // (gm.js#parseTags) — même registre que lastSkillCheckRoll ci-dessus,
+    // consommé par server.js juste après askGM pour diffuser "shop_open".
+    pendingShopOpen: null,
+    // Résumé du butin distribué par le dernier endCombat() (phase 29,
+    // { totalGoldGp, perPlayerGoldCp, goldRecipients: [playerId,...],
+    // items: [{itemId, quantity, playerId}] } ou null si rien trouvé) — même
+    // registre que lastSkillCheckRoll, consommé par server.js pour diffuser
+    // l'événement SSE "combat_loot".
+    lastCombatLoot: null,
   };
 }
 
@@ -92,6 +112,63 @@ function buildStartingInventory(startingKit = []) {
 function nextInstanceId(player, itemId) {
   player.inventorySeq = (player.inventorySeq || 1) + 1;
   return `${itemId}-${player.inventorySeq}`;
+}
+
+// --- Monnaie (dnd5e) ---------------------------------------------------
+// La monnaie d'un joueur vit dans son inventaire comme des piles d'objets
+// empilables ordinaires (copper-piece/silver-piece/gold-piece, voir
+// systems/dnd5e/currency.js et data/currency.json), jamais un compteur
+// séparé — cohérent avec le reste de l'inventaire (persistance, affichage,
+// tri par catégorie).
+
+// Valeur totale du portefeuille d'un joueur, en pièces de cuivre.
+function walletValueCp(player) {
+  return (player.inventory || []).reduce((sum, inst) => {
+    const value = dnd5eCurrency.coinValueCp(inst.itemId);
+    return value ? sum + inst.quantity * value : sum;
+  }, 0);
+}
+
+// Réécrit les (au plus) trois piles de monnaie d'un joueur pour représenter
+// newTotalCp (répartition gloutonne, voir currency.js#coinStacksForValueCp)
+// — retire d'abord toutes les piles de monnaie existantes puis reconstruit
+// depuis zéro, plus simple et plus robuste qu'un ajustement pièce à pièce
+// (pas de simulation de "faire l'appoint" entre piles discrètes).
+function setWalletValueCp(player, newTotalCp) {
+  player.inventory = (player.inventory || []).filter((inst) => !dnd5eCurrency.coinValueCp(inst.itemId));
+  for (const { itemId, quantity } of dnd5eCurrency.coinStacksForValueCp(newTotalCp)) {
+    player.inventory.push({
+      instanceId: nextInstanceId(player, itemId),
+      itemId,
+      quantity,
+      equipped: false,
+      state: {},
+    });
+  }
+}
+
+// Ajoute un objet à l'inventaire d'un joueur (empile si empilable, sinon crée
+// une nouvelle instance à chaque octroi). Système-agnostique : `catalogItem`
+// doit venir du catalogue du système actif (legerSystem.getItems() ou
+// dnd5eSystem.getItems(), résolu par l'appelant) — utilisé par la balise MJ
+// [OBJET:...] (gm.js), l'achat en boutique et la distribution de butin de
+// combat (endCombat ci-dessous).
+function grantItem(player, catalogItem, quantity) {
+  if (!player.inventory) player.inventory = [];
+  if (catalogItem.stackable) {
+    const existing = player.inventory.find((inst) => inst.itemId === catalogItem.id && !inst.equipped);
+    if (existing) {
+      existing.quantity += quantity;
+      return;
+    }
+  }
+  player.inventory.push({
+    instanceId: nextInstanceId(player, catalogItem.id),
+    itemId: catalogItem.id,
+    quantity: catalogItem.stackable ? quantity : 1,
+    equipped: false,
+    state: {},
+  });
 }
 
 // Réinitialise la partie en conservant la configuration des joueurs.
@@ -921,9 +998,8 @@ function resolveDeathSave(playerId, rollValue) {
 function endCombat() {
   if (!gameState.combat.active) return;
   const monsters = dnd5eData.get("monsters");
-  const defeatedXp = gameState.combat.participants
-    .filter((p) => p.kind === "monster" && p.hp <= 0)
-    .reduce((sum, p) => sum + (monsters[p.monsterId]?.xp || 0), 0);
+  const defeatedMonsters = gameState.combat.participants.filter((p) => p.kind === "monster" && p.hp <= 0);
+  const defeatedXp = defeatedMonsters.reduce((sum, p) => sum + (monsters[p.monsterId]?.xp || 0), 0);
   const survivingPlayerSlugs = gameState.combat.participants
     .filter((p) => p.kind === "player" && p.hp > 0)
     .map((p) => p.id);
@@ -945,6 +1021,55 @@ function endCombat() {
     const share = Math.floor(defeatedXp / survivingPlayerSlugs.length);
     for (const slug of survivingPlayerSlugs) {
       if (gameState.players[slug]) gameState.players[slug].xp = (gameState.players[slug].xp || 0) + share;
+    }
+  }
+
+  // Butin de combat (phase 29) — un tirage de table de loot par monstre
+  // vaincu porteur d'une table (monster-loot.json), agrégé puis réparti
+  // entre survivants : or scindé également (répartition en pièces, même
+  // logique que le partage d'XP ci-dessus), objets distribués en alternance
+  // (round-robin) sur l'ordre des survivants. gameState.lastCombatLoot reste
+  // null si rien n'a été trouvé ou hors combat structuré dnd5e — consommé par
+  // server.js pour diffuser l'événement SSE "combat_loot".
+  gameState.lastCombatLoot = null;
+  if (survivingPlayerSlugs.length > 0 && gameState.systemId === "dnd5e") {
+    let totalGoldGp = 0;
+    const lootedItems = [];
+    for (const m of defeatedMonsters) {
+      const tableId = dnd5eLootEngine.lootTableIdForMonster(m.monsterId);
+      if (!tableId) continue;
+      const loot = dnd5eLootEngine.rollLootTable(tableId);
+      totalGoldGp += loot.goldGp;
+      lootedItems.push(...loot.items);
+    }
+
+    if (totalGoldGp > 0 || lootedItems.length > 0) {
+      const perPlayerGoldCp = Math.floor((totalGoldGp * 100) / survivingPlayerSlugs.length);
+      if (perPlayerGoldCp > 0) {
+        for (const slug of survivingPlayerSlugs) {
+          const player = gameState.players[slug];
+          if (player) setWalletValueCp(player, walletValueCp(player) + perPlayerGoldCp);
+        }
+      }
+      const itemCatalog = dnd5eSystem.getItems();
+      const itemGrants = [];
+      lootedItems.forEach((loot, i) => {
+        const slug = survivingPlayerSlugs[i % survivingPlayerSlugs.length];
+        const player = gameState.players[slug];
+        const catalogItem = itemCatalog[loot.itemId];
+        if (!player || !catalogItem) return; // id inconnu — objet ignoré silencieusement, comme [OBJET:...]
+        grantItem(player, catalogItem, loot.quantity);
+        itemGrants.push({ itemId: loot.itemId, quantity: loot.quantity, playerId: slug });
+      });
+      gameState.lastCombatLoot = {
+        totalGoldGp,
+        perPlayerGoldCp,
+        // Qui a reçu de l'or, pour que server.js sache à qui diffuser un
+        // inventory_update (perPlayerGoldCp peut être 0 si le partage
+        // arrondi tombe à zéro alors que des objets ont quand même été trouvés).
+        goldRecipients: perPlayerGoldCp > 0 ? [...survivingPlayerSlugs] : [],
+        items: itemGrants,
+      };
     }
   }
 
@@ -994,6 +1119,26 @@ function loadCampaign(campaignId, mjProviderId = "anthropic") {
     objective: campaignFile.objective,
     gmPrompt: campaignFile.gmPrompt,
   };
+
+  // Marchands PNJ (phase 28, chantier marchand) — stock déclaré dans le
+  // fichier de campagne (campaignFile.merchants, écrit à la main comme
+  // pregens/namedNpcs), quantités restantes écrasées par l'état persisté
+  // (db.getMerchantsState) pour qu'un stock déjà entamé survive à une
+  // reprise de campagne. Un marchand/objet absent de l'état persisté garde
+  // sa quantité déclarée (jamais encore vendu).
+  const merchantsState = db.getMerchantsState(campaignId);
+  next.merchants = {};
+  for (const merchant of campaignFile.merchants || []) {
+    const soldQuantities = merchantsState[merchant.id] || {};
+    next.merchants[merchant.id] = {
+      name: merchant.name,
+      stock: (merchant.stock || []).map((entry) => ({
+        itemId: entry.itemId,
+        price: entry.price,
+        quantity: entry.quantity == null ? null : (soldQuantities[entry.itemId] ?? entry.quantity),
+      })),
+    };
+  }
 
   characterRows.forEach((row, index) => {
     // row.player_slug est un slug du nom ("grondin"), pas l'id du pregen dans
@@ -1114,6 +1259,9 @@ module.exports = {
   PLAYER_COLORS,
   buildStartingInventory,
   nextInstanceId,
+  walletValueCp,
+  setWalletValueCp,
+  grantItem,
   loadCampaign,
   checkLevelUp,
   isInCombat,

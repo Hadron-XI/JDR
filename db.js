@@ -49,7 +49,15 @@ db.exec(`
     campaign_file  TEXT    NOT NULL,
     status         TEXT    NOT NULL DEFAULT 'active',
     created_at     TEXT    NOT NULL,
-    last_played_at TEXT
+    last_played_at TEXT,
+    -- Stock restant des marchands PNJ (phase 28, chantier marchand), JSON
+    -- { [merchantId]: { [itemId]: quantiteRestante } } — seules les entrées à
+    -- quantité finie sont suivies (le stock "illimité" du fichier de
+    -- campagne, quantity: null, n'a jamais besoin d'être persisté puisqu'il
+    -- ne change jamais). Distinct de campaign_file : le stock DÉCLARÉ reste
+    -- dans le fichier de campagne (écrit à la main), seul l'ÉTAT ENTAMÉ est
+    -- en base, sur le même principe que campaign_characters vs pregens.
+    merchants_state TEXT
   );
 
   CREATE TABLE IF NOT EXISTS campaign_characters (
@@ -119,6 +127,8 @@ ensureColumn("campaign_characters", "fiendish_resilience_type", "fiendish_resili
 // Spell Mastery / Signature Spell (Magicien niveau 18/20) — voir docs/adr/classes/wizard.md chantiers 3/4.
 ensureColumn("campaign_characters", "spell_mastery", "spell_mastery TEXT");
 ensureColumn("campaign_characters", "signature_spells", "signature_spells TEXT");
+// Marchands (phase 28, chantier marchand) — voir CREATE TABLE campaigns ci-dessus.
+ensureColumn("campaigns", "merchants_state", "merchants_state TEXT");
 
 // --- Sauvegardes -----------------------------------------------------------
 
@@ -224,6 +234,17 @@ function touchCampaign(id) {
     new Date().toISOString(),
     id,
   );
+}
+
+// Stock restant des marchands d'une campagne (voir merchants_state ci-dessus)
+// — {} si aucune vente n'a encore eu lieu (colonne NULL).
+function getMerchantsState(campaignId) {
+  const row = db.prepare(`SELECT merchants_state FROM campaigns WHERE id = ?`).get(campaignId);
+  return row?.merchants_state ? JSON.parse(row.merchants_state) : {};
+}
+
+function setMerchantsState(campaignId, state) {
+  db.prepare(`UPDATE campaigns SET merchants_state = ? WHERE id = ?`).run(JSON.stringify(state), campaignId);
 }
 
 // Supprime définitivement une campagne et ses personnages — utilisé pour
@@ -358,6 +379,8 @@ module.exports = {
   getCampaign,
   listCampaigns,
   touchCampaign,
+  getMerchantsState,
+  setMerchantsState,
   deleteCampaign,
   listCampaignCharacters,
   getCampaignCharacter,

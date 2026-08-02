@@ -150,6 +150,7 @@
       <button id="rest-long" class="log-toggle" type="button" hidden>🌙 Repos long</button>
       <button id="sheet-toggle" class="log-toggle" type="button" hidden>📋 Fiche</button>
       <button id="inventory-toggle" class="log-toggle" type="button">🎒 Inventaire</button>
+      <button id="shop-toggle" class="log-toggle" type="button" hidden>🛒 Boutique</button>
       <button id="log-toggle" class="log-toggle" type="button">📜 Log</button>
       <button id="reset" class="reset" type="button">Reset</button>
     </footer>
@@ -191,6 +192,19 @@
       <div id="sheet-content" class="history-content sheet-content"></div>
     </aside>
     <div id="sheet-overlay" class="history-overlay"></div>
+
+    <!-- Panneau latéral : boutique d'un marchand PNJ (dnd5e uniquement,
+         chantier marchand) — ouvert automatiquement à la réception de
+         l'événement SSE "shop_open" (voir game.js), rouvrable via
+         #shop-toggle tant qu'aucun autre marchand n'a été rencontré depuis. -->
+    <aside id="shop-panel" class="history-panel" aria-label="Boutique">
+      <div class="history-header">
+        <span id="shop-title">🛒 Boutique</span>
+        <button id="shop-close" class="history-close" type="button" aria-label="Fermer">✕</button>
+      </div>
+      <div id="shop-content" class="history-content"></div>
+    </aside>
+    <div id="shop-overlay" class="history-overlay"></div>
 
     <!-- Modale de confirmation : offre d'objet ("Utiliser sur") -->
     <div id="item-offer-modal" class="item-offer-modal" hidden>

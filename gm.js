@@ -5,7 +5,6 @@ const mjProviders = require("./mj-providers");
 const {
   gameState,
   saveState,
-  nextInstanceId,
   startCombat,
   endCombat,
   applyCombatDamage,
@@ -18,6 +17,7 @@ const {
   syncCombatParticipantHp,
   applyHeal,
   breakConcentration,
+  grantItem,
 } = require("./game-state");
 const legerSystem = require("./systems/leger");
 const dnd5eSystem = require("./systems/dnd5e");
@@ -1950,11 +1950,16 @@ function parseTags(text, castSpell = null, metamagic = null) {
   // Le MJ utilise parfois le nom affiché du joueur (ex: "Grondin") au lieu de
   // son identifiant technique (ex: "grondin") malgré la consigne du prompt
   // système — on retombe donc sur une recherche par nom, comme pour le jet de dé.
+  // Catalogue résolu selon le système actif (dnd5eSystem.getItems() couvre
+  // aussi la monnaie, voir systems/dnd5e/currency.js) — jusqu'ici câblé en dur
+  // sur le catalogue léger, ce qui rendait cette balise silencieusement
+  // inopérante en partie dnd5e (ids d'objets différents des deux catalogues).
   const itemMatches = text.matchAll(/\[OBJET:\s*([-\w]+):\s*([-\w]+):\s*(\d+)\]/g);
   for (const match of itemMatches) {
     const [, rawPlayerId, itemId, qtyStr] = match;
     const player = resolvePlayer(rawPlayerId);
-    const catalogItem = ITEMS[itemId];
+    const catalog = gameState.systemId === "dnd5e" ? dnd5eSystem.getItems() : ITEMS;
+    const catalogItem = catalog[itemId];
     if (!player || !catalogItem) continue; // id inconnu — balise ignorée silencieusement
     const quantity = Math.max(1, parseInt(qtyStr, 10) || 1);
     grantItem(player, catalogItem, quantity);
@@ -1962,6 +1967,17 @@ function parseTags(text, castSpell = null, metamagic = null) {
 
   // Combat (dnd5e uniquement) — voir docs/adr/systemes_jeu_multiples/04-phase-4-combat.md.
   if (gameState.systemId === "dnd5e") {
+    // Ouverture d'une boutique marchand (phase 28, chantier marchand) :
+    // [BOUTIQUE:id_marchand] — posé comme champ transitoire, consommé par
+    // server.js juste après askGM() pour diffuser "shop_open" à tous les
+    // joueurs (même registre que lastSkillCheckRoll/freeAction). id inconnu
+    // (marchand absent de gameState.merchants) ignoré silencieusement, comme
+    // pour [COMBAT DEBUT:...]/[OBJET:...] ci-dessus.
+    const shopMatch = text.match(/\[BOUTIQUE:\s*([-\w]+)\]/i);
+    if (shopMatch && gameState.merchants[shopMatch[1]]) {
+      gameState.pendingShopOpen = shopMatch[1];
+    }
+
     // Début : [COMBAT DEBUT:id_monstre:quantite,id_monstre2:quantite2]
     const combatStartMatch = text.match(/\[COMBAT\s+DEBUT:([^\]]+)\]/i);
     if (combatStartMatch && !gameState.combat.active) {
@@ -2277,26 +2293,6 @@ function resolveCombatParticipant(rawId) {
   );
 }
 
-// Ajoute un objet à l'inventaire d'un joueur (empile si empilable, sinon crée
-// une nouvelle instance à chaque octroi).
-function grantItem(player, catalogItem, quantity) {
-  if (!player.inventory) player.inventory = [];
-  if (catalogItem.stackable) {
-    const existing = player.inventory.find((inst) => inst.itemId === catalogItem.id && !inst.equipped);
-    if (existing) {
-      existing.quantity += quantity;
-      return;
-    }
-  }
-  player.inventory.push({
-    instanceId: nextInstanceId(player, catalogItem.id),
-    itemId: catalogItem.id,
-    quantity: catalogItem.stackable ? quantity : 1,
-    equipped: false,
-    state: {},
-  });
-}
-
 /**
  * Renvoie le texte sans les balises techniques (pour affichage client).
  */
@@ -2308,6 +2304,7 @@ function stripTags(text) {
     // balises listées ci-dessous (CIBLES SOIN/ETAT) lors des phases précédentes.
     .replace(/\[JET\s+DE\s+COMP[ÉE]TENCE[^\]]*\]/gi, "")
     .replace(/\[OBJET:\s*[-\w]+:\s*[-\w]+:\s*\d+\]/g, "")
+    .replace(/\[BOUTIQUE:\s*[-\w]+\]/gi, "")
     .replace(/\[COMBAT\s+DEBUT:[^\]]+\]/gi, "")
     .replace(/\[COMBAT\s+FIN\]/gi, "")
     // Phase 15 : oublié à l'époque, corrigé en préparant la phase 22 (repéré

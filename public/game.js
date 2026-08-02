@@ -287,6 +287,7 @@ function buildPlayerCard(id, p) {
       <span id="hp-text-${id}">${p.hp} / ${p.maxHp}</span>
     </div>
     <div id="status-badge-${id}">${statusBadge(p)}</div>
+    ${id === PLAYER_ID ? `<div class="wallet-badge" id="wallet-badge-${id}" hidden></div>` : ""}
     ${stats}
   `;
   return card;
@@ -397,6 +398,7 @@ evtSource.onmessage = (e) => {
       if (allPlayers[PLAYER_ID] && event.inventory) {
         allPlayers[PLAYER_ID].inventory = event.inventory;
         if (inventoryPanel.classList.contains("open")) renderInventoryTab(activeCat);
+        itemCatalogReady.then(updateWalletBadge);
       }
       // Mettre à jour le titre et le label "tu es" avec les données du joueur.
       const me = event.players && event.players[PLAYER_ID];
@@ -499,9 +501,24 @@ evtSource.onmessage = (e) => {
       renderCombat(event.combat);
       break;
 
+    case "combat_loot":
+      appendSystem(event.text);
+      break;
+
     case "inventory_update":
       if (allPlayers[PLAYER_ID]) allPlayers[PLAYER_ID].inventory = event.inventory;
       if (inventoryPanel.classList.contains("open")) renderInventoryTab(activeCat);
+      itemCatalogReady.then(updateWalletBadge);
+      break;
+
+    case "shop_open":
+      itemCatalogReady.then(() =>
+        openShopPanel({ merchantId: event.merchantId, name: event.name, stock: event.stock }),
+      );
+      break;
+
+    case "shop_update":
+      updateShopStock(event.merchantId, event.stock);
       break;
 
     case "item_offer":
@@ -701,6 +718,7 @@ const historyContent = document.getElementById("history-content");
 
 function openHistoryPanel() {
   closeSheetPanel(); // même côté (droite) — un seul panneau ouvert à la fois
+  closeShopPanel();
   historyPanel.classList.add("open");
   historyOverlay.classList.add("visible");
   loadHistory();
@@ -737,6 +755,7 @@ const sheetContent = document.getElementById("sheet-content");
 
 function openSheetPanel() {
   closeHistoryPanel(); // même côté (droite) — un seul panneau ouvert à la fois
+  closeShopPanel();
   sheetPanel.classList.add("open");
   sheetOverlay.classList.add("visible");
   renderSheet();
@@ -750,6 +769,121 @@ function closeSheetPanel() {
 document.getElementById("sheet-toggle").addEventListener("click", openSheetPanel);
 document.getElementById("sheet-close").addEventListener("click", closeSheetPanel);
 sheetOverlay.addEventListener("click", closeSheetPanel);
+
+// --- Panneau boutique (dnd5e, chantier marchand) ----------------------------
+// Ouvert automatiquement pour TOUS les joueurs à la réception de l'événement
+// SSE "shop_open" (diffusé par server.js quand le MJ pose la balise
+// [BOUTIQUE:id_marchand]) — chacun achète avec sa propre bourse. Le stock
+// vient du serveur (gameState.merchants, prix/quantités authoritatifs) ; le
+// panneau ne fait qu'afficher et poster l'achat, jamais de calcul de prix
+// côté client au-delà de l'estimation d'activation du bouton (le serveur
+// revalide tout dans POST /action-shop-buy).
+
+const shopPanel = document.getElementById("shop-panel");
+const shopOverlay = document.getElementById("shop-overlay");
+const shopContent = document.getElementById("shop-content");
+const shopTitle = document.getElementById("shop-title");
+const shopToggleBtn = document.getElementById("shop-toggle");
+
+let lastShopData = null; // { merchantId, name, stock } — dernière boutique rencontrée, pour #shop-toggle
+
+function openShopPanel(data) {
+  closeHistoryPanel(); // même côté (droite) — un seul panneau ouvert à la fois
+  closeSheetPanel();
+  lastShopData = data;
+  shopToggleBtn.hidden = false;
+  shopTitle.textContent = `🛒 ${data.name}`;
+  shopPanel.classList.add("open");
+  shopOverlay.classList.add("visible");
+  renderShopPanel();
+}
+
+function closeShopPanel() {
+  shopPanel.classList.remove("open");
+  shopOverlay.classList.remove("visible");
+}
+
+// Rafraîchit le stock affiché après un achat (le sien ou celui d'un autre
+// joueur, diffusé à tout le monde) sans changer de marchand ni rouvrir le panneau.
+function updateShopStock(merchantId, stock) {
+  if (!lastShopData || lastShopData.merchantId !== merchantId) return;
+  lastShopData.stock = stock;
+  if (shopPanel.classList.contains("open")) renderShopPanel();
+}
+
+function renderShopPanel() {
+  shopContent.innerHTML = "";
+  if (!lastShopData || lastShopData.stock.length === 0) {
+    shopContent.innerHTML = '<p class="synopsis-placeholder">Rien en vente pour l\'instant.</p>';
+    return;
+  }
+  const myWalletCp = walletValueCp(allPlayers[PLAYER_ID]);
+  for (const entry of lastShopData.stock) {
+    const item = itemCatalog[entry.itemId];
+    if (!item) continue;
+    const priceCp = costToCp(entry.price);
+    const outOfStock = entry.quantity != null && entry.quantity <= 0;
+
+    const row = document.createElement("div");
+    row.className = "shop-item";
+
+    const emoji = document.createElement("span");
+    emoji.className = "shop-item-emoji";
+    emoji.textContent = item.emoji || "❔";
+    row.appendChild(emoji);
+
+    const name = document.createElement("span");
+    name.className = "shop-item-name";
+    name.textContent = item.name;
+    row.appendChild(name);
+
+    const price = document.createElement("span");
+    price.className = "shop-item-price";
+    price.textContent = formatCp(priceCp) || "—";
+    row.appendChild(price);
+
+    const qty = document.createElement("span");
+    qty.className = "shop-item-qty";
+    qty.textContent = entry.quantity == null ? "" : outOfStock ? "épuisé" : `${entry.quantity} restant(s)`;
+    row.appendChild(qty);
+
+    const buyBtn = document.createElement("button");
+    buyBtn.type = "button";
+    buyBtn.textContent = "Acheter";
+    buyBtn.disabled = outOfStock || myWalletCp < priceCp;
+    buyBtn.addEventListener("click", () => buyFromShop(lastShopData.merchantId, entry.itemId));
+    row.appendChild(buyBtn);
+
+    shopContent.appendChild(row);
+  }
+}
+
+async function buyFromShop(merchantId, itemId) {
+  try {
+    const res = await fetch("/action-shop-buy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ player: PLAYER_ID, merchantId, itemId, quantity: 1 }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      appendSystem(`⚠️ ${data.error || "Achat impossible."}`);
+      return;
+    }
+    if (allPlayers[PLAYER_ID]) allPlayers[PLAYER_ID].inventory = data.inventory;
+    updateShopStock(merchantId, data.stock);
+    updateWalletBadge();
+    if (inventoryPanel.classList.contains("open")) renderInventoryTab(activeCat);
+  } catch {
+    appendSystem("⚠️ Impossible de contacter le serveur.");
+  }
+}
+
+shopToggleBtn.addEventListener("click", () => {
+  if (lastShopData) openShopPanel(lastShopData);
+});
+document.getElementById("shop-close").addEventListener("click", closeShopPanel);
+shopOverlay.addEventListener("click", closeShopPanel);
 
 // Modificateur de caractéristique 5E (identique à rules-engine.js#abilityModifier,
 // dupliqué ici car le client n'a pas accès aux modules serveur).
@@ -1465,6 +1599,51 @@ function loadItemCatalog() {
       itemCatalog = data;
     })
     .catch(() => appendSystem("⚠️ Impossible de charger le catalogue d'objets."));
+}
+
+// --- Bourse (dnd5e) ----------------------------------------------------
+// La monnaie vit dans l'inventaire comme des piles d'objets empilables
+// (copper-piece/silver-piece/gold-piece, systems/dnd5e/currency.js) — pas de
+// compteur séparé côté serveur. Affichée uniquement sur la carte du joueur
+// lui-même : le snapshot des AUTRES joueurs ne contient jamais leur
+// inventaire (sanitizePlayersForBroadcast, server.js), donc leur bourse
+// n'est pas connue du client.
+function walletValueCp(player) {
+  return (player?.inventory || []).reduce((sum, inst) => {
+    const value = itemCatalog[inst.itemId]?.valueCp;
+    return value ? sum + inst.quantity * value : sum;
+  }, 0);
+}
+
+// Équivalent client de systems/dnd5e/currency.js#normalizeCostToCp — utilisé
+// pour afficher/comparer les prix du panneau boutique (voir plus bas).
+function costToCp(cost) {
+  const perCp = { cp: 1, sp: 10, gp: 100 };
+  return Math.round((cost?.quantity || 0) * (perCp[cost?.unit] ?? 0));
+}
+
+function formatCp(cp) {
+  if (cp <= 0) return null;
+  const parts = [];
+  const gp = Math.floor(cp / 100);
+  const sp = Math.floor((cp % 100) / 10);
+  const remainderCp = cp % 10;
+  if (gp) parts.push(`${gp} po`);
+  if (sp) parts.push(`${sp} pa`);
+  if (remainderCp) parts.push(`${remainderCp} pc`);
+  return parts.join(" ");
+}
+
+function walletSummary(player) {
+  return formatCp(walletValueCp(player));
+}
+
+function updateWalletBadge() {
+  const badge = document.getElementById(`wallet-badge-${PLAYER_ID}`);
+  if (!badge) return;
+  const summary = walletSummary(allPlayers[PLAYER_ID]);
+  badge.textContent = summary || "";
+  badge.hidden = !summary;
 }
 
 // --- Sélecteur de sort (phase 7) --------------------------------------------
@@ -3478,6 +3657,7 @@ const TABS_BY_SYSTEM = {
     { cat: "armor", label: "Armures", categories: ["armor"] },
     { cat: "magic", label: "Objets magiques", categories: ["magic"] },
     { cat: "gear", label: "Équipement", categories: ["gear"] },
+    { cat: "currency", label: "Bourse", categories: ["currency"] },
   ],
 };
 
@@ -3695,10 +3875,15 @@ function buildInventoryItemRow(inst) {
     row.appendChild(badge);
   }
 
-  row.addEventListener("click", (e) => {
-    hideItemTooltip();
-    openItemContextMenu(e, inst, item);
-  });
+  // La monnaie (systems/dnd5e/currency.js) n'a aucune action de menu contextuel
+  // (pas d'équiper/donner/détruire pour l'instant, voir "V1 achat uniquement"
+  // du chantier marchand) — clic désactivé pour éviter un menu vide.
+  if (item.category !== "currency") {
+    row.addEventListener("click", (e) => {
+      hideItemTooltip();
+      openItemContextMenu(e, inst, item);
+    });
+  }
   row.addEventListener("mouseenter", () => showItemTooltip(row, item, inst));
   row.addEventListener("mouseleave", hideItemTooltip);
   return row;

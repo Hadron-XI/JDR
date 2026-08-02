@@ -93,4 +93,20 @@ module.exports = {
   ],
 
   namedNpcs: [],
+
+  // Marchands PNJ (chantier marchand, voir docs/adr/systemes_jeu_multiples/
+  // 28-phase-28-marchand.md) — stock fixe déclaré ici, prix au format SRD
+  // {quantity, unit} (comme equipment.json#cost). Le MJ déclenche l'ouverture
+  // de l'étal en jeu via la balise [BOUTIQUE:id_marchand] ; le serveur gère
+  // seul prix/stock/monnaie ensuite. quantity: null = stock illimité.
+  merchants: [
+    // {
+    //   id: "borgo",
+    //   name: "Borgo le Forgeron",
+    //   stock: [
+    //     { itemId: "longsword", price: { quantity: 15, unit: "gp" }, quantity: 3 },
+    //     { itemId: "torch", price: { quantity: 1, unit: "cp" }, quantity: null },
+    //   ],
+    // },
+  ],
 };

@@ -1,0 +1,19 @@
+{
+  "goblin-loot": [
+    { "goldRange": [1, 6], "weight": 5 },
+    { "itemId": "shortbow", "quantity": [1, 1], "weight": 1 },
+    { "itemId": "handaxe", "quantity": [1, 1], "weight": 2 },
+    { "weight": 3 }
+  ],
+  "skeleton-loot": [
+    { "goldRange": [0, 3], "weight": 3 },
+    { "itemId": "shortsword", "quantity": [1, 1], "weight": 2 },
+    { "weight": 5 }
+  ],
+  "hobgoblin-loot": [
+    { "goldRange": [2, 12], "weight": 4 },
+    { "itemId": "battleaxe", "quantity": [1, 1], "weight": 1 },
+    { "itemId": "leather-armor", "quantity": [1, 1], "weight": 1 },
+    { "weight": 2 }
+  ]
+}

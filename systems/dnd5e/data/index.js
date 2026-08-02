@@ -29,6 +29,10 @@ const CATEGORY_FILES = {
   monsters: "./monsters.json",
   equipment: "./equipment.json",
   magicItems: "./magic-items.json",
+  // Contrairement aux autres catégories, pas un import SRD (5e-bits ne couvre
+  // pas les pièces de monnaie comme objets d'inventaire) — écrit à la main,
+  // voir systems/dnd5e/index.js#normalizeCurrencyItem.
+  currency: "./currency.json",
   feats: "./feats.json",
   // Contrairement aux autres catégories, pas un import SRD (5e-bits ne couvre
   // pas les Invocations occultes) — écrit à la main, sur le modèle de
@@ -38,6 +42,11 @@ const CATEGORY_FILES = {
   // voir docs/adr/systemes_jeu_multiples/26-*.md) — data/levels dit QUAND une
   // feature se débloque, ce fichier dit CE QU'ELLE FAIT (texte SRD brut).
   features: "./features.json",
+  // Table de loot de combat (chantier marchand, phase 29) — pas un import SRD
+  // (le SRD ne modélise pas de butin par monstre), écrites à la main. Schéma
+  // documenté dans systems/dnd5e/loot-engine.js.
+  lootTables: "./loot-tables.json",
+  monsterLoot: "./monster-loot.json",
 };
 
 const LEVELS_DIR = path.join(__dirname, "levels");

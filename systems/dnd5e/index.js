@@ -12,6 +12,8 @@ const rulesEngine = require("./rules-engine");
 const resources = require("./resources");
 const conditionEffects = require("./condition-effects");
 const bonusActions = require("./bonus-actions");
+const currency = require("./currency");
+const lootEngine = require("./loot-engine");
 
 // --- Catalogue d'objets normalisé (panneau d'inventaire joueur) -------------
 // equipment.json (mondain) et magic-items.json (magique) ont des formes SRD
@@ -96,6 +98,29 @@ function normalizeMagicItem(raw) {
   };
 }
 
+// Pièces de monnaie (systems/dnd5e/data/currency.json, écrit à la main — le
+// SRD importé ne modélise pas la monnaie comme un objet d'inventaire). La
+// monnaie d'un joueur vit dans son inventaire comme n'importe quel autre
+// objet empilable (voir game-state.js#walletValueCp/setWalletValueCp),
+// plutôt qu'un compteur séparé — `valueCp` sert à convertir entre les trois
+// dénominations.
+function normalizeCurrencyItem(raw) {
+  return {
+    id: raw.index,
+    name: raw.name,
+    category: "currency",
+    magical: false,
+    stackable: true,
+    price: null,
+    weight: raw.weight ?? null,
+    description: null,
+    emoji: "🪙",
+    weapon: null,
+    armor: null,
+    valueCp: raw.valueCp,
+  };
+}
+
 function buildItemCatalog() {
   const catalog = {};
   for (const raw of Object.values(data.get("equipment"))) {
@@ -103,6 +128,9 @@ function buildItemCatalog() {
   }
   for (const raw of Object.values(data.get("magicItems"))) {
     catalog[raw.index] = normalizeMagicItem(raw);
+  }
+  for (const raw of Object.values(data.get("currency"))) {
+    catalog[raw.index] = normalizeCurrencyItem(raw);
   }
   return catalog;
 }
@@ -117,7 +145,12 @@ function getItemCatalog() {
 // la remarque de conception dans 01-phase-1-fondation-donnees-regles.md. Le
 // MJ IA reçoit les identifiants pertinents au cas par cas (scénario, combat
 // en cours), jamais le catalogue entier.
-function buildRulesPromptFragment(_gameState) {
+function buildRulesPromptFragment(gameState) {
+  const merchants = Object.entries(gameState.merchants || {});
+  const merchantSection =
+    merchants.length > 0
+      ? `\nBOUTIQUE :\n- Quand la narration amène les joueurs devant l'un des marchands suivants et qu'une transaction devient pertinente (ils entrent dans sa boutique, engagent la conversation avec lui pour acheter...), termine ta réponse par la balise [BOUTIQUE:id_marchand] pour ouvrir son étal aux joueurs — l'achat lui-même (prix, stock, monnaie) est entièrement géré par le serveur et l'interface du joueur, tu n'as JAMAIS à décrire de prix ni de transaction toi-même. Marchands de cette campagne (utilise UNIQUEMENT l'un de ces identifiants, jamais un autre) : ${merchants.map(([id, m]) => `${id} (${m.name})`).join(", ")}.\n`
+      : "";
   return `RÈGLES D&D 5E — RÉSOLUTION PAR LE SERVEUR, PAS PAR TOI :
 - Tu ne calcules jamais toi-même un jet d'attaque, un jet de sauvegarde, une classe d'armure ou des dégâts. Le serveur les calcule et te fournira des résultats déjà déterminés à mettre en scène.
 - Pour un événement narratif hors combat structuré (piège, chute, malédiction...), tu peux mettre à jour les PV avec la balise [PV:id_joueur:X] comme d'habitude — jamais pendant la résolution d'une attaque (joueur ou monstre) en combat, le serveur s'en charge.
@@ -128,7 +161,7 @@ TEST DE COMPÉTENCE :
 - Identifiants de compétence reconnus (utilise exactement l'un de ceux-ci, jamais un autre) : acrobatics, animal-handling, arcana, athletics, deception, history, insight, intimidation, investigation, medicine, nature, perception, performance, persuasion, religion, sleight-of-hand, stealth, survival.
 - Choisis le DD selon l'échelle SRD standard : 5 (très facile), 10 (facile), 15 (moyen), 20 (difficile), 25 (très difficile), 30 (quasi impossible).
 - [JET D20 REQUIS] reste réservé aux jets qui ne correspondent à AUCUNE des 18 compétences ci-dessus (ex. un test de Force brut pour forcer une porte, sans compétence associée).
-
+${merchantSection}
 COMBAT :
 - Pour déclencher un affrontement avec des monstres du bestiaire SRD, termine ta réponse par : [COMBAT DEBUT:id_monstre:quantite,id_monstre2:quantite2] — par exemple [COMBAT DEBUT:goblin:2,skeleton:1]. Utilise UNIQUEMENT des identifiants de monstres mentionnés dans le scénario ci-dessous, ou à défaut des identifiants SRD courants comme "goblin" ou "skeleton".
 - Une fois le combat commencé, le serveur gère l'ordre d'initiative et t'indiquera précisément de qui c'est le tour à chaque appel, avec l'identifiant exact de chaque participant (ex. "goblin-1").
@@ -171,4 +204,6 @@ module.exports = {
   resources,
   conditionEffects,
   bonusActions,
+  currency,
+  lootEngine,
 };

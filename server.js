@@ -24,6 +24,9 @@ const {
   activateWildShape,
   revertWildShape,
   breakConcentration,
+  walletValueCp,
+  setWalletValueCp,
+  grantItem,
 } = require("./game-state");
 const { askGM, openingNarration, stripTags, resolveMonsterTurn, resolveTurnUndead, resolveHideBonusAction, resolveRageBonusAction, resolveBardicInspirationBonusAction, resolveSecondWindBonusAction, resolveOffhandAttackBonusAction, resolveMartialArtsStrikeBonusAction, resolvePatientDefenseBonusAction, resolveStepOfTheWindBonusAction } = require("./gm");
 const mjProviders = require("./mj-providers");
@@ -42,6 +45,7 @@ const dnd5eSubclassFeatures = require("./systems/dnd5e/subclass-features");
 const { validateCharacterImport } = require("./systems/dnd5e/validate-character-import");
 const startingGold = require("./systems/dnd5e/data/starting-gold.json");
 const characterBuilder = require("./systems/dnd5e/character-builder");
+const dnd5eCurrency = require("./systems/dnd5e/currency");
 const multer = require("multer");
 
 const CLASSES = legerSystem.getClasses();
@@ -449,6 +453,37 @@ function buildDnd5eInventory(equipment = []) {
   }));
 }
 
+// Coût total (en pièces de cuivre) d'une liste d'équipement de départ —
+// accepte aussi bien un tableau d'itemId (characters/create) qu'un tableau
+// d'objets {itemId, quantity} (pregens/imports). Un objet hors equipment.json
+// (magique, id inconnu...) compte pour 0 cp : repli raisonnable, on ne
+// bloque jamais la création sur ce calcul (contrairement à
+// characterBuilder.validateEquipmentBudget, qui lève une vraie erreur
+// affichée à l'auteur pour le même cas).
+function equipmentCostCp(equipmentEntries) {
+  const rawEquipment = dnd5eData.get("equipment");
+  return (equipmentEntries || []).reduce((sum, e) => {
+    const itemId = typeof e === "string" ? e : e.itemId;
+    const quantity = typeof e === "string" ? 1 : e.quantity || 1;
+    const cost = rawEquipment[itemId]?.cost;
+    return cost ? sum + dnd5eCurrency.normalizeCostToCp(cost) * quantity : sum;
+  }, 0);
+}
+
+// Pécule de départ (dnd5e) : convertit l'or de classe non dépensé en
+// équipement (starting-gold.json - coût de equipmentEntries) en piles de
+// pièces, sous la forme d'entrées d'équipement directement concaténables
+// avant buildDnd5eInventory() ci-dessus — voir systems/dnd5e/currency.js.
+// `overrideGoldCp` permet à un pregen/import écrit à la main de fixer un
+// montant précis plutôt que le calcul automatique (repli null).
+function startingCoinEquipment(classId, equipmentEntries, overrideGoldCp = null) {
+  const budgetCp =
+    overrideGoldCp != null
+      ? overrideGoldCp
+      : Math.max(0, (startingGold[classId] || 0) * 100 - equipmentCostCp(equipmentEntries));
+  return dnd5eCurrency.coinStacksForValueCp(budgetCp).map(({ itemId, quantity }) => ({ itemId, quantity, equipped: false }));
+}
+
 // Ressources de classe de départ (dnd5e) d'un personnage — enrobe les
 // maximums de dnd5eResources.maxResourcesForLevel() en { current: max, max }
 // pour peupler campaign_characters.resources / player.resources.
@@ -552,7 +587,10 @@ app.post("/admin/campaigns/:id/characters/import", (req, res) => {
     xp: 0,
     hpMax: character.hitPoints.max,
     hpCurrent: character.hitPoints.max,
-    inventory: buildDnd5eInventory(character.equipment),
+    inventory: buildDnd5eInventory([
+      ...character.equipment,
+      ...startingCoinEquipment(character.class, character.equipment, character.gold != null ? character.gold * 100 : null),
+    ]),
     knownSpells: character.spellsKnown || [],
     resources: initialResources(character.class, character.level, character.abilityScores),
     abilityScores: character.abilityScores,
@@ -787,7 +825,7 @@ app.post("/admin/campaigns/:id/characters/create", characterPortraitUpload.singl
     xp: 0,
     hpMax,
     hpCurrent: hpMax,
-    inventory: buildDnd5eInventory([...backgroundEquipment, ...equipment]),
+    inventory: buildDnd5eInventory([...backgroundEquipment, ...equipment, ...startingCoinEquipment(classId, equipmentIds)]),
     knownSpells: spellsKnown,
     resources: initialResources(classId, 1, abilityScores),
     abilityScores,
@@ -845,7 +883,10 @@ app.post("/admin/campaigns", (req, res) => {
       xp: 0,
       hpMax,
       hpCurrent: hpMax,
-      inventory: buildDnd5eInventory(pregen.equipment),
+      inventory: buildDnd5eInventory([
+        ...pregen.equipment,
+        ...startingCoinEquipment(pregen.class, pregen.equipment, pregen.gold != null ? pregen.gold * 100 : null),
+      ]),
       // Sorts de départ optionnels (ex. Clerc/Occultiste niv.1, Paladin
       // niv.2+) : un pregen peut fournir `spellsKnown` dans son fichier de
       // campagne, sinon liste vide comme avant (personnage non lanceur, ou
@@ -1100,6 +1141,75 @@ function connectedPlayers() {
     if (player) set.add(player);
   }
   return set;
+}
+
+// Diffuse l'ouverture d'une boutique marchand si le MJ vient de poser la
+// balise [BOUTIQUE:id_marchand] (gm.js#parseTags) — champ transitoire
+// consommé ici, même registre que lastSkillCheckRoll/freeAction (voir POST
+// /action et POST /roll, juste après chaque appel à askGM). Diffusé à TOUS
+// les joueurs connectés (partie coopérative, chacun achète avec sa propre
+// bourse) plutôt qu'au seul joueur dont l'action a déclenché la balise.
+function broadcastPendingShopOpen() {
+  if (!gameState.pendingShopOpen) return;
+  const merchantId = gameState.pendingShopOpen;
+  gameState.pendingShopOpen = null;
+  const merchant = gameState.merchants[merchantId];
+  if (!merchant) return;
+  broadcast({ type: "shop_open", merchantId, name: merchant.name, stock: merchant.stock });
+}
+
+// Formate un montant en pièces de cuivre en texte po/pa/pc (même logique que
+// public/game.js#formatCp, dupliquée côté serveur pour la narration — ces
+// deux implémentations n'ont pas de module partagé entre client et serveur).
+function formatCp(cp) {
+  if (cp <= 0) return "0 pc";
+  const parts = [];
+  const gp = Math.floor(cp / 100);
+  const sp = Math.floor((cp % 100) / 10);
+  const remainderCp = cp % 10;
+  if (gp) parts.push(`${gp} po`);
+  if (sp) parts.push(`${sp} pa`);
+  if (remainderCp) parts.push(`${remainderCp} pc`);
+  return parts.join(" ");
+}
+
+// Texte narratif du butin distribué par le dernier endCombat() (phase 29),
+// ou null si rien n'a été trouvé (loot appelant garanti non-null par
+// broadcastPendingCombatLoot ci-dessous, mais totalGoldGp/items peuvent être
+// vides si tous les monstres vaincus n'avaient aucune table de loot).
+function buildCombatLootNarration(loot) {
+  const parts = [];
+  if (loot.perPlayerGoldCp > 0) {
+    parts.push(`${loot.totalGoldGp} po (${formatCp(loot.perPlayerGoldCp)} chacun)`);
+  }
+  const itemCatalog = dnd5eSystem.getItems();
+  for (const grant of loot.items) {
+    const name = itemCatalog[grant.itemId]?.name || grant.itemId;
+    const recipient = gameState.players[grant.playerId]?.name || grant.playerId;
+    parts.push(`${grant.quantity > 1 ? `${grant.quantity}× ` : ""}${name} (pour ${recipient})`);
+  }
+  return parts.length > 0 ? `💰 Butin de combat : ${parts.join(", ")}.` : null;
+}
+
+// Diffuse le butin distribué par le dernier endCombat() (phase 29) si le MJ
+// vient de faire se terminer un combat via [COMBAT FIN] — champ transitoire
+// consommé ici, même registre que broadcastPendingShopOpen ci-dessus. Un
+// message narratif au groupe entier (gm_message, sur le modèle de
+// buildDeathSaveNarration : résolution mécanique, pas de génération MJ) +
+// un inventory_update ciblé à chaque joueur dont l'inventaire/la bourse a
+// effectivement changé.
+function broadcastPendingCombatLoot() {
+  if (!gameState.lastCombatLoot) return;
+  const loot = gameState.lastCombatLoot;
+  gameState.lastCombatLoot = null;
+  const text = buildCombatLootNarration(loot);
+  if (!text) return;
+  broadcast({ type: "combat_loot", text });
+  const notifiedPlayers = new Set([...loot.goldRecipients, ...loot.items.map((g) => g.playerId)]);
+  for (const playerId of notifiedPlayers) {
+    const player = gameState.players[playerId];
+    if (player) sendToPlayer(playerId, { type: "inventory_update", inventory: player.inventory });
+  }
 }
 
 // --- Inventaire : helpers ----------------------------------------------------
@@ -2180,6 +2290,8 @@ app.post("/action", async (req, res) => {
       timestamp: Date.now(),
     });
     broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
+    broadcastPendingShopOpen();
+    broadcastPendingCombatLoot();
 
     if (gameState.pendingRollFor) {
       broadcast({ type: "roll_requested", player: gameState.pendingRollFor.player });
@@ -2329,6 +2441,8 @@ app.post("/roll", async (req, res) => {
         timestamp: Date.now(),
       });
       broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
+      broadcastPendingShopOpen();
+      broadcastPendingCombatLoot();
       if (gameState.pendingRollFor) {
         broadcast({ type: "roll_requested", player: gameState.pendingRollFor.player });
       }
@@ -3354,6 +3468,93 @@ app.post("/action-destroy", (req, res) => {
   }
   sendToPlayer(playerId, { type: "inventory_update", inventory: player.inventory });
   res.json({ ok: true, inventory: player.inventory });
+});
+
+// Achat auprès d'un marchand PNJ (phase 28, chantier marchand) — dnd5e
+// uniquement, aucun appel MJ (le serveur résout le prix/stock/monnaie, même
+// philosophie que le reste du contrat dnd5e : "le serveur calcule, le MJ
+// narre"). La boutique s'ouvre via la balise [BOUTIQUE:...] (gm.js) mais
+// cette route reste appelable tant que gameState.merchants[merchantId]
+// existe, sans dépendre d'un état "ouverte"/"fermée" côté serveur — confiance
+// assumée entre joueurs coopératifs, comme partout ailleurs sur la plateforme.
+app.post("/action-shop-buy", (req, res) => {
+  const { player: playerId, merchantId, itemId, quantity } = req.body || {};
+  if (!gameState.started || gameState.finished) {
+    return res.status(400).json({ error: "La partie n'est pas en cours." });
+  }
+  const player = gameState.players[playerId];
+  if (!player) return res.status(400).json({ error: "Joueur inconnu." });
+  const merchant = gameState.merchants[merchantId];
+  if (!merchant) return res.status(400).json({ error: "Marchand inconnu." });
+  const qty = Math.max(1, parseInt(quantity, 10) || 1);
+  const stockEntry = merchant.stock.find((e) => e.itemId === itemId);
+  if (!stockEntry) return res.status(400).json({ error: "Cet objet n'est pas en vente chez ce marchand." });
+  if (stockEntry.quantity != null && stockEntry.quantity < qty) {
+    return res.status(400).json({ error: "Stock insuffisant." });
+  }
+  const catalogItem = dnd5eSystem.getItems()[itemId];
+  if (!catalogItem) return res.status(400).json({ error: "Objet inconnu du catalogue." });
+  const priceCp = dnd5eCurrency.normalizeCostToCp(stockEntry.price) * qty;
+  if (walletValueCp(player) < priceCp) {
+    return res.status(400).json({ error: "Monnaie insuffisante." });
+  }
+
+  setWalletValueCp(player, walletValueCp(player) - priceCp);
+  grantItem(player, catalogItem, qty);
+  if (stockEntry.quantity != null) {
+    stockEntry.quantity -= qty;
+    // Persistance immédiate du stock entamé (comme checkLevelUp pour
+    // pendingLevelUp) — survit à un redémarrage/reprise de campagne, plutôt
+    // que de dépendre du timer d'autosave comme le reste de l'inventaire.
+    if (gameState.campaignId) {
+      const merchantsState = db.getMerchantsState(gameState.campaignId);
+      merchantsState[merchantId] = merchantsState[merchantId] || {};
+      merchantsState[merchantId][itemId] = stockEntry.quantity;
+      db.setMerchantsState(gameState.campaignId, merchantsState);
+    }
+  }
+  // Persistance immédiate de l'inventaire/la bourse de l'acheteur — sans ça,
+  // un crash entre cet achat et le prochain autosave laisserait le stock du
+  // marchand déjà décompté (ci-dessus) alors que le paiement du joueur
+  // n'aurait jamais été enregistré (incohérence détectée en vérification
+  // manuelle, voir docs/adr/systemes_jeu_multiples/28-phase-28-marchand.md).
+  if (player.campaignCharacterId) {
+    db.upsertCampaignCharacter({
+      id: player.campaignCharacterId,
+      campaignId: gameState.campaignId,
+      playerSlug: playerId,
+      name: player.name,
+      class: player.classId,
+      level: player.level,
+      xp: player.xp,
+      hpMax: player.maxHp,
+      hpCurrent: player.hp,
+      inventory: player.inventory,
+      knownSpells: player.knownSpells,
+      subclass: player.subclass,
+      resources: player.resources,
+      abilityScores: player.abilityScores,
+      feats: player.feats || [],
+      invocations: player.invocations || [],
+      personalQuestStatus: player.personalQuestStatus,
+      source: player.source,
+      pendingLevelUp: gameState.pendingLevelUp[playerId] || null,
+      preparedSpells: player.preparedSpells || [],
+      expertiseSkills: player.expertiseSkills || [],
+      reactionsEnabled: player.reactionsEnabled || [],
+      favoredEnemies: player.favoredEnemies || [],
+      bonusSavingThrowProficiencies: player.bonusSavingThrowProficiencies || [],
+      knownMetamagic: player.knownMetamagic || [],
+      fiendishResilienceType: player.fiendishResilienceType || null,
+      spellMastery: player.spellMastery || null,
+      signatureSpells: player.signatureSpells || [],
+      ...campaignDeathFields(player),
+    });
+  }
+
+  sendToPlayer(playerId, { type: "inventory_update", inventory: player.inventory });
+  broadcast({ type: "shop_update", merchantId, stock: merchant.stock });
+  res.json({ ok: true, inventory: player.inventory, stock: merchant.stock });
 });
 
 // Cuisine un aliment cru (mécanique, ne déclenche pas d'appel MJ).

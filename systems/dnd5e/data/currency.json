@@ -1,0 +1,5 @@
+{
+  "copper-piece": { "index": "copper-piece", "name": "Pièce de cuivre", "valueCp": 1, "weight": 0.02 },
+  "silver-piece": { "index": "silver-piece", "name": "Pièce d'argent", "valueCp": 10, "weight": 0.02 },
+  "gold-piece": { "index": "gold-piece", "name": "Pièce d'or", "valueCp": 100, "weight": 0.02 }
+}
