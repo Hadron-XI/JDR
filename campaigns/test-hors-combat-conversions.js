@@ -23,5 +23,5 @@ Ne déclenche JAMAIS de combat, quoi que les joueurs disent ou fassent — aucun
 
   pregens: [],
 
-  namedNpcs: [],
+  pnj: {},
 };

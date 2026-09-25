@@ -92,17 +92,63 @@ module.exports = {
     },
   ],
 
-  namedNpcs: [],
+  // PNJ riches (scénarios enrichis, voir docs/plans/scenarios-enrichis-scenes-pnj.md)
+  // — fiches keyed par id, injectées en détail uniquement quand le PNJ est
+  // présent dans la scène courante (voir `scenes` plus bas), sinon réduites à
+  // un index one-liner (nom + rôle) pour ne pas faire exploser le prompt.
+  // `role` reste une chaîne libre non câblée dans le code (ex. "protagoniste"/
+  // "antagoniste"/"neutre"/"marchand" — ce dernier peut être référencé par un
+  // `merchants[i].pnjId` ci-dessous).
+  pnj: {
+    // "borgo": {
+    //   name: "Borgo le Forgeron",
+    //   role: "marchand",
+    //   description: "...",
+    //   motivation: "...",
+    //   voice: "...",
+    //   relationships: "...",
+    //   etatInitial: "...",
+    //   secret: undefined, // optionnel — jamais injecté avant sa scène de révélation
+    // },
+  },
+
+  // Réseau de scènes (scénarios enrichis) — `requires` calcule l'accessibilité
+  // à la volée à partir des scènes déjà résolues ([SCÈNE RÉSOLUE:id]), vide/
+  // absent = toujours accessible (lieu-hub). [SCÈNE:id] navigue librement
+  // vers n'importe quel id, jamais une position dans ce tableau.
+  scenes: [
+    // {
+    //   id: "entree",
+    //   title: "...",
+    //   briefing: "...",
+    //   location: "...",
+    //   localObjective: "...",
+    //   pnjPresent: ["borgo"],
+    //   requires: [],
+    //   transitionHint: "...",
+    // },
+  ],
+
+  // Fins multiples (réussite/échec), voir balise [FIN:id_fin] — [FIN] seul
+  // reste rétrocompatible (repli sur victoryMessage).
+  endings: [
+    // { id: "victoire-...", type: "victoire", message: "🏆 ..." },
+    // { id: "echec-...", type: "echec", message: "💀 ..." },
+  ],
 
   // Marchands PNJ (chantier marchand, voir docs/adr/systemes_jeu_multiples/
   // 28-phase-28-marchand.md) — stock fixe déclaré ici, prix au format SRD
-  // {quantity, unit} (comme equipment.json#cost). Le MJ déclenche l'ouverture
-  // de l'étal en jeu via la balise [BOUTIQUE:id_marchand] ; le serveur gère
-  // seul prix/stock/monnaie ensuite. quantity: null = stock illimité.
+  // {quantity, unit} (comme equipment.json#cost). `pnjId` référence un id de
+  // `pnj` ci-dessus (le nom affiché vient de pnj[pnjId].name, ce marchand n'a
+  // plus son propre champ `name`) — un pnjId inconnu exclut le marchand
+  // entier au chargement de la campagne (voir game-state.js#validMerchantEntries).
+  // Le MJ déclenche l'ouverture de l'étal en jeu via la balise
+  // [BOUTIQUE:id_marchand] ; le serveur gère seul prix/stock/monnaie ensuite.
+  // quantity: null = stock illimité.
   merchants: [
     // {
-    //   id: "borgo",
-    //   name: "Borgo le Forgeron",
+    //   id: "echoppe-borgo",
+    //   pnjId: "borgo",
     //   stock: [
     //     { itemId: "longsword", price: { quantity: 15, unit: "gp" }, quantity: 3 },
     //     { itemId: "torch", price: { quantity: 1, unit: "cp" }, quantity: null },

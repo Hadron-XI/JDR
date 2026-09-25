@@ -24,5 +24,5 @@ Pas de rebondissement, pas de PNJ additionnel, pas de deuxième vague — l'obje
 
   pregens: [],
 
-  namedNpcs: [],
+  pnj: {},
 };

@@ -167,6 +167,61 @@ function hasSkillProficiency(player, skillIndex) {
   return (player.skillProficiencies || []).includes(skillIndex);
 }
 
+// classInfo.proficiencies (data/classes.json) mélange armure/boucliers/outils/
+// jets de sauvegarde ET maîtrises d'arme dans un seul tableau plat — le SRD ne
+// distingue pas ces catégories par un champ dédié. Tout ce qui n'est PAS
+// reconnu par ce motif est donc une maîtrise d'arme (catégorie large
+// "simple-weapons"/"martial-weapons", ou arme nommée individuellement comme
+// "hand-crossbows" pour le Voleur/Barde).
+const NON_WEAPON_PROFICIENCY_PATTERN = /-armor$|^shields$|-tools$|-kit$|-instruments?$|-set$|^saving-throw-/;
+
+// Armes nommées individuellement par au moins une classe SRD (ex. Magicien :
+// "daggers, darts, slings, quarterstaffs, light crossbows") — la maîtrise de
+// classe utilise le pluriel du nom d'arme (ou un ordre de mots différent pour
+// les arbalètes, "hand-crossbows"), jamais l'identifiant singulier du
+// catalogue d'équipement (equipment.json, ex. "crossbow-hand"), d'où cette
+// table de correspondance. Liste fermée aux entrées vues dans
+// data/classes.json — à compléter si un futur import SRD en ajoute d'autres.
+const NAMED_WEAPON_PROFICIENCY_ITEMS = {
+  clubs: "club",
+  daggers: "dagger",
+  javelins: "javelin",
+  maces: "mace",
+  quarterstaffs: "quarterstaff",
+  sickles: "sickle",
+  spears: "spear",
+  darts: "dart",
+  slings: "sling",
+  scimitars: "scimitar",
+  longswords: "longsword",
+  rapiers: "rapier",
+  shortswords: "shortsword",
+  "hand-crossbows": "crossbow-hand",
+  "crossbows-light": "crossbow-light",
+};
+
+/** Maîtrises d'arme d'une classe (catégories larges + armes nommées
+ * individuellement), extraites de classInfo.proficiencies — voir
+ * NON_WEAPON_PROFICIENCY_PATTERN pour ce qui en est exclu (armure/boucliers/
+ * outils/jets de sauvegarde). */
+function classWeaponProficiencies(classInfo) {
+  return (classInfo?.proficiencies || [])
+    .map((p) => p.index)
+    .filter((index) => !NON_WEAPON_PROFICIENCY_PATTERN.test(index));
+}
+
+/** Le personnage est-il maîtrisé avec cette arme, d'après ses maîtrises
+ * d'arme (voir classWeaponProficiencies) ? `weapon` null (mains nues) est
+ * toujours considéré maîtrisé — RAW, une attaque à mains nues n'exige aucune
+ * maîtrise. */
+function hasWeaponProficiency(weaponProficiencies, weapon) {
+  if (!weapon) return true;
+  const list = weaponProficiencies || [];
+  const categoryProficiency = weapon.weaponCategory === "Martial" ? "martial-weapons" : "simple-weapons";
+  if (list.includes(categoryProficiency)) return true;
+  return list.some((index) => NAMED_WEAPON_PROFICIENCY_ITEMS[index] === weapon.index);
+}
+
 /** Expertise (Voleur/Barde, docs/adr/classes/rogue.md) : double bonus de
  * maîtrise sur une compétence déjà maîtrisée. RAW, Expertise ne porte que sur
  * des compétences déjà maîtrisées — pas revérifié ici (garanti par
@@ -358,6 +413,8 @@ module.exports = {
   resolveSavingThrow,
   hasSkillProficiency,
   hasExpertise,
+  classWeaponProficiencies,
+  hasWeaponProficiency,
   resolveSkillCheck,
   spellSlotsForLevel,
   xpThresholdForLevel,

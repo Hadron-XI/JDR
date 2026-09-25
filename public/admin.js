@@ -8,7 +8,7 @@ let selectedScenarioId = null;
 
 async function init() {
   // Charger les classes, le statut, les sauvegardes et la config autosave en parallèle.
-  const [classesData, scenariosData, status, saves, autosaveConfig, systemsData, campaignsData, mjProvidersData, mjProviderSetting] = await Promise.all([
+  const [classesData, scenariosData, status, saves, autosaveConfig, systemsData, campaignsData, mjProvidersData, mjProviderSetting, devModeSetting] = await Promise.all([
     fetch("/api/classes").then((r) => r.json()),
     fetch("/api/scenarios").then((r) => r.json()),
     fetch("/admin/status").then((r) => r.json()),
@@ -18,6 +18,7 @@ async function init() {
     fetch("/api/campaigns").then((r) => r.json()),
     fetch("/api/mj-providers").then((r) => r.json()),
     fetch("/admin/mj-provider").then((r) => r.json()),
+    fetch("/admin/dev-mode").then((r) => r.json()),
   ]);
 
   classes = classesData;
@@ -32,6 +33,14 @@ async function init() {
   renderCampaignList(campaignsData.available || []);
   renderResumeList(campaignsData.inProgress || []);
   renderMjProviderSelect(mjProvidersData, mjProviderSetting.id);
+  document.getElementById("dev-mode-toggle").checked = devModeSetting.enabled;
+}
+
+// Case à cocher "Mode développeur" — lue au moment de la soumission des 3
+// formulaires qui démarrent/reprennent une partie (setup léger, nouvelle
+// campagne, reprise de campagne), même principe que selectedMjProviderId().
+function selectedDevMode() {
+  return document.getElementById("dev-mode-toggle").checked;
 }
 
 // --- Statut ----------------------------------------------------------------
@@ -194,7 +203,7 @@ document.getElementById("setup-btn").addEventListener("click", async () => {
     const res = await fetch("/admin/setup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ scenarioId: selectedScenarioId, players, mjProviderId: selectedMjProviderId() }),
+      body: JSON.stringify({ scenarioId: selectedScenarioId, players, mjProviderId: selectedMjProviderId(), devMode: selectedDevMode() }),
     });
     const data = await res.json();
 
@@ -731,7 +740,7 @@ document.getElementById("campaign-start-btn").addEventListener("click", async ()
     const res = await fetch("/admin/campaigns", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ campaignId: selectedCampaign.id, pregenIds, mjProviderId: selectedMjProviderId() }),
+      body: JSON.stringify({ campaignId: selectedCampaign.id, pregenIds, mjProviderId: selectedMjProviderId(), devMode: selectedDevMode() }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -797,7 +806,7 @@ async function resumeCampaign(id, name) {
   const res = await fetch(`/admin/campaigns/${id}/resume`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ mjProviderId: selectedMjProviderId() }),
+    body: JSON.stringify({ mjProviderId: selectedMjProviderId(), devMode: selectedDevMode() }),
   });
   const data = await res.json();
   if (!res.ok) {

@@ -794,20 +794,6 @@ body.system-dnd5e .footer {
   color: var(--text-dim);
 }
 
-.reset {
-  background: transparent;
-  color: var(--text-dim);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 4px 10px;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.reset:hover {
-  color: var(--danger);
-  border-color: var(--danger);
-}
 
 /* --- Bouton Log (footer) --- */
 
@@ -939,6 +925,74 @@ body.system-dnd5e .footer {
   font-size: 0.8rem;
   text-align: center;
   padding: 4px 0;
+}
+
+/* --- Panneau développeur (mode développeur) --- */
+/* Hérite de .history-panel/.history-content (voir plus haut), en plus large
+   et avec une police mono pour les blocs techniques (JSON, system prompt). */
+
+.dev-panel {
+  width: 480px;
+  right: -500px;
+}
+
+.dev-panel.open {
+  right: 0;
+}
+
+#dev-system-prompt-section {
+  padding: 10px 14px 0;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.dev-block {
+  font-family: "SF Mono", Consolas, Menlo, monospace;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-dim);
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 6px 0 10px;
+}
+
+.dev-content details {
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.dev-content details:last-child {
+  border-bottom: none;
+}
+
+.dev-content summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-size: 0.8rem;
+  font-weight: bold;
+}
+
+.dev-entry {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--border);
+}
+
+.dev-entry:last-child {
+  border-bottom: none;
+}
+
+.dev-entry-header {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  margin-bottom: 4px;
 }
 
 /* --- Panneau inventaire (drawer latéral gauche) --- */

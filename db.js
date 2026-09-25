@@ -57,7 +57,13 @@ db.exec(`
     -- ne change jamais). Distinct de campaign_file : le stock DÉCLARÉ reste
     -- dans le fichier de campagne (écrit à la main), seul l'ÉTAT ENTAMÉ est
     -- en base, sur le même principe que campaign_characters vs pregens.
-    merchants_state TEXT
+    merchants_state TEXT,
+    -- Progression dynamique du réseau de scènes (scénarios enrichis, voir
+    -- docs/plans/scenarios-enrichis-scenes-pnj.md), JSON
+    -- { currentSceneId, resolvedScenes: [...], pnjState: {...} } — même
+    -- principe que merchants_state : le graphe de scènes/PNJ déclaré reste
+    -- dans le fichier de campagne, seul l'état d'avancement est en base.
+    story_state TEXT
   );
 
   CREATE TABLE IF NOT EXISTS campaign_characters (
@@ -129,6 +135,8 @@ ensureColumn("campaign_characters", "spell_mastery", "spell_mastery TEXT");
 ensureColumn("campaign_characters", "signature_spells", "signature_spells TEXT");
 // Marchands (phase 28, chantier marchand) — voir CREATE TABLE campaigns ci-dessus.
 ensureColumn("campaigns", "merchants_state", "merchants_state TEXT");
+// Scénarios enrichis (réseau de scènes/PNJ) — voir CREATE TABLE campaigns ci-dessus.
+ensureColumn("campaigns", "story_state", "story_state TEXT");
 
 // --- Sauvegardes -----------------------------------------------------------
 
@@ -245,6 +253,19 @@ function getMerchantsState(campaignId) {
 
 function setMerchantsState(campaignId, state) {
   db.prepare(`UPDATE campaigns SET merchants_state = ? WHERE id = ?`).run(JSON.stringify(state), campaignId);
+}
+
+// Progression du réseau de scènes/PNJ d'une campagne (scénarios enrichis,
+// voir story_state ci-dessus) — null si aucun scénario de la campagne n'a
+// encore de `scenes` (colonne NULL), à distinguer par l'appelant de "aucune
+// scène encore résolue" (objet avec resolvedScenes: []).
+function getCampaignStoryState(campaignId) {
+  const row = db.prepare(`SELECT story_state FROM campaigns WHERE id = ?`).get(campaignId);
+  return row?.story_state ? JSON.parse(row.story_state) : null;
+}
+
+function updateCampaignStoryState(campaignId, state) {
+  db.prepare(`UPDATE campaigns SET story_state = ? WHERE id = ?`).run(JSON.stringify(state), campaignId);
 }
 
 // Supprime définitivement une campagne et ses personnages — utilisé pour
@@ -381,6 +402,8 @@ module.exports = {
   touchCampaign,
   getMerchantsState,
   setMerchantsState,
+  getCampaignStoryState,
+  updateCampaignStoryState,
   deleteCampaign,
   listCampaignCharacters,
   getCampaignCharacter,

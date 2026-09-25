@@ -69,5 +69,5 @@ Pas de rebondissement, pas de PNJ additionnel, pas de deuxième vague — l'obje
     },
   ],
 
-  namedNpcs: [],
+  pnj: {},
 };

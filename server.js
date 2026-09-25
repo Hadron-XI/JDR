@@ -28,7 +28,7 @@ const {
   setWalletValueCp,
   grantItem,
 } = require("./game-state");
-const { askGM, openingNarration, stripTags, resolveMonsterTurn, resolveTurnUndead, resolveHideBonusAction, resolveRageBonusAction, resolveBardicInspirationBonusAction, resolveSecondWindBonusAction, resolveOffhandAttackBonusAction, resolveMartialArtsStrikeBonusAction, resolvePatientDefenseBonusAction, resolveStepOfTheWindBonusAction } = require("./gm");
+const { askGM, openingNarration, stripTags, buildSystemPrompt, resolveMonsterTurn, resolveTurnUndead, resolveHideBonusAction, resolveRageBonusAction, resolveBardicInspirationBonusAction, resolveSecondWindBonusAction, resolveOffhandAttackBonusAction, resolveMartialArtsStrikeBonusAction, resolvePatientDefenseBonusAction, resolveStepOfTheWindBonusAction } = require("./gm");
 const mjProviders = require("./mj-providers");
 const { SCENARIOS } = require("./scenario");
 const legerSystem = require("./systems/leger");
@@ -121,6 +121,14 @@ app.get("/api/scenarios", (_req, res) => {
     id, title, duration, synopsis,
   }));
   res.json(list);
+});
+
+// Debug/vérification (scénarios enrichis, voir
+// docs/plans/scenarios-enrichis-scenes-pnj.md) — renvoie la progression du
+// réseau de scènes/PNJ telle quelle, pour vérifier en jeu qu'une balise MJ a
+// bien été appliquée sans avoir à interroger la base.
+app.get("/api/scenario-progress", (_req, res) => {
+  res.json(gameState.scenarioProgress);
 });
 
 // L'éditeur de création de personnage (character-creator.js) a besoin des
@@ -233,6 +241,12 @@ app.get("/admin/mj-provider", (_req, res) => {
   res.json({ id: db.getSetting("mj_provider") || "anthropic" });
 });
 
+// Préférence d'hôte persistée pour le mode développeur — même rôle que
+// /admin/mj-provider ci-dessus, présélectionne la case à cocher dans admin.js.
+app.get("/admin/dev-mode", (_req, res) => {
+  res.json({ enabled: db.getSetting("dev_mode") === "1" });
+});
+
 // Vérification légère de joignabilité d'un fournisseur avant de démarrer une
 // partie (utile surtout pour Ollama sur une autre machine du réseau, voir
 // docs/plans/integration-mj-local-ollama.md) — Claude n'a pas de checkHealth
@@ -260,6 +274,15 @@ function resolveMjProviderId(bodyValue) {
   }
   db.setSetting("mj_provider", id);
   return id;
+}
+
+// Valide/persiste le réglage "mode développeur" envoyé par l'admin (repli sur
+// la préférence persistée si absent) — même principe que resolveMjProviderId
+// ci-dessus, utilisé par les 3 mêmes routes.
+function resolveDevMode(bodyValue) {
+  const enabled = bodyValue == null ? db.getSetting("dev_mode") === "1" : !!bodyValue;
+  db.setSetting("dev_mode", enabled ? "1" : "0");
+  return enabled;
 }
 
 // Campagnes dnd5e disponibles : fichiers campaigns/<id>.js pas encore
@@ -323,7 +346,7 @@ app.get("/api/campaigns", (_req, res) => {
 // Configuration d'une nouvelle partie.
 // Body: { players: [{ name: string, classId: string }] }
 app.post("/admin/setup", (req, res) => {
-  const { players, scenarioId, mjProviderId } = req.body || {};
+  const { players, scenarioId, mjProviderId, devMode } = req.body || {};
   if (!Array.isArray(players) || players.length < 1 || players.length > 6) {
     return res.status(400).json({ error: "Il faut entre 1 et 6 joueurs." });
   }
@@ -336,6 +359,7 @@ app.post("/admin/setup", (req, res) => {
   } catch (err) {
     return res.status(400).json({ error: err.message });
   }
+  const resolvedDevMode = resolveDevMode(devMode);
   for (const p of players) {
     if (!p.name || typeof p.name !== "string" || !p.name.trim()) {
       return res.status(400).json({ error: "Chaque joueur doit avoir un nom." });
@@ -369,7 +393,7 @@ app.post("/admin/setup", (req, res) => {
     return res.status(400).json({ error: "Deux joueurs ont le même nom (ou des noms trop similaires)." });
   }
 
-  setupPlayers(configs, SCENARIOS[scenarioId], resolvedMjProviderId);
+  setupPlayers(configs, SCENARIOS[scenarioId], resolvedMjProviderId, resolvedDevMode);
   starting = false;
   broadcast({ type: "reset" });
 
@@ -847,7 +871,7 @@ app.post("/admin/campaigns/:id/characters/create", characterPortraitUpload.singl
 // charge la campagne dans gameState — comme /admin/setup pour le système léger.
 // Body: { campaignId, pregenIds: string[] }
 app.post("/admin/campaigns", (req, res) => {
-  const { campaignId, pregenIds, mjProviderId } = req.body || {};
+  const { campaignId, pregenIds, mjProviderId, devMode } = req.body || {};
   const campaignFile = getCampaignFile(campaignId);
   if (!campaignFile) return res.status(400).json({ error: "Campagne invalide ou manquante." });
   let resolvedMjProviderId;
@@ -856,6 +880,7 @@ app.post("/admin/campaigns", (req, res) => {
   } catch (err) {
     return res.status(400).json({ error: err.message });
   }
+  const resolvedDevMode = resolveDevMode(devMode);
 
   ensureCampaignRow(campaignId, campaignFile);
 
@@ -922,7 +947,7 @@ app.post("/admin/campaigns", (req, res) => {
     return res.status(400).json({ error: "Deux personnages ont le même nom (ou des noms trop similaires)." });
   }
 
-  loadCampaign(campaignId, resolvedMjProviderId);
+  loadCampaign(campaignId, resolvedMjProviderId, resolvedDevMode);
   starting = false;
   broadcast({ type: "reset" });
 
@@ -945,15 +970,16 @@ app.post("/admin/campaigns", (req, res) => {
 // même pattern de notification que /admin/saves/:id/load.
 app.post("/admin/campaigns/:id/resume", (req, res) => {
   const campaignId = req.params.id;
-  const { mjProviderId } = req.body || {};
+  const { mjProviderId, devMode } = req.body || {};
   if (!db.getCampaign(campaignId)) {
     return res.status(404).json({ error: "Campagne introuvable." });
   }
 
+  const resolvedDevMode = resolveDevMode(devMode);
   let resolvedMjProviderId;
   try {
     resolvedMjProviderId = resolveMjProviderId(mjProviderId);
-    loadCampaign(campaignId, resolvedMjProviderId);
+    loadCampaign(campaignId, resolvedMjProviderId, resolvedDevMode);
   } catch (err) {
     return res.status(400).json({ error: err.message });
   }
@@ -965,6 +991,7 @@ app.post("/admin/campaigns/:id/resume", (req, res) => {
   broadcast({
     type: "snapshot",
     systemId: gameState.systemId || "leger",
+    devMode: gameState.devMode,
     configured: gameState.configured,
     started: gameState.started,
     finished: gameState.finished,
@@ -1014,6 +1041,7 @@ app.delete("/admin/campaigns/:id", (req, res) => {
     broadcast({
       type: "snapshot",
       systemId: gameState.systemId || "leger",
+      devMode: gameState.devMode,
       configured: gameState.configured,
       started: gameState.started,
       finished: gameState.finished,
@@ -1095,6 +1123,7 @@ app.get("/events", (req, res) => {
   send(res, {
     type: "snapshot",
     systemId: gameState.systemId || "leger",
+    devMode: gameState.devMode,
     configured: gameState.configured,
     started: gameState.started,
     finished: gameState.finished,
@@ -1158,6 +1187,18 @@ function broadcastPendingShopOpen() {
   broadcast({ type: "shop_open", merchantId, name: merchant.name, stock: merchant.stock });
 }
 
+// Diffuse la trace du dernier tour MJ posée par gm.js (askGM/openingNarration/
+// resolveMonsterTurn) si le mode développeur est actif — même registre que
+// broadcastPendingShopOpen ci-dessus (champ transitoire consommé ici). À
+// appeler immédiatement après chaque appel MJ, avant tout autre await, pour
+// éviter qu'un autre tour n'écrase gameState.lastDevTrace avant diffusion.
+function broadcastDevLog(label) {
+  if (!gameState.devMode || !gameState.lastDevTrace) return;
+  const trace = gameState.lastDevTrace;
+  gameState.lastDevTrace = null;
+  broadcast({ type: "dev_log", label, timestamp: Date.now(), ...trace });
+}
+
 // Formate un montant en pièces de cuivre en texte po/pa/pc (même logique que
 // public/game.js#formatCp, dupliquée côté serveur pour la narration — ces
 // deux implémentations n'ont pas de module partagé entre client et serveur).
@@ -1212,6 +1253,29 @@ function broadcastPendingCombatLoot() {
   }
 }
 
+// Message de fin de partie — fins multiples (réussite/échec), voir
+// docs/plans/scenarios-enrichis-scenes-pnj.md. gameState.endingId (posé par
+// [FIN:id_fin], gm.js#parseTags) résout une entrée de scenario.endings ;
+// [FIN] seul (endingId null, ou id inconnu) reste rétrocompatible via
+// scenario.victoryMessage.
+function resolveGameOverMessage() {
+  const scenario = gameState.scenario || {};
+  const ending = scenario.endings?.find((e) => e.id === gameState.endingId);
+  return ending?.message ?? scenario.victoryMessage ?? "🏆 La partie est terminée !";
+}
+
+// Diffuse et persiste la progression du réseau de scènes/PNJ (scénarios
+// enrichis) — no-op si le scénario/la campagne active n'a pas de champ
+// `scenes`. Écriture DB événementielle (même point que les balises MJ sont
+// appliquées), jamais sur timer — cohérent avec db.upsertCampaignCharacter.
+function syncScenarioProgress() {
+  if (!gameState.scenario?.scenes) return;
+  if (gameState.systemId === "dnd5e" && gameState.campaignId) {
+    db.updateCampaignStoryState(gameState.campaignId, gameState.scenarioProgress);
+  }
+  broadcast({ type: "scene_update", ...gameState.scenarioProgress });
+}
+
 // --- Inventaire : helpers ----------------------------------------------------
 
 // Trouve une instance précise dans l'inventaire d'un joueur.
@@ -1263,12 +1327,14 @@ async function maybeStartGame() {
 
   try {
     const text = await openingNarration();
+    broadcastDevLog("Narration d'ouverture");
     broadcast({
       type: "gm_message",
       text: stripTags(text),
       timestamp: Date.now(),
     });
     broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
+    syncScenarioProgress();
     if (gameState.pendingRollFor) {
       broadcast({ type: "roll_requested", player: gameState.pendingRollFor.player });
     }
@@ -1319,6 +1385,7 @@ async function runMonsterTurnsIfNeeded() {
 
     try {
       const narration = await resolveMonsterTurn(participant);
+      broadcastDevLog(`Tour de ${participant.name}`);
       broadcast({ type: "gm_message", text: stripTags(narration), timestamp: Date.now() });
       broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
       broadcast({ type: "combat_update", combat: gameState.combat });
@@ -2242,6 +2309,7 @@ app.post("/action", async (req, res) => {
       metamagic,
       hurlThroughHell === true,
     );
+    broadcastDevLog(`Tour de ${gameState.players[player].name}`);
     if (metamagicSpend && !metamagicSpend.def.wired) {
       // Careful/Distant/Subtle Spell : décompte du coût déjà résolu ci-dessus
       // (pool de points de sorcellerie), aucun effet mécanique tant que la
@@ -2292,6 +2360,7 @@ app.post("/action", async (req, res) => {
     broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
     broadcastPendingShopOpen();
     broadcastPendingCombatLoot();
+    syncScenarioProgress();
 
     if (gameState.pendingRollFor) {
       broadcast({ type: "roll_requested", player: gameState.pendingRollFor.player });
@@ -2329,10 +2398,7 @@ app.post("/action", async (req, res) => {
       }
     }
     if (gameState.finished) {
-      broadcast({
-        type: "game_over",
-        message: gameState.scenario?.victoryMessage || "🏆 La partie est terminée !",
-      });
+      broadcast({ type: "game_over", message: resolveGameOverMessage() });
     }
   } catch (err) {
     console.error("[GM] erreur action :", err);
@@ -2430,6 +2496,7 @@ app.post("/roll", async (req, res) => {
         gameState.players[player],
         { die, value },
       );
+      broadcastDevLog(`Tour de ${gameState.players[player].name} (jet de dé)`);
       if (gameState.lastSkillCheckRoll) {
         const { player: skillPlayer, value: cosmeticValue } = gameState.lastSkillCheckRoll;
         gameState.lastSkillCheckRoll = null;
@@ -2443,6 +2510,7 @@ app.post("/roll", async (req, res) => {
       broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
       broadcastPendingShopOpen();
       broadcastPendingCombatLoot();
+      syncScenarioProgress();
       if (gameState.pendingRollFor) {
         broadcast({ type: "roll_requested", player: gameState.pendingRollFor.player });
       }
@@ -2469,10 +2537,7 @@ app.post("/roll", async (req, res) => {
         }
       }
       if (gameState.finished) {
-        broadcast({
-          type: "game_over",
-          message: gameState.scenario?.victoryMessage || "🏆 La partie est terminée !",
-        });
+        broadcast({ type: "game_over", message: resolveGameOverMessage() });
       }
     } catch (err) {
       console.error("[GM] erreur dé :", err);
@@ -3612,16 +3677,15 @@ async function runItemAction(res, playerId, instanceId, buildActionText, { requi
   try {
     gameState.pendingRollFor = null;
     const narration = await askGM(buildActionText(item, player), player);
+    broadcastDevLog(`Tour de ${player.name} (objet)`);
     broadcast({ type: "gm_message", text: stripTags(narration), timestamp: Date.now() });
     broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
+    syncScenarioProgress();
     if (gameState.pendingRollFor) {
       broadcast({ type: "roll_requested", player: gameState.pendingRollFor.player });
     }
     if (gameState.finished) {
-      broadcast({
-        type: "game_over",
-        message: gameState.scenario?.victoryMessage || "🏆 La partie est terminée !",
-      });
+      broadcast({ type: "game_over", message: resolveGameOverMessage() });
     }
   } catch (err) {
     console.error("[GM] erreur action objet :", err);
@@ -3755,16 +3819,15 @@ app.post("/action-use-on/respond", async (req, res) => {
       `${source.name} utilise ${item.name} sur ${target.name}, qui accepte.`,
       source,
     );
+    broadcastDevLog(`Tour de ${source.name} (objet sur ${target.name})`);
     broadcast({ type: "gm_message", text: stripTags(narration), timestamp: Date.now() });
     broadcast({ type: "hp_update", players: sanitizePlayersForBroadcast(gameState.players) });
+    syncScenarioProgress();
     if (gameState.pendingRollFor) {
       broadcast({ type: "roll_requested", player: gameState.pendingRollFor.player });
     }
     if (gameState.finished) {
-      broadcast({
-        type: "game_over",
-        message: gameState.scenario?.victoryMessage || "🏆 La partie est terminée !",
-      });
+      broadcast({ type: "game_over", message: resolveGameOverMessage() });
     }
   } catch (err) {
     console.error("[GM] erreur utilisation d'objet :", err);
@@ -3791,6 +3854,14 @@ app.post("/admin/reset", (_req, res) => {
 // Retourne l'historique brut de la partie pour affichage dans le panneau log.
 app.get("/history", (_req, res) => {
   res.json(gameState.history);
+});
+
+// Mode développeur : le system prompt courant (bloc stable + bloc volatile),
+// tiré à la demande par le panneau dev côté client à l'ouverture — jamais
+// poussé en SSE à chaque tour (le bloc stable peut être volumineux en dnd5e,
+// c'est justement ce qui est mis en cache côté fournisseur MJ, voir gm.js#buildSystemPrompt).
+app.get("/dev/system-prompt", (_req, res) => {
+  res.json(buildSystemPrompt());
 });
 
 // --- Sauvegardes -----------------------------------------------------------
@@ -3831,6 +3902,7 @@ app.post("/admin/saves/:id/load", (req, res) => {
   broadcast({
     type: "snapshot",
     systemId: gameState.systemId || "leger",
+    devMode: gameState.devMode,
     configured: gameState.configured,
     started: gameState.started,
     finished: gameState.finished,

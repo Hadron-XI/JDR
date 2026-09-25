@@ -152,7 +152,7 @@
       <button id="inventory-toggle" class="log-toggle" type="button">🎒 Inventaire</button>
       <button id="shop-toggle" class="log-toggle" type="button" hidden>🛒 Boutique</button>
       <button id="log-toggle" class="log-toggle" type="button">📜 Log</button>
-      <button id="reset" class="reset" type="button">Reset</button>
+      <button id="dev-toggle" class="log-toggle" type="button" hidden>🛠️ Dev</button>
     </footer>
     </div>
     <!-- Fin #app-shell -->
@@ -205,6 +205,24 @@
       <div id="shop-content" class="history-content"></div>
     </aside>
     <div id="shop-overlay" class="history-overlay"></div>
+
+    <!-- Panneau latéral : mode développeur (contexte MJ envoyé/reçu à chaque
+         tour + détail des calculs de combat) — visible uniquement si la
+         partie a été démarrée avec le mode développeur activé (voir /admin). -->
+    <aside id="dev-panel" class="history-panel dev-panel" aria-label="Log développeur">
+      <div class="history-header">
+        <span>🛠️ Log développeur</span>
+        <button id="dev-close" class="history-close" type="button" aria-label="Fermer">✕</button>
+      </div>
+      <div id="dev-system-prompt-section">
+        <details>
+          <summary>System prompt actuel</summary>
+          <pre id="dev-system-prompt-content" class="dev-block">…</pre>
+        </details>
+      </div>
+      <div id="dev-content" class="history-content dev-content"></div>
+    </aside>
+    <div id="dev-overlay" class="history-overlay"></div>
 
     <!-- Modale de confirmation : offre d'objet ("Utiliser sur") -->
     <div id="item-offer-modal" class="item-offer-modal" hidden>

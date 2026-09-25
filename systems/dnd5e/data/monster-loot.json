@@ -1,5 +1,9 @@
 {
   "goblin": "goblin-loot",
   "skeleton": "skeleton-loot",
-  "hobgoblin": "hobgoblin-loot"
+  "hobgoblin": "hobgoblin-loot",
+  "cultist": "cultist-loot",
+  "acolyte": "acolyte-loot",
+  "cult-fanatic": "cult-fanatic-loot",
+  "priest": "priest-loot"
 }

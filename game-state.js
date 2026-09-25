@@ -59,6 +59,17 @@ function freshState() {
     // setupPlayers()/loadCampaign() (jamais laissé au défaut implicite de
     // freshState()), voir docs/plans/integration-mj-local-ollama.md.
     mjProviderId: "anthropic",
+    // Mode développeur (panneau de log technique côté client, voir gm.js#traceCombat
+    // et server.js#broadcastDevLog) — comme mjProviderId, toujours assigné
+    // explicitement par setupPlayers()/loadCampaign(), jamais laissé au défaut
+    // implicite de freshState() en usage réel.
+    devMode: false,
+    // Trace du dernier tour MJ (contexte envoyé/reçu + calculs de combat
+    // structurés), posée par gm.js (askGM/openingNarration/resolveMonsterTurn)
+    // quand devMode est actif — même registre que lastSkillCheckRoll/
+    // pendingShopOpen : consommée immédiatement par server.js#broadcastDevLog
+    // juste après l'appel qui l'a produite, avant tout autre await.
+    lastDevTrace: null,
     pendingLevelUp: {},  // { [playerSlug]: {...} } — voir checkLevelUp()
     combat: freshCombat(), // machine à états de combat (dnd5e uniquement) — voir startCombat()
     // Compteur de repos courts restants avant un repos long — compteur de
@@ -86,6 +97,17 @@ function freshState() {
     // registre que lastSkillCheckRoll, consommé par server.js pour diffuser
     // l'événement SSE "combat_loot".
     lastCombatLoot: null,
+    // Progression du réseau de scènes/PNJ enrichi (scénarios enrichis, voir
+    // docs/plans/scenarios-enrichis-scenes-pnj.md) — assigné explicitement
+    // par setupPlayers()/loadCampaign() via buildInitialScenarioProgress(),
+    // jamais laissé au défaut ci-dessous en usage réel (même piège que
+    // systemId documenté plus haut). Toujours no-op tant que le scénario/la
+    // campagne active n'a pas de champ `scenes`.
+    scenarioProgress: { currentSceneId: null, resolvedScenes: [], pnjState: {} },
+    // id d'`endings` posé par [FIN:id_fin] (fins multiples, voir plan
+    // ci-dessus) — null si la partie n'est pas terminée, ou si elle l'est via
+    // [FIN] seul (repli sur scenario.victoryMessage, comportement historique).
+    endingId: null,
   };
 }
 
@@ -112,6 +134,38 @@ function buildStartingInventory(startingKit = []) {
 function nextInstanceId(player, itemId) {
   player.inventorySeq = (player.inventorySeq || 1) + 1;
   return `${itemId}-${player.inventorySeq}`;
+}
+
+// --- Scénarios enrichis : réseau de scènes/PNJ --------------------------
+// Voir docs/plans/scenarios-enrichis-scenes-pnj.md. `scenario.scenes` est
+// additif et optionnel : un scénario/campagne qui n'en déclare pas (tous les
+// scénarios du système léger et campagnes existants aujourd'hui) obtient une
+// progression toujours no-op (currentSceneId: null).
+
+// Point d'entrée unique pour initialiser gameState.scenarioProgress —
+// appelé explicitement par setupPlayers()/loadCampaign(), jamais laissé au
+// défaut implicite de freshState() (même piège documenté pour systemId).
+function buildInitialScenarioProgress(scenario) {
+  return {
+    currentSceneId: scenario?.scenes?.[0]?.id ?? null,
+    resolvedScenes: [],
+    pnjState: {},
+  };
+}
+
+// Valide les marchands déclarés dans un fichier de campagne contre son champ
+// `pnj` (scénarios enrichis) : chaque merchant doit référencer un `pnjId`
+// existant, sinon il est exclu de gameState.merchants — même sévérité que
+// les ids inconnus des balises MJ (console.warn + ignoré), mais appliquée
+// ici à une erreur d'auteur de campagne plutôt qu'à une sortie du MJ IA.
+function validMerchantEntries(merchants, pnj) {
+  return (merchants || []).filter((merchant) => {
+    if (!merchant.pnjId || (pnj || {})[merchant.pnjId]) return true;
+    console.warn(
+      `[CAMPAGNE] marchand "${merchant.id}" référence un pnjId inconnu ("${merchant.pnjId}") — marchand ignoré`,
+    );
+    return false;
+  });
 }
 
 // --- Monnaie (dnd5e) ---------------------------------------------------
@@ -182,6 +236,7 @@ function resetState() {
   next.systemId = gameState.systemId;
   next.campaignId = gameState.campaignId;
   next.mjProviderId = gameState.mjProviderId;
+  next.devMode = gameState.devMode;
   // Cloner les joueurs et remettre PV + alive à leur valeur initiale.
   next.players = structuredClone(gameState.players);
   for (const p of Object.values(next.players)) {
@@ -223,12 +278,15 @@ function clearState() {
 // scenario: objet scénario issu de SCENARIOS
 // mjProviderId: "anthropic" (défaut) ou "ollama" — voir mj-providers/,
 // assigné explicitement ici (jamais laissé au défaut implicite de freshState()).
-function setupPlayers(configs, scenario, mjProviderId = "anthropic") {
+// devMode: mode développeur (panneau de log technique), même principe.
+function setupPlayers(configs, scenario, mjProviderId = "anthropic", devMode = false) {
   const next = freshState();
   next.configured = true;
   next.scenario = scenario;
   next.objective = scenario.objective;
   next.mjProviderId = mjProviderId;
+  next.devMode = devMode;
+  next.scenarioProgress = buildInitialScenarioProgress(scenario);
   for (const c of configs) {
     const kit = CLASSES[c.classId]?.startingKit || [];
     const { inventory, inventorySeq } = buildStartingInventory(kit);
@@ -1085,7 +1143,8 @@ function endCombat() {
 // reprise d'une campagne dnd5e persistée en base.
 // mjProviderId: "anthropic" (défaut) ou "ollama" — voir mj-providers/,
 // assigné explicitement ici (jamais laissé au défaut implicite de freshState()).
-function loadCampaign(campaignId, mjProviderId = "anthropic") {
+// devMode: mode développeur (panneau de log technique), même principe.
+function loadCampaign(campaignId, mjProviderId = "anthropic", devMode = false) {
   const campaignRow = db.getCampaign(campaignId);
   if (!campaignRow) {
     throw new Error(`Campagne introuvable en base : "${campaignId}"`);
@@ -1111,6 +1170,7 @@ function loadCampaign(campaignId, mjProviderId = "anthropic") {
   next.systemId = "dnd5e";
   next.campaignId = campaignId;
   next.mjProviderId = mjProviderId;
+  next.devMode = devMode;
   next.objective = campaignFile.objective || "";
   next.scenario = {
     title: campaignFile.title,
@@ -1118,20 +1178,39 @@ function loadCampaign(campaignId, mjProviderId = "anthropic") {
     synopsis: campaignFile.synopsis,
     objective: campaignFile.objective,
     gmPrompt: campaignFile.gmPrompt,
+    // Scénarios enrichis (voir docs/plans/scenarios-enrichis-scenes-pnj.md) —
+    // additifs et optionnels, undefined si le fichier de campagne ne les
+    // déclare pas encore (buildDnd5eSystemStableBlock garde alors son
+    // comportement actuel d'injection brute de gmPrompt).
+    tone: campaignFile.tone,
+    context: campaignFile.context,
+    limits: campaignFile.limits,
+    pnj: campaignFile.pnj,
+    scenes: campaignFile.scenes,
+    endings: campaignFile.endings,
   };
+
+  // Progression du réseau de scènes/PNJ (scénarios enrichis) — réhydratée
+  // depuis l'état persisté si une session précédente a déjà avancé dans le
+  // scénario, sinon initialisée à la première scène déclarée. Toujours
+  // no-op (currentSceneId: null) tant que campaignFile.scenes est absent.
+  next.scenarioProgress = db.getCampaignStoryState(campaignId) || buildInitialScenarioProgress(campaignFile);
 
   // Marchands PNJ (phase 28, chantier marchand) — stock déclaré dans le
   // fichier de campagne (campaignFile.merchants, écrit à la main comme
-  // pregens/namedNpcs), quantités restantes écrasées par l'état persisté
+  // pregens/pnj), quantités restantes écrasées par l'état persisté
   // (db.getMerchantsState) pour qu'un stock déjà entamé survive à une
   // reprise de campagne. Un marchand/objet absent de l'état persisté garde
-  // sa quantité déclarée (jamais encore vendu).
+  // sa quantité déclarée (jamais encore vendu). Chaque marchand doit
+  // référencer un pnjId valide (scénarios enrichis, voir plus haut) — un
+  // pnjId inconnu exclut le marchand entièrement (validMerchantEntries).
   const merchantsState = db.getMerchantsState(campaignId);
   next.merchants = {};
-  for (const merchant of campaignFile.merchants || []) {
+  for (const merchant of validMerchantEntries(campaignFile.merchants, campaignFile.pnj)) {
     const soldQuantities = merchantsState[merchant.id] || {};
     next.merchants[merchant.id] = {
-      name: merchant.name,
+      name: campaignFile.pnj?.[merchant.pnjId]?.name || merchant.name,
+      pnjId: merchant.pnjId,
       stock: (merchant.stock || []).map((entry) => ({
         itemId: entry.itemId,
         price: entry.price,

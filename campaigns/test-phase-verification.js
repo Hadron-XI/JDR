@@ -29,5 +29,5 @@ Pas de rebondissement, pas de PNJ additionnel — l'objectif est uniquement de v
 
   pregens: [],
 
-  namedNpcs: [],
+  pnj: {},
 };

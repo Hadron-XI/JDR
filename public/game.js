@@ -386,6 +386,7 @@ evtSource.onmessage = (e) => {
       document.getElementById("sheet-toggle").hidden = currentSystemId !== "dnd5e";
       document.getElementById("rest-short").hidden = currentSystemId !== "dnd5e";
       document.getElementById("rest-long").hidden = currentSystemId !== "dnd5e";
+      document.getElementById("dev-toggle").hidden = !event.devMode;
       shortRestsRemaining = event.shortRestsRemaining ?? 2;
       updateRestButtons();
       if (event.players && Object.keys(event.players).length > 0) {
@@ -549,6 +550,9 @@ evtSource.onmessage = (e) => {
       document.getElementById("sheet-toggle").hidden = true;
       document.getElementById("rest-short").hidden = true;
       document.getElementById("rest-long").hidden = true;
+      document.getElementById("dev-toggle").hidden = true;
+      closeDevPanel();
+      devContent.innerHTML = "";
       shortRestsRemaining = 2;
       currentSystemId = "leger";
       document.body.classList.remove("system-dnd5e");
@@ -565,6 +569,10 @@ evtSource.onmessage = (e) => {
 
     case "error":
       appendEntry({ kind: "error", text: `⚠️ ${event.message}` });
+      break;
+
+    case "dev_log":
+      appendDevLog(event);
       break;
   }
 };
@@ -703,13 +711,6 @@ async function triggerRest(type) {
 document.getElementById("rest-short").addEventListener("click", () => triggerRest("short"));
 document.getElementById("rest-long").addEventListener("click", () => triggerRest("long"));
 
-// --- Reset -----------------------------------------------------------------
-
-document.getElementById("reset").addEventListener("click", async () => {
-  if (!confirm("Réinitialiser la partie ?")) return;
-  await fetch("/admin/reset", { method: "POST" });
-});
-
 // --- Panneau historique ----------------------------------------------------
 
 const historyPanel   = document.getElementById("history-panel");
@@ -719,6 +720,7 @@ const historyContent = document.getElementById("history-content");
 function openHistoryPanel() {
   closeSheetPanel(); // même côté (droite) — un seul panneau ouvert à la fois
   closeShopPanel();
+  closeDevPanel();
   historyPanel.classList.add("open");
   historyOverlay.classList.add("visible");
   loadHistory();
@@ -756,6 +758,7 @@ const sheetContent = document.getElementById("sheet-content");
 function openSheetPanel() {
   closeHistoryPanel(); // même côté (droite) — un seul panneau ouvert à la fois
   closeShopPanel();
+  closeDevPanel();
   sheetPanel.classList.add("open");
   sheetOverlay.classList.add("visible");
   renderSheet();
@@ -790,6 +793,7 @@ let lastShopData = null; // { merchantId, name, stock } — dernière boutique r
 function openShopPanel(data) {
   closeHistoryPanel(); // même côté (droite) — un seul panneau ouvert à la fois
   closeSheetPanel();
+  closeDevPanel();
   lastShopData = data;
   shopToggleBtn.hidden = false;
   shopTitle.textContent = `🛒 ${data.name}`;
@@ -1582,6 +1586,86 @@ function stripHistoryTags(text) {
     .replace(/\[FIN\]/g, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+// --- Panneau développeur (mode développeur, voir /admin) --------------------
+// Reçoit un événement SSE "dev_log" à chaque tour MJ (voir server.js#broadcastDevLog)
+// : contexte envoyé/reçu (message joueur, bloc système volatile, réponse
+// brute) + détail structuré des calculs de combat (traceCombat, gm.js). Le
+// bloc système STABLE (potentiellement volumineux en dnd5e) n'est jamais
+// poussé en SSE — il est tiré à l'ouverture du panneau via /dev/system-prompt.
+
+const devPanel = document.getElementById("dev-panel");
+const devOverlay = document.getElementById("dev-overlay");
+const devContent = document.getElementById("dev-content");
+const devSystemPromptContent = document.getElementById("dev-system-prompt-content");
+
+function openDevPanel() {
+  closeHistoryPanel(); // même côté (droite) — un seul panneau ouvert à la fois
+  closeSheetPanel();
+  closeShopPanel();
+  devPanel.classList.add("open");
+  devOverlay.classList.add("visible");
+  loadDevSystemPrompt();
+}
+
+function closeDevPanel() {
+  devPanel.classList.remove("open");
+  devOverlay.classList.remove("visible");
+}
+
+document.getElementById("dev-toggle").addEventListener("click", openDevPanel);
+document.getElementById("dev-close").addEventListener("click", closeDevPanel);
+devOverlay.addEventListener("click", closeDevPanel);
+
+async function loadDevSystemPrompt() {
+  try {
+    const blocks = await fetch("/dev/system-prompt").then((r) => r.json());
+    devSystemPromptContent.textContent = blocks.map((b) => b.text).join("\n\n---\n\n");
+  } catch {
+    devSystemPromptContent.textContent = "Impossible de charger le system prompt.";
+  }
+}
+
+const DEV_KIND_LABELS = { player_turn: "Tour joueur", opening: "Narration d'ouverture", monster_turn: "Tour monstre" };
+
+function appendDevLog(event) {
+  const entry = document.createElement("div");
+  entry.className = "dev-entry";
+
+  const header = document.createElement("div");
+  header.className = "dev-entry-header";
+  header.textContent = `${event.label || DEV_KIND_LABELS[event.kind] || event.kind} — ${new Date(event.timestamp).toLocaleTimeString()}`;
+  entry.appendChild(header);
+
+  const contextDetails = document.createElement("details");
+  const contextSummary = document.createElement("summary");
+  contextSummary.textContent = "Contexte MJ";
+  contextDetails.appendChild(contextSummary);
+  const contextBlock = document.createElement("pre");
+  contextBlock.className = "dev-block";
+  contextBlock.textContent =
+    `[Message envoyé]\n${event.userMessage || ""}\n\n` +
+    (event.volatileSystemBlock ? `[Bloc système volatile]\n${event.volatileSystemBlock}\n\n` : "") +
+    `[Réponse brute du MJ]\n${event.responseText || ""}`;
+  contextDetails.appendChild(contextBlock);
+  entry.appendChild(contextDetails);
+
+  const combatDetails = document.createElement("details");
+  const combatSummary = document.createElement("summary");
+  combatSummary.textContent = `Combat (${event.combat?.length || 0})`;
+  combatDetails.appendChild(combatSummary);
+  const combatBlock = document.createElement("pre");
+  combatBlock.className = "dev-block";
+  combatBlock.textContent =
+    event.combat && event.combat.length > 0
+      ? event.combat.map((step) => JSON.stringify(step, null, 2)).join("\n\n")
+      : "Pas de calcul de combat pour ce tour (exploration ou système léger).";
+  combatDetails.appendChild(combatBlock);
+  entry.appendChild(combatDetails);
+
+  devContent.appendChild(entry);
+  devContent.scrollTop = devContent.scrollHeight;
 }
 
 // --- Panneau inventaire ------------------------------------------------------

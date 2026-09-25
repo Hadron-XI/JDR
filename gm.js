@@ -37,6 +37,32 @@ const HISTORY_KEEP_RECENT = 16;
 const HISTORY_CONDENSE_AT = 24;
 const SUMMARY_MAX_TOKENS = 500;
 
+// Collecteur du détail mécanique de combat pour le mode développeur (panneau
+// de log côté client, voir server.js#broadcastDevLog) — null si devMode est
+// désactivé, auquel cas traceCombat() est un no-op sans aucun coût. Réarmé au
+// début d'askGM()/resolveMonsterTurn() (un tableau par tour), alimenté par
+// quelques appels ciblés dans resolvePlayerAttack/resolvePlayerSpellSave/
+// resolveMonsterAreaSave/resolvePlayerSpellHeal/resolveMonsterTurn, juste
+// après les calculs déjà faits par ces fonctions (aucun recalcul).
+let devCombatSteps = null;
+function traceCombat(step) {
+  if (devCombatSteps) devCombatSteps.push(step);
+}
+
+// Construit la trace pour gameState.lastDevTrace (voir plus haut) — factorisé
+// car resolveMonsterTurn() a plusieurs points de sortie (cible désignée
+// invalide, pas d'action exploitable, jet de sauvegarde de zone...).
+function buildDevTrace(kind, userMessage, text) {
+  if (!gameState.devMode) return null;
+  return {
+    kind,
+    userMessage,
+    responseText: text,
+    volatileSystemBlock: gameState.systemId === "dnd5e" ? buildDnd5eSystemVolatileBlock() : null,
+    combat: devCombatSteps,
+  };
+}
+
 // Construit le tableau de blocs `systemBlocks` ({text, cache})[] consommé par
 // le fournisseur MJ actif (voir mj-providers/, complete()). Aiguille selon le
 // système actif — la branche léger produit un texte inchangé caractère pour
@@ -61,6 +87,84 @@ function buildSystemPrompt() {
     return blocks;
   }
   return [{ text: buildLegerSystemPrompt(), cache: true }];
+}
+
+// Bloc scénario enrichi (ton/contexte/objectif/limites + scène courante +
+// PNJ), voir docs/plans/scenarios-enrichis-scenes-pnj.md — injecté à la
+// place de gmPrompt brut quand scenario.scenes est présent, dans
+// buildLegerSystemPrompt() ET buildDnd5eSystemStableBlock(). Injection en 3
+// couches (décision validée du plan) : toujours-injecté (compact) / scène
+// courante uniquement (fiches PNJ présentes en détail) / bible jamais
+// injectée (secrets, lore étendu — reste dans le fichier scénario comme
+// documentation). PNJ absents de la scène courante : index one-liner
+// seulement, jamais leur fiche complète — c'est ce qui évite l'explosion de
+// contexte visée par ce chantier.
+function buildEnrichedScenarioBlock(scenario, progress) {
+  const pnj = scenario.pnj || {};
+  const scenes = scenario.scenes || [];
+  const currentScene = scenes.find((s) => s.id === progress.currentSceneId) || null;
+  // Scènes verrouillées (requires non satisfait) : absentes du prompt, pas
+  // même mentionnées comme "verrouillées" (voir décision du plan).
+  const accessibleScenes = scenes.filter((s) =>
+    (s.requires || []).every((req) => progress.resolvedScenes.includes(req)),
+  );
+
+  const alwaysBlock = [
+    scenario.tone ? `TON : ${scenario.tone}` : null,
+    scenario.context?.world || scenario.context?.place
+      ? `CONTEXTE : ${[scenario.context?.world, scenario.context?.place].filter(Boolean).join(" — ")}`
+      : null,
+    scenario.objective ? `OBJECTIF : ${scenario.objective}` : null,
+    scenario.limits?.length
+      ? `LIMITES (règles dures non négociables) :\n${scenario.limits.map((l) => `- ${l}`).join("\n")}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  // secret n'est jamais injecté ici — reste dans le fichier scénario comme
+  // documentation tant qu'aucune scène de révélation ne l'exige (mécanisme de
+  // révélation explicite hors scope de cette itération, voir le plan).
+  const describePnj = (id, full) => {
+    const p = pnj[id];
+    if (!p) return null;
+    if (!full) return `- ${p.name} (${p.role})`;
+    const etat = progress.pnjState[id]?.etatActuel || p.etatInitial;
+    return `- ${p.name} (${p.role}) : ${p.description || ""}${p.motivation ? ` Motivation : ${p.motivation}.` : ""}${p.voice ? ` Voix : ${p.voice}.` : ""}${p.relationships ? ` Relations : ${p.relationships}.` : ""}${etat ? ` État actuel : ${etat}.` : ""}`;
+  };
+
+  const scenePnjIds = new Set(currentScene?.pnjPresent || []);
+  const presentPnjBlock = [...scenePnjIds]
+    .map((id) => describePnj(id, true))
+    .filter(Boolean)
+    .join("\n");
+  const otherPnjBlock = Object.keys(pnj)
+    .filter((id) => !scenePnjIds.has(id))
+    .map((id) => describePnj(id, false))
+    .filter(Boolean)
+    .join("\n");
+
+  const sceneBlock = currentScene
+    ? `SCÈNE ACTUELLE (id: ${currentScene.id}) — ${currentScene.title} :\n${currentScene.briefing}${currentScene.location ? `\nLieu : ${currentScene.location}` : ""}${currentScene.localObjective ? `\nObjectif local : ${currentScene.localObjective}` : ""}${currentScene.transitionHint ? `\nIndication de transition : ${currentScene.transitionHint}` : ""}`
+    : "";
+
+  const accessibleList = accessibleScenes.length
+    ? `SCÈNES ACCESSIBLES DEPUIS ICI — utilise [SCÈNE:id] pour y emmener les joueurs, et [SCÈNE RÉSOLUE:id] une fois un lieu/objectif résolu (peut être différent du lieu où tu navigues) :\n${accessibleScenes.map((s) => `- ${s.id} : ${s.title}`).join("\n")}\nSi un joueur demande explicitement à se rendre dans l'un de ces lieux, honore sa demande directement (émets [SCÈNE:id] tout de suite) — ce n'est pas une téléportation injustifiée, c'est une transition normale, même sans scène intermédiaire jouée.`
+    : "";
+
+  return [
+    alwaysBlock,
+    sceneBlock,
+    presentPnjBlock ? `PNJ PRÉSENTS DANS CETTE SCÈNE :\n${presentPnjBlock}` : "",
+    otherPnjBlock ? `AUTRES PNJ DE LA CAMPAGNE (index, pas de fiche complète tant qu'ils ne sont pas dans la scène courante) :\n${otherPnjBlock}` : "",
+    accessibleList,
+    // [PNJ:id:note] : consigne d'usage, sinon le MJ n'a aucune raison de
+    // savoir que cette balise existe (contrairement aux balises de combat,
+    // toujours décrites dans buildRulesPromptFragment).
+    "Pour faire évoluer un PNJ (ex. attitude changée, information révélée), termine ta réponse par [PNJ:id:note décrivant son nouvel état].",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 function buildLegerSystemPrompt() {
@@ -98,7 +202,7 @@ ${playerDescs}
 
 ${gameState.historySummary ? `RÉSUMÉ DES ÉVÉNEMENTS PRÉCÉDENTS :\n${gameState.historySummary}\n` : ""}
 SCÉNARIO :
-${scenario.gmPrompt || ""}
+${scenario.scenes ? buildEnrichedScenarioBlock(scenario, gameState.scenarioProgress) : (scenario.gmPrompt || "")}
 
 STYLE NARRATIF :
 - Ton décalé, absurde, humoristique mais sans être lourd
@@ -187,7 +291,7 @@ ${playerDescs}
 
 ${gameState.historySummary ? `RÉSUMÉ DES ÉVÉNEMENTS PRÉCÉDENTS :\n${gameState.historySummary}\n` : ""}
 SCÉNARIO :
-${scenario.gmPrompt || ""}
+${scenario.scenes ? buildEnrichedScenarioBlock(scenario, gameState.scenarioProgress) : (scenario.gmPrompt || "")}
 
 STYLE NARRATIF :
 - Ton médiéval-fantastique classique, immersif, avec du rythme dans les scènes d'action
@@ -201,7 +305,7 @@ Si l'objectif de cette session/quête est atteint, tu peux terminer ta réponse 
 
 FORMAT DE RÉPONSE :
 - Narration vivante, 3-6 phrases maximum par réponse pour rester dynamique
-- Si une action d'un joueur (hors attaque en combat, joueur comme monstre) nécessite un jet, dis-le à la fin : "[JET D20 REQUIS — ${rollNames}]"
+- Si une action nécessite un jet couvert par une compétence SRD, utilise [JET DE COMPÉTENCE...] (voir plus haut) — jamais [JET D20 REQUIS] dans ce cas. Pour un jet réellement hors compétence (sauvegarde narrative, jet de caractéristique brut), dis-le à la fin : "[JET D20 REQUIS — ${rollNames}]"
 - Reste cohérent avec le résumé et l'historique récent de la partie`;
 }
 
@@ -241,7 +345,7 @@ ${gameState.historySummary || "(aucun résumé pour l'instant)"}
 Voici les échanges suivants à intégrer :
 ${transcript}
 
-Rédige un résumé condensé (10-15 lignes maximum) de l'ensemble de la partie jusqu'ici, en français, en conservant : les points d'intrigue importants, l'état des PV/objets/quêtes, et les faits marquants pour la cohérence narrative. Ne pas inclure de balises techniques ni de mise en forme, juste du texte.`;
+Rédige un résumé condensé (10-15 lignes maximum) de l'ensemble de la partie jusqu'ici, en français, en conservant : les points d'intrigue importants, l'état des PV/objets/quêtes, le lieu actuel des personnages et la dernière transition de scène, et les faits marquants pour la cohérence narrative. Ne pas inclure de balises techniques ni de mise en forme, juste du texte.`;
 
   // Toujours résumé par Claude, quel que soit le fournisseur MJ actif pour la
   // narration — voir docs/plans/integration-mj-local-ollama.md : la qualité
@@ -288,6 +392,7 @@ async function askGM(
   hurlThroughHell = false,
 ) {
   await maybeCondenseHistory();
+  devCombatSteps = gameState.devMode ? [] : null;
 
   let userMessage = `${playerActionLabel(player)} : ${action}`;
   if (diceResult) {
@@ -374,6 +479,8 @@ async function askGM(
     gameState.lastSkillCheckRoll = { player: skillPlayerId, value: 1 + Math.floor(Math.random() * 20) };
   }
 
+  gameState.lastDevTrace = buildDevTrace("player_turn", userMessage, text);
+
   return finalText;
 }
 
@@ -399,6 +506,8 @@ async function openingNarration() {
 
   parseTags(text);
   saveState();
+
+  gameState.lastDevTrace = buildDevTrace("opening", userMessage, text);
 
   return text;
 }
@@ -475,6 +584,7 @@ function monsterActionDamage(action) {
  */
 async function resolveMonsterTurn(participant) {
   await maybeCondenseHistory();
+  devCombatSteps = gameState.devMode ? [] : null;
 
   const userMessage = `[TOUR DE COMBAT — ${participant.name}, PV ${participant.hp}/${participant.hpMax}] C'est le tour de ${participant.name}. Décris son action en 1-3 phrases et désigne sa cible parmi les joueurs vivants avec la balise [CIBLE:id_joueur]. Ne calcule ni jet d'attaque ni dégâts toi-même, le serveur s'en charge.`;
 
@@ -503,7 +613,9 @@ async function resolveMonsterTurn(participant) {
     const areaSave = gameState.pendingMonsterAreaSave;
     gameState.pendingMonsterAreaSave = null;
     saveState();
-    return text + auraNarration + resolveMonsterAreaSave(participant, areaSave.targetIds, areaSave);
+    const resolved = text + auraNarration + resolveMonsterAreaSave(participant, areaSave.targetIds, areaSave);
+    gameState.lastDevTrace = buildDevTrace("monster_turn", userMessage, text);
+    return resolved;
   }
 
   const designatedId = gameState.pendingTarget;
@@ -524,11 +636,17 @@ async function resolveMonsterTurn(participant) {
 
   saveState();
 
-  if (!target) return text + auraNarration; // plus aucun joueur vivant à cibler
+  if (!target) {
+    gameState.lastDevTrace = buildDevTrace("monster_turn", userMessage, text);
+    return text + auraNarration; // plus aucun joueur vivant à cibler
+  }
 
   const monsterData = dnd5eData.get("monsters")[participant.monsterId];
   const action = firstAttackAction(monsterData);
-  if (!action) return text + auraNarration;
+  if (!action) {
+    gameState.lastDevTrace = buildDevTrace("monster_turn", userMessage, text);
+    return text + auraNarration;
+  }
 
   // Effets actifs (phase 16) : symétrique de resolvePlayerAttack — un monstre
   // pourrait porter un débuff, un joueur ciblé peut avoir une CA effective
@@ -566,6 +684,23 @@ async function resolveMonsterTurn(participant) {
   const advantage = !isElusive && (grantsAdvantageToAttackers(target.id) || hasPersistentAdvantageOnAttackRolls(participant.id));
   const targetAC = effectiveArmorClass(target);
   const attack = dnd5eRules.resolveAttackRoll({ attackBonus: action.attackBonus, targetAC, bonusDice, advantage, disadvantage });
+  traceCombat({
+    type: "attack_roll",
+    attacker: participant.name,
+    attackerLabel: action.name,
+    target: target.name,
+    attackBonus: action.attackBonus,
+    advantage,
+    disadvantage,
+    bonusDice,
+    roll: attack.roll,
+    rollMode: attack.rollMode,
+    bonusRoll: attack.bonusRoll,
+    total: attack.total,
+    targetAC,
+    hit: attack.hit,
+    critical: attack.critical,
+  });
   const protectionLabel = protector ? ` (Protection — ${protector.name} impose le désavantage)` : "";
   const modeLabel = rollModeLabel(attack.rollMode);
   const bonusLabel = attack.bonusRoll ? `+${attack.bonusRoll}` : "";
@@ -621,6 +756,17 @@ async function resolveMonsterTurn(participant) {
     }
 
     const result = applyCombatDamage(target.id, damage, { critical: attack.critical, damageType });
+    traceCombat({
+      type: "damage",
+      attacker: participant.name,
+      target: target.name,
+      damage,
+      damageType,
+      amount: result?.amount ?? damage,
+      hpAfter: target.hp,
+      hpMax: target.hpMax,
+      defeated: target.hp <= 0,
+    });
     if (result?.downedHit) {
       mechanicalSummary = `\n\n🎲 ${participant.name} attaque ${target.name}, déjà inconscient, avec ${action.name}${modeLabel} : ${attack.roll}+${action.attackBonus}${bonusLabel}=${attack.total} vs CA ${targetAC} → touché !${critLabel} Échec automatique d'un jet de sauvegarde contre la mort (${result.failures}/3).${result.dead ? ` 💀 ${target.name} succombe à ses blessures.` : ""}`;
     } else {
@@ -639,6 +785,7 @@ async function resolveMonsterTurn(participant) {
     mechanicalSummary = `\n\n🎲 ${participant.name} attaque ${target.name} avec ${action.name}${modeLabel} : ${attack.roll}+${action.attackBonus}${bonusLabel}=${attack.total} vs CA ${targetAC} → raté${fumbleLabel}${protectionLabel}.`;
   }
 
+  gameState.lastDevTrace = buildDevTrace("monster_turn", userMessage, text);
   return text + auraNarration + mechanicalSummary;
 }
 
@@ -955,7 +1102,14 @@ function resolvePlayerAttack(
     isRanged = weapon?.weaponRange === "Ranged";
     isHeavyWeapon = weapon?.properties?.some((prop) => prop.index === "two-handed" || prop.index === "versatile");
     abilityMod = isRanged ? dexMod : isFinesse ? Math.max(strMod, dexMod) : strMod;
-    attackBonus = abilityMod + dnd5eRules.proficiencyBonus(player.level);
+    // Maîtrise d'arme (classInfo.proficiencies) : le bonus de maîtrise ne
+    // s'ajoute que si la classe est effectivement maîtrisée avec cette arme
+    // (catégorie large simple/martiale ou arme nommée individuellement, voir
+    // rules-engine.js#classWeaponProficiencies) — sinon un Magicien équipant
+    // une arme de guerre toucherait à tort comme s'il y était entraîné.
+    const classInfo = dnd5eData.get("classes")[player.classId];
+    const isProficientWithWeapon = dnd5eRules.hasWeaponProficiency(dnd5eRules.classWeaponProficiencies(classInfo), weapon);
+    attackBonus = abilityMod + (isProficientWithWeapon ? dnd5eRules.proficiencyBonus(player.level) : 0);
     // Archerie (style de combat, talent, phase 20) : +2 au jet d'attaque à distance.
     if (isRanged && (player.feats || []).includes("archery")) attackBonus += 2;
     attackerLabel = weapon?.name || "coup à mains nues";
@@ -980,6 +1134,8 @@ function resolvePlayerAttack(
     if (hasMartialArts) {
       // isMonkWeapon exclut déjà toute arme Ranged (sauf mains nues/fauchon
       // court, jamais à distance) — pas de bonus Archerie à recalculer ici.
+      // Toujours maîtrisé ici (pas de re-vérification isProficientWithWeapon) :
+      // isMonkWeapon ⊆ maîtrises du Moine (armes simples + fauchon court).
       abilityMod = Math.max(strMod, dexMod);
       attackBonus = abilityMod + dnd5eRules.proficiencyBonus(player.level);
       const { diceCount, diceValue } = dnd5eSystem.resources.levelEntry("monk", player.level).classSpecific.martialArts;
@@ -1067,6 +1223,25 @@ function resolvePlayerAttack(
           : 20
       : 20;
   const attack = dnd5eRules.resolveAttackRoll({ attackBonus, targetAC, bonusDice, advantage, disadvantage, criticalThreshold });
+  traceCombat({
+    type: "attack_roll",
+    attacker: player.name,
+    attackerLabel,
+    spellId: castSpell?.spell.index ?? null,
+    weaponId: weapon?.index ?? null,
+    target: target.name,
+    attackBonus,
+    advantage,
+    disadvantage,
+    bonusDice,
+    roll: attack.roll,
+    rollMode: attack.rollMode,
+    bonusRoll: attack.bonusRoll,
+    total: attack.total,
+    targetAC,
+    hit: attack.hit,
+    critical: attack.critical,
+  });
   const modeLabel = rollModeLabel(attack.rollMode);
   const bonusLabel = attack.bonusRoll ? `+${attack.bonusRoll}` : "";
 
@@ -1244,6 +1419,17 @@ function resolvePlayerAttack(
       duelingBonus,
   );
   applyCombatDamage(target.id, damage);
+  traceCombat({
+    type: "damage",
+    attacker: player.name,
+    target: target.name,
+    damage,
+    damageType: null,
+    breakdown: { rolled, sneakAttackDamage, smiteDamage, improvedSmiteDamage, hurlThroughHellDamage, agonizingBlastBonus, rageDamage, duelingBonus },
+    hpAfter: target.hp,
+    hpMax: target.hpMax,
+    defeated: target.hp <= 0,
+  });
   // Bénédiction du Sombre Mécène (Occultiste Fiélon, docs/adr/classes/
   // warlock.md 2a) — PV temporaires en achevant une créature. RAW : ne
   // s'additionne jamais à un total existant, remplace par le plus élevé des
@@ -1353,6 +1539,27 @@ function resolvePlayerSpellSave(player, targetIds, castSpell, metamagic = null) 
     const damage = save.success ? (dcSuccess === "half" ? Math.floor(fullDamage / 2) : 0) : fullDamage;
 
     if (damage > 0) applyCombatDamage(target.id, damage);
+    traceCombat({
+      type: "saving_throw",
+      spellId: spell.index,
+      caster: player.name,
+      target: target.name,
+      dc,
+      ability: dcAbility,
+      modifier,
+      advantage,
+      disadvantage,
+      roll: save.roll,
+      rollMode: save.rollMode,
+      bonusRoll: save.bonusRoll,
+      total: save.total,
+      success: save.success,
+      fullDamage,
+      damage,
+      hpAfter: target.hp,
+      hpMax: target.hpMax,
+      defeated: target.hp <= 0,
+    });
     // Bénédiction du Sombre Mécène (Occultiste Fiélon, docs/adr/classes/
     // warlock.md 2a) — même déclenchement que resolvePlayerAttack ci-dessus,
     // pour un sort à jet de sauvegarde qui achève la cible.
@@ -1462,6 +1669,27 @@ function resolveMonsterAreaSave(monsterParticipant, targetIds, { dc, ability, da
         : fullDamage;
 
     const result = damage > 0 ? applyCombatDamage(targetId, damage, { damageType }) : null;
+    traceCombat({
+      type: "saving_throw",
+      source: monsterParticipant.name,
+      target: player.name,
+      dc,
+      ability,
+      modifier,
+      advantage,
+      disadvantage,
+      roll: save.roll,
+      rollMode: save.rollMode,
+      bonusRoll: save.bonusRoll,
+      total: save.total,
+      success: save.success,
+      fullDamage,
+      damage,
+      damageType,
+      amount: result?.amount ?? damage,
+      hpAfter: gameState.players[targetId]?.hp,
+      defeated: !!result?.dead,
+    });
     const outcome = save.success ? "réussi" : "raté";
     const evasionLabel = hasEvasion ? " (Esquive totale)" : "";
     const abilityLabel = ability.toUpperCase();
@@ -1528,6 +1756,15 @@ function resolvePlayerSpellHeal(player, targetIds, castSpell) {
 
     const amount = resolveHealAmount(raw, abilityMod);
     applyHeal(target, amount);
+    traceCombat({
+      type: "heal",
+      spellId: spell.index,
+      caster: player.name,
+      target: target.name,
+      amount,
+      hpAfter: target.hp,
+      hpMax: target.maxHp,
+    });
     lines.push(`💚 ${spell.name} soigne ${target.name} : ${amount} PV (PV actuels : ${target.hp}/${target.maxHp}).`);
   }
 
@@ -1751,7 +1988,10 @@ function resolveOffhandAttackBonusAction(player, targetId) {
   const strMod = dnd5eRules.abilityModifier(player.abilityScores?.str ?? 10);
   const isFinesse = weapon.properties?.some((p) => p.index === "finesse");
   const abilityMod = isFinesse ? Math.max(strMod, dexMod) : strMod;
-  const attackBonus = abilityMod + dnd5eRules.proficiencyBonus(player.level);
+  // Maîtrise d'arme — voir le même garde-fou dans resolvePlayerAttack ci-dessus.
+  const classInfo = dnd5eData.get("classes")[player.classId];
+  const isProficientWithWeapon = dnd5eRules.hasWeaponProficiency(dnd5eRules.classWeaponProficiencies(classInfo), weapon);
+  const attackBonus = abilityMod + (isProficientWithWeapon ? dnd5eRules.proficiencyBonus(player.level) : 0);
   const targetAC = effectiveArmorClass(target);
   const bonusDice = attackRollBonusDiceFor(player.id);
   const disadvantage = hasDisadvantageOnAttackRolls(player.id) || hasDisadvantageAttackingTarget(target.id);
@@ -1965,6 +2205,61 @@ function parseTags(text, castSpell = null, metamagic = null) {
     grantItem(player, catalogItem, quantity);
   }
 
+  // Scénarios enrichis (réseau de scènes/PNJ), voir
+  // docs/plans/scenarios-enrichis-scenes-pnj.md — applicable aux deux
+  // systèmes (léger + dnd5e), scenario.scenes/pnj additifs et optionnels :
+  // toujours no-op tant que le scénario/la campagne active n'en déclare pas.
+  // Tolérance accent (È/E, É/E) comme pour les autres balises, un modèle
+  // local pouvant omettre les accents (voir ABILITY_ALIASES ci-dessous).
+  const scenario = gameState.scenario || {};
+
+  // [SCÈNE:id] — navigation ("on est maintenant ici") : id doit exister dans
+  // scenario.scenes ET être accessible (son `requires` ⊆ resolvedScenes) ;
+  // sinon ignorée + console.warn, même sévérité que les autres ids inconnus.
+  // Pointeur libre vers un id, jamais une position dans le tableau — pour
+  // supporter un graphe non linéaire et des lieux-hub.
+  const sceneMatch = text.match(/\[SC[ÈE]NE:\s*([-\w]+)\]/i);
+  if (sceneMatch && scenario.scenes) {
+    const sceneId = sceneMatch[1];
+    const scene = scenario.scenes.find((s) => s.id === sceneId);
+    const accessible =
+      scene && (scene.requires || []).every((req) => gameState.scenarioProgress.resolvedScenes.includes(req));
+    if (accessible) {
+      gameState.scenarioProgress.currentSceneId = sceneId;
+    } else {
+      console.warn(`[SCÈNE] id inconnu ou inaccessible dans la balise MJ : "${sceneId}" — balise ignorée`);
+    }
+  }
+
+  // [SCÈNE RÉSOLUE:id] — résolution, distincte de [SCÈNE:id] : on peut
+  // quitter un lieu sans l'avoir résolu (lieu-hub retraversé plusieurs fois).
+  // Idempotent (pas de doublon si déjà résolue).
+  const sceneResolvedMatches = text.matchAll(/\[SC[ÈE]NE\s+R[ÉE]SOLUE:\s*([-\w]+)\]/gi);
+  for (const match of sceneResolvedMatches) {
+    const sceneId = match[1];
+    const scene = scenario.scenes?.find((s) => s.id === sceneId);
+    if (!scene) {
+      console.warn(`[SCÈNE RÉSOLUE] id inconnu dans la balise MJ : "${sceneId}" — balise ignorée`);
+      continue;
+    }
+    if (!gameState.scenarioProgress.resolvedScenes.includes(sceneId)) {
+      gameState.scenarioProgress.resolvedScenes.push(sceneId);
+    }
+  }
+
+  // [PNJ:id:note] — évolution d'un PNJ : écrasement simple de son état
+  // actuel (décision retenue pour cette itération, voir le plan), id doit
+  // exister dans scenario.pnj.
+  const pnjMatches = text.matchAll(/\[PNJ:\s*([-\w]+):\s*([^\]]+)\]/gi);
+  for (const match of pnjMatches) {
+    const [, pnjId, note] = match;
+    if (!scenario.pnj?.[pnjId]) {
+      console.warn(`[PNJ] id inconnu dans la balise MJ : "${pnjId}" — balise ignorée`);
+      continue;
+    }
+    gameState.scenarioProgress.pnjState[pnjId] = { etatActuel: note.trim() };
+  }
+
   // Combat (dnd5e uniquement) — voir docs/adr/systemes_jeu_multiples/04-phase-4-combat.md.
   if (gameState.systemId === "dnd5e") {
     // Ouverture d'une boutique marchand (phase 28, chantier marchand) :
@@ -1979,9 +2274,31 @@ function parseTags(text, castSpell = null, metamagic = null) {
     }
 
     // Début : [COMBAT DEBUT:id_monstre:quantite,id_monstre2:quantite2]
-    const combatStartMatch = text.match(/\[COMBAT\s+DEBUT:([^\]]+)\]/i);
+    // Tolérance accent (E/É) comme pour SCÈNE/JET DE COMPÉTENCE : Claude
+    // "corrige" spontanément DEBUT en DÉBUT malgré la consigne du prompt
+    // système, ce qui faisait échouer silencieusement le déclenchement du
+    // combat avant ce correctif.
+    const combatStartMatch = text.match(/\[COMBAT\s+D[ÉE]BUT:([^\]]+)\]/i);
     if (combatStartMatch && !gameState.combat.active) {
       startCombat(combatStartMatch[1]);
+    }
+
+    // Garde-fou (repéré en playtest : un joueur charge dans la bataille, le
+    // MJ narre un round complet — cible touchée, coup porté — via [CIBLE:...]
+    // sans jamais poser [COMBAT DEBUT:...] au préalable. Comme toute balise
+    // de ciblage/effet ci-dessous exige gameState.combat.active, le tag est
+    // un no-op total et silencieux : aucun jet, aucun dégât, aucune trace,
+    // alors que la narration affichée au joueur affirme le contraire. Même
+    // filet que pour [JET DE COMPÉTENCE] plus haut : détection + log
+    // seulement, pas de démarrage de combat déduit du contexte (trop risqué
+    // à deviner côté serveur : quels monstres, quelle quantité).
+    if (!gameState.combat.active) {
+      const strayCombatTag = text.match(/\[(CIBLES?\s+SOIN|CIBLES?|ZONE|ETAT)\s*:[^\]]*\]/i);
+      if (strayCombatTag) {
+        console.warn(
+          `[COMBAT] balise "${strayCombatTag[0]}" présente dans la réponse MJ alors qu'aucun combat n'est actif (probable [COMBAT DEBUT:...] manquant) — balise ignorée, aucune résolution mécanique effectuée`,
+        );
+      }
     }
 
     // Désignation de cible : [CIBLE:...] (une seule cible : arme ou sort à
@@ -2052,6 +2369,23 @@ function parseTags(text, castSpell = null, metamagic = null) {
           gameState.pendingSkillCheck = { player: id, skillId: skillId.toLowerCase(), dc: parseInt(dcStr, 10) };
           break;
         }
+      }
+    } else {
+      // Repéré en playtest (Sœur Mira examine un blessé) : le MJ invente
+      // parfois un nom de compétence français ("SANTÉ") au lieu de
+      // l'identifiant SRD attendu et/ou omet le ":"/le "DD N" — la balise ne
+      // correspond alors plus à la grammaire stricte ci-dessus et passait
+      // jusqu'ici totalement inaperçue (aucun pendingSkillCheck posé, aucun
+      // jet proposé au joueur, silence total en logs). Même filet que pour
+      // [SCÈNE]/[PNJ] plus haut : on détecte la tentative avec le motif large
+      // (identique à celui de stripTags ci-dessous) et on logge pour rendre
+      // toute récidive visible — pas de résolution de repli, pas de jet
+      // déclenché à partir d'une balise mal formée.
+      const looseSkillCheckMatch = text.match(/\[JET\s+DE\s+COMP[ÉE]TENCE[^\]]*\]/i);
+      if (looseSkillCheckMatch) {
+        console.warn(
+          `[JET DE COMPÉTENCE] balise mal formée dans la réponse MJ (grammaire attendue "— Nom : identifiant-competence DD N") : "${looseSkillCheckMatch[0]}" — balise ignorée, aucun jet déclenché`,
+        );
       }
     }
 
@@ -2204,9 +2538,21 @@ function parseTags(text, castSpell = null, metamagic = null) {
     }
   }
 
-  // Fin de partie
-  if (text.includes("[FIN]")) {
+  // Fin de partie — fins multiples (réussite/échec), voir plan. [FIN] seul
+  // reste rétrocompatible (id optionnel) : gameState.finished passe à true
+  // dans tous les cas, endingId reste null si absent ou inconnu (repli sur
+  // scenario.victoryMessage côté server.js, comportement historique).
+  const finMatch = text.match(/\[FIN(?::\s*([-\w]+))?\]/);
+  if (finMatch) {
     gameState.finished = true;
+    const endingId = finMatch[1];
+    if (endingId) {
+      if (scenario.endings?.some((e) => e.id === endingId)) {
+        gameState.endingId = endingId;
+      } else {
+        console.warn(`[FIN] id de fin inconnu dans la balise MJ : "${endingId}" — repli sur le message par défaut`);
+      }
+    }
   }
 
   return auraNarration;
@@ -2305,7 +2651,7 @@ function stripTags(text) {
     .replace(/\[JET\s+DE\s+COMP[ÉE]TENCE[^\]]*\]/gi, "")
     .replace(/\[OBJET:\s*[-\w]+:\s*[-\w]+:\s*\d+\]/g, "")
     .replace(/\[BOUTIQUE:\s*[-\w]+\]/gi, "")
-    .replace(/\[COMBAT\s+DEBUT:[^\]]+\]/gi, "")
+    .replace(/\[COMBAT\s+D[ÉE]BUT:[^\]]+\]/gi, "")
     .replace(/\[COMBAT\s+FIN\]/gi, "")
     // Phase 15 : oublié à l'époque, corrigé en préparant la phase 22 (repéré
     // en testant [ZONE:...] en conditions réelles — la balise fuyait déjà en
@@ -2319,7 +2665,14 @@ function stripTags(text) {
     // Phase 22.
     .replace(/\[ZONE:[^\]]+\]/gi, "")
     .replace(/\[TOUR\s+LIBRE\]/gi, "")
-    .replace(/\[FIN\]/g, "")
+    // Scénarios enrichis (voir docs/plans/scenarios-enrichis-scenes-pnj.md) —
+    // SCÈNE RÉSOLUE avant SCÈNE (même prudence que ETAT FIN/ETAT), bien que
+    // les deux regex ne puissent pas se chevaucher ici (colonne immédiate
+    // après "NE" pour la navigation, jamais le cas pour la résolution).
+    .replace(/\[SC[ÈE]NE\s+R[ÉE]SOLUE:[^\]]+\]/gi, "")
+    .replace(/\[SC[ÈE]NE:\s*[-\w]+\]/gi, "")
+    .replace(/\[PNJ:[^\]]+\]/gi, "")
+    .replace(/\[FIN(?::[^\]]+)?\]/g, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
@@ -2347,6 +2700,7 @@ module.exports = {
   openingNarration,
   parseTags,
   stripTags,
+  buildSystemPrompt,
   resolveMonsterTurn,
   resolveTurnUndead,
   resolveHideBonusAction,
